@@ -29,6 +29,7 @@ const PARTS := [
 	"res://scripts/wander_cats.gd",
 	"res://scripts/park.gd",
 	"res://scripts/mushrooms.gd",
+	"res://scripts/lily_pads.gd",
 ]
 
 ## Where things are in the DAY town, in metres from the middle of its plaza:
@@ -49,6 +50,22 @@ const RIVER_COURSE := [
 	Vector2(20.0, 14.0), Vector2(22.0, 21.0), Vector2(21.5, 29.0),
 ]
 const SMALL_POOL_AT := Vector2(21.5, 29.0)
+## More water, each [where, radius, depth, kind]. The kind decides which fish
+## live there (see items.gd). Day-town metres for these...
+const DAY_WATERS := [
+	[Vector2(38.0, -16.0), 9.0, 2.2, "lake"],
+	[Vector2(-36.0, 0.0), 4.0, 1.4, "pond"],
+	[Vector2(4.0, -36.0), 4.5, 1.4, "pond"],
+]
+## ...and night-town metres for these.
+const NIGHT_WATERS := [
+	[Vector2(15.0, -13.0), 4.5, 1.6, "night"],
+]
+## A river on the night side, in night-town metres.
+const NIGHT_RIVER := [
+	Vector2(-38.0, -4.0), Vector2(-30.0, -14.0), Vector2(-22.0, -24.0), Vector2(-16.0, -36.0), Vector2(-14.0, -46.0),
+]
+
 ## The footbridge crosses the river here, a little upstream of the pond.
 const BRIDGE_AT := Vector2(20.8, -1.6)
 ## The playground (park.gd), west of the plaza, and how far round it is kept clear.
@@ -110,7 +127,7 @@ func _ready() -> void:
 ## A first message that says what to do, once everything is on screen.
 func _say_hello() -> void:
 	await get_tree().create_timer(1.2).timeout
-	if Game.has("rod"):
+	if Game.best_rod() != "":
 		Game.toast.emit("Tervetuloa takaisin!")
 	else:
 		Game.toast.emit("Tervetuloa! Osta onki tavarakaupasta.")
@@ -193,7 +210,16 @@ func _build_planet() -> void:
 	# Smooth ground under both towns; the night town is exactly opposite the day town.
 	planet.flat_spots = [[planet.plaza_dir, DAY_TOWN_SIZE], [-planet.plaza_dir, NIGHT_TOWN_SIZE]]
 	planet.pond_dir = planet.plaza_to_dir(POND_AT)
-	planet.extra_pools = [[planet.plaza_to_dir(SMALL_POOL_AT), 3.4, 1.3]]
+	var pools := [[planet.plaza_to_dir(SMALL_POOL_AT), 3.4, 1.3, "pond"]]
+	for water in DAY_WATERS:
+		pools.append([planet.plaza_to_dir(water[0]), water[1], water[2], water[3]])
+	for water in NIGHT_WATERS:
+		pools.append([night(water[0]), water[1], water[2], water[3]])
+	planet.extra_pools = pools
+	var night_course: Array[Vector3] = []
+	for at in NIGHT_RIVER:
+		night_course.append(night(at))
+	planet.more_rivers = [[night_course, "night"]]
 	var course: Array[Vector3] = []
 	for at in RIVER_COURSE:
 		course.append(planet.plaza_to_dir(at))
@@ -491,8 +517,6 @@ func _build_player() -> void:
 	player.fishing = fishing
 	fishing.player = player
 	fishing.planet = planet
-	fishing.pond = pond
-	pond.fishing = fishing
 
 	add_child(player)
 	add_child(rig)

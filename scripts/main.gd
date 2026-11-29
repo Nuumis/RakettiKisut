@@ -4,6 +4,7 @@ extends Control
 
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Title := preload("res://scripts/title.gd")
 
 ## Roughly how many rows of big pixels the 3D picture has. Lower is chunkier;
 ## set it very high (say 4000) to switch the chunky look off.
@@ -17,6 +18,27 @@ var _picture: TextureRect
 
 
 func _ready() -> void:
+	# A person playing gets a window that fills the screen; tests keep a small one.
+	if not Controls.testing:
+		get_window().mode = Window.MODE_MAXIMIZED
+	# Without this the window title ends in "(DEBUG)" when started from the editor program.
+	DisplayServer.window_set_title("RakettiKisut")
+	if Game.slot < 0:
+		# Nobody has chosen a save slot yet: show the start screen first.
+		Controls.release()
+		var title := Title.new()
+		title.name = "Title"
+		add_child(title)
+		title.chosen.connect(func(which: int) -> void:
+			title.queue_free()
+			Game.choose_slot(which)
+			_start_game())
+	else:
+		_start_game()
+
+
+## Builds the world and everything on screen, for the chosen save slot.
+func _start_game() -> void:
 	_world_view = SubViewport.new()
 	_world_view.name = "WorldView"
 	_world_view.own_world_3d = true
@@ -41,14 +63,9 @@ func _ready() -> void:
 	hud.name = "Hud"
 	add_child(hud)
 
-	# A person playing gets a window that fills the screen; tests keep a small one.
-	if not Controls.testing:
-		get_window().mode = Window.MODE_MAXIMIZED
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
 	Controls.capture()
-	# Without this the window title ends in "(DEBUG)" when started from the editor program.
-	DisplayServer.window_set_title("RakettiKisut")
 
 
 ## Sizes the small 3D picture so that every one of its pixels covers a whole

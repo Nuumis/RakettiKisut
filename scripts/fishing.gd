@@ -1,43 +1,72 @@
 extends Node3D
-## The fishing game. Cast, wait for the float to dip, then pull.
-## There is no way to lose: a missed bite just means waiting for the next one,
-## pulling too early only earns a reminder, and only walking away ends it.
-## `player`, `planet` and `pond` must be set before this is added to the world.
+## Fishing, at any water. Stand at the edge facing the water and press □ to
+## cast. When the float dips and a "!" pops up, press □ to hook the fish.
+## Then the reeling game: the fish takes turns resting and thrashing.
+##   - While it rests (green), hold □ to reel it closer.
+##   - While it thrashes (red), let go and wait.
+## Holding on while it thrashes only stops the reeling for most fish; the big
+## rare ones (hauki, kultakala) can wiggle free if she holds on too long.
+## Nothing is ever lost: a missed fish just means waiting for the next one.
+##
+## Which fish bites depends on the kind of water, her lure and her rod (see
+## FISH in items.gd). `player` and `planet` must be set before this is added.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
+const Items := preload("res://scripts/items.gd")
 
-enum State { IDLE, CAST, WAIT, BITE, REEL }
+enum State { IDLE, CAST, WAIT, BITE, FIGHT, REEL }
 
 ## How long a fish takes to come along, in seconds: somewhere between these two.
+## A lure makes it a quarter sooner.
 const WAIT_SHORTEST := 4.5
 const WAIT_LONGEST := 9.0
 ## How long she has to react to a bite, in seconds. Generous on purpose.
 const BITE_WINDOW := 1.8
-## A pull this soon after the bite ended still catches the fish.
+## A pull this soon after the bite ended still hooks the fish.
 const LATE_GRACE := 0.6
 const CAST_TIME := 0.6
 const REEL_TIME := 0.65
+## How far the reeling game moves the fish in a second of holding, with a
+## plain rod and an easy fish (1.0 is the whole way).
+const REEL_SPEED := 0.32
+## How far from her the float may land, and how near the water must start.
+const CAST_NEAREST := 0.8
+const CAST_FURTHEST := 4.5
+## The water must be at least this deep where the float lands.
+const DEEP_ENOUGH := 0.3
 
 var player: Node3D
 var planet: Node3D
-var pond: Node3D
 var state := State.IDLE
 
 var _time := 0.0
 var _wait := 0.0
 var _target := Vector3.ZERO  # where the float rests on the water
+var _shore := Vector3.ZERO   # where the line meets the water nearest her
 var _just_missed := false
 var _hinted_at := -100000
+var _species := "fish"
+## The reeling game: how far the fish still is (1 = where it bit, 0 = caught),
+## whether it is thrashing now, how long until it changes, and how long she
+## has held on while it thrashed.
+var _distance := 1.0
+var _thrashing := false
+var _turn_left := 0.0
+var _strain := 0.0
+var _next_splash := 0.0
+
 var _float: Node3D
 var _line: MeshInstance3D
 var _alert: Label3D
 var _fish: Node3D
+var _meter: FightMeter
 
 
 func _ready() -> void:
+	add_to_group("interactable")
 	_float = Node3D.new()
 	Build.sphere(_float, 0.08, Mat.pair(Pal.RED), Vector3(0.0, 0.03, 0.0), Vector3.ONE, 8)
 	Build.sphere(_float, 0.07, Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, 0.0), Vector3.ONE, 8)
@@ -67,8 +96,13 @@ func _ready() -> void:
 	_alert.no_depth_test = true
 	add_child(_alert)
 
-	_fish = Decor.fish()
-	add_child(_fish)
+	# The meter is drawn on the full-size screen, not in the small 3D picture.
+	var screen := CanvasLayer.new()
+	screen.layer = 9
+	screen.custom_viewport = get_tree().root
+	add_child(screen)
+	_meter = FightMeter.new()
+	screen.add_child(_meter)
 	_hide_all()
 
 
@@ -76,35 +110,52 @@ func is_active() -> bool:
 	return state != State.IDLE
 
 
-## What the "press E" line should say while fishing.
+# ------------------------------------------------------------ "press □"
+
+## While fishing this always wins the □ button. Otherwise it is offered when
+## she stands at the edge of water, facing it, and not swimming.
+func reach_distance(_from: Vector3) -> float:
+	if state != State.IDLE:
+		return -1.0
+	if player.swimming or player.riding:
+		return INF
+	return 1.2 if _water_ahead() != Vector3.ZERO else INF
+
+
 func prompt() -> String:
 	match state:
+		State.IDLE:
+			if Game.best_rod() == "":
+				return "Tarvitset ongen. Sen saa tavarakaupasta."
+			return "[E]  Kalasta"
 		State.WAIT:
 			return "Odota, että koho uppoaa…"
 		State.BITE:
 			return "[E]  VEDÄ!"
+		State.FIGHT:
+			return "Odota! Kala riuhtoo." if _thrashing else "[E]  Pidä pohjassa ja kelaa!"
 	return ""
 
 
-## Throws the line out toward the middle of the pond.
+func interact(_who: Node) -> void:
+	if state == State.IDLE:
+		if Game.best_rod() == "":
+			Sfx.play("nope")
+			Game.toast.emit("Tarvitset ensin ongen!")
+		else:
+			start()
+	else:
+		press()
+
+
+## Throws the line out onto the water in front of her.
 func start() -> void:
 	if state != State.IDLE:
 		return
-	var here := player.global_position.normalized()
-	var middle: Vector3 = pond.dir
-	var radius: float = planet.RADIUS
-	var from_middle: float = planet.arc(here, middle)
-	var reach := clampf(from_middle - 3.4, 0.0, pond.water_radius - 1.3)
-	var landing := middle.slerp(here, reach / maxf(from_middle, 0.01))
-	# Aim a little to her right, so the float is not hidden behind her from the camera.
-	var toward_middle := (middle - here * middle.dot(here)).normalized()
-	landing = (landing + toward_middle.cross(here) * (1.3 / radius)).normalized()
-	# ...but never onto the bank.
-	var out: float = planet.arc(landing, middle)
-	var furthest: float = pond.water_radius - 0.9
-	if out > furthest:
-		landing = middle.slerp(landing, furthest / out)
-	_target = landing.normalized() * (planet.WATER_LEVEL + 0.04)
+	var landing := _water_ahead()
+	if landing == Vector3.ZERO:
+		return
+	_target = landing * (planet.WATER_LEVEL + 0.04)
 	player.face_toward(landing)
 	player.girl.hold_rod(true)
 	player.girl.cast()
@@ -114,28 +165,19 @@ func start() -> void:
 	Sfx.play("cast")
 
 
-## The use key was pressed while fishing.
+## □ was pressed while fishing (holding it down is read in _process).
 func press() -> void:
 	match state:
 		State.BITE:
-			_reel_in()
+			_hook()
 		State.WAIT:
 			if _just_missed and _time < LATE_GRACE:
 				# A pull a moment too late still counts: nobody loses a fish to a slow finger.
-				_reel_in()
+				_hook()
 			elif Time.get_ticks_msec() - _hinted_at > 4000:
 				# Pressing too early never spoils anything; it only earns a gentle reminder.
 				_hinted_at = Time.get_ticks_msec()
 				Game.toast.emit("Odota, että koho uppoaa!")
-
-
-func _reel_in() -> void:
-	_set_state(State.REEL)
-	_alert.visible = false
-	_fish.visible = true
-	_fish.global_position = _target
-	_splash()
-	Sfx.play("splash")
 
 
 ## Reels in and puts the rod away without a fish.
@@ -144,6 +186,8 @@ func stop() -> void:
 	_hide_all()
 	player.girl.hold_rod(false)
 
+
+# ------------------------------------------------------------ every frame
 
 func _process(delta: float) -> void:
 	if state == State.IDLE:
@@ -157,15 +201,16 @@ func _process(delta: float) -> void:
 			_float.global_position = tip.lerp(_target, k) + up * sin(k * PI) * 1.6
 			if k >= 1.0:
 				_wait_for_bite()
-				_splash()
+				planet.splash(_target)
 				Sfx.play("plop")
 		State.WAIT:
 			_float.global_position = _target + up * sin(_time * 2.4) * 0.025
 			if _time >= _wait:
+				_species = _pick_fish()
 				_set_state(State.BITE)
 				_alert.visible = true
 				_alert.global_position = _target + up * 1.3
-				_splash()
+				planet.splash(_target)
 				Sfx.play("bite")
 		State.BITE:
 			_float.global_position = _target - up * (0.1 + 0.03 * sin(_time * 30.0))
@@ -174,27 +219,174 @@ func _process(delta: float) -> void:
 				# It got away. Never mind, another one will come along.
 				_alert.visible = false
 				_wait_for_bite(true)
+		State.FIGHT:
+			_fight(delta)
 		State.REEL:
 			var k := minf(_time / REEL_TIME, 1.0)
 			var above_her: Vector3 = player.global_position + player.global_basis.y * 1.6
-			_fish.global_position = _target.lerp(above_her, k) + up * sin(k * PI) * 1.8
+			_fish.global_position = _shore.lerp(above_her, k) + up * sin(k * PI) * 1.8
 			_fish.rotate_object_local(Vector3.RIGHT, delta * 13.0)
 			_float.global_position = _fish.global_position
 			if k >= 1.0:
-				stop()
-				Game.add("fish")
-				# The first fish also says what to do with it.
-				Game.toast.emit("Sait ahvenen! Myy se kioskille." if Game.count("fish") == 1 else "Sait ahvenen!")
-				Sfx.play("catch")
-				player.girl.celebrate()
+				_landed()
 	if state != State.IDLE:
 		_update_line()
 
 
+## One moment of the reeling game.
+func _fight(delta: float) -> void:
+	var info: Dictionary = Items.FISH[_species]
+	var pull: float = info["pull"]
+	var rod := Game.rod_stats()
+	var holding := Input.is_action_pressed("interact") and not Game.input_blocked()
+
+	_turn_left -= delta
+	if _turn_left <= 0.0:
+		_thrashing = not _thrashing
+		if _thrashing:
+			_turn_left = randf_range(0.5, 1.0) * (0.7 + 0.3 * pull)
+			Sfx.play("splash", -8.0, randf_range(0.9, 1.2))
+		else:
+			_turn_left = randf_range(1.2, 2.2)
+
+	if _thrashing:
+		# The fish pulls away a little; holding on now only strains the line.
+		_distance = minf(1.0, _distance + 0.02 * pull * delta)
+		if holding:
+			_strain += delta
+		else:
+			_strain = maxf(0.0, _strain - delta * 0.7)
+		_next_splash -= delta
+		if _next_splash <= 0.0:
+			_next_splash = 0.35
+			planet.splash(_float.global_position)
+		if info["escape"] and _strain > float(rod["hold"]):
+			# Only the big rare ones can wiggle free. Another fish will come.
+			Game.toast.emit("Voi! Kala karkasi. Odota rauhassa, kun se riuhtoo.")
+			_meter.visible = false
+			_wait_for_bite()
+			return
+	elif holding:
+		_distance -= REEL_SPEED * float(rod["reel"]) / (0.6 + 0.4 * pull) * delta
+	else:
+		# Strain only eases off while she lets go, so holding on through
+		# thrash after thrash adds up.
+		_strain = maxf(0.0, _strain - delta * 0.7)
+
+	# The float comes closer as she reels, and shakes while the fish thrashes.
+	var up := _target.normalized()
+	var shake := Vector3(sin(_time * 40.0), 0.0, cos(_time * 37.0)) * (0.05 if _thrashing else 0.0)
+	_float.global_position = _shore.lerp(_target, _distance) - up * 0.06 + shake
+	_meter.show_fight(_distance, _thrashing, _strain / float(rod["hold"]) if info["escape"] else -1.0, holding)
+
+	if _distance <= 0.0:
+		_set_state(State.REEL)
+		_meter.visible = false
+		_fish.visible = true
+		planet.splash(_shore)
+		Sfx.play("splash")
+
+
+## The fish is out of the water: into her bag and into the fish book.
+func _landed() -> void:
+	var fish_name: String = Items.ITEMS[_species]["name"]
+	stop()
+	Game.add(_species)
+	var first := Game.note_catch(_species)
+	Game.save_game()
+	Sfx.play("catch")
+	player.girl.celebrate()
+	if Game.fish_total() == 1 and Game.count(_species) == 1 and Game.caught().size() == 1:
+		Game.toast.emit("Sait kalan: %s! Myy se kioskille." % fish_name.to_lower())
+	elif first:
+		Game.toast.emit("Uusi kala kalakirjaan: %s!" % fish_name.to_lower())
+	else:
+		Game.toast.emit("Sait kalan: %s!" % fish_name.to_lower())
+
+
+# ------------------------------------------------------------ helpers
+
+## The fish is hooked: the reeling game starts.
+func _hook() -> void:
+	_set_state(State.FIGHT)
+	_alert.visible = false
+	_distance = 1.0
+	_thrashing = false
+	_turn_left = randf_range(0.6, 1.2)
+	_strain = 0.0
+	if _fish != null:
+		_fish.queue_free()
+	_fish = Decor.fish(_species)
+	_fish.visible = false
+	add_child(_fish)
+	planet.splash(_target)
+	Sfx.play("splash", -4.0)
+
+
 func _wait_for_bite(after_a_miss := false) -> void:
 	_set_state(State.WAIT)
-	_wait = randf_range(WAIT_SHORTEST, WAIT_LONGEST)
+	var wait := randf_range(WAIT_SHORTEST, WAIT_LONGEST)
+	if Game.lure() != "":
+		wait *= 0.75
+	_wait = wait
 	_just_missed = after_a_miss
+
+
+## Chooses which fish bites, from the kind of water, the lure and the rod.
+func _pick_fish() -> String:
+	var kind: String = planet.water_kind(_target.normalized())
+	if kind == "":
+		kind = "pond"
+	var lure := Game.lure()
+	var likes: Dictionary = Items.ITEMS[lure]["lure"] if lure != "" else {}
+	var rare_bonus: float = Game.rod_stats()["rare"]
+	var choices := {}
+	var total := 0.0
+	for id in Items.FISH:
+		var waters: Dictionary = Items.FISH[id]["waters"]
+		if not waters.has(kind):
+			continue
+		var chance: float = waters[kind] * float(likes.get(id, 1.0))
+		if Items.FISH[id]["escape"]:
+			chance *= rare_bonus
+		choices[id] = chance
+		total += chance
+	var roll := randf() * total
+	for id in choices:
+		roll -= choices[id]
+		if roll <= 0.0:
+			return id
+	return "fish"
+
+
+## Where the float should land: the water in front of her, a little way out.
+## Vector3.ZERO if there is no water there deep enough.
+func _water_ahead() -> Vector3:
+	var here: Vector3 = player.global_position.normalized()
+	var ahead: Vector3 = player.facing
+	ahead = (ahead - here * ahead.dot(here)).normalized()
+	var first := -1.0
+	var last := -1.0
+	var metres := CAST_NEAREST
+	while metres <= CAST_FURTHEST:
+		var spot := _along(here, ahead, metres)
+		if planet.water_depth(spot) > DEEP_ENOUGH:
+			if first < 0.0:
+				first = metres
+			last = metres
+		elif first >= 0.0:
+			break
+		metres += 0.25
+	if first < 0.0:
+		return Vector3.ZERO
+	_shore = _along(here, ahead, first) * (planet.WATER_LEVEL + 0.04)
+	# Out a bit beyond the edge, but never across to the far bank.
+	return _along(here, ahead, minf(first + 2.0, (first + last) * 0.5 + 0.5))
+
+
+func _along(from: Vector3, ahead: Vector3, metres: float) -> Vector3:
+	var angle: float = metres / planet.RADIUS
+	return (from * cos(angle) + ahead * sin(angle)).normalized()
 
 
 func _set_state(next: State) -> void:
@@ -202,15 +394,13 @@ func _set_state(next: State) -> void:
 	_time = 0.0
 
 
-func _splash() -> void:
-	planet.splash(_target)
-
-
 func _hide_all() -> void:
 	_float.visible = false
 	_line.visible = false
 	_alert.visible = false
-	_fish.visible = false
+	if _fish != null:
+		_fish.visible = false
+	_meter.visible = false
 
 
 ## Stretches the thin line from the tip of the rod to the float.
@@ -226,3 +416,60 @@ func _update_line() -> void:
 		x = y.cross(Vector3.RIGHT)
 	x = x.normalized()
 	_line.global_transform = Transform3D(Basis(x, y * length, x.cross(y)), from + along * 0.5)
+
+
+# ============================================================ the reeling meter
+
+## A strip above the "press" line: the float at the right, her rod at the
+## left, and the fish somewhere between. Green while it rests (reel now), red
+## while it thrashes (wait). For fish that can escape, a little bar shows how
+## close the line is to letting go.
+class FightMeter extends Control:
+	const WIDTH := 380.0
+	const HIGH := 54.0
+
+	var _distance := 1.0
+	var _thrashing := false
+	var _strain := -1.0
+	var _holding := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(WIDTH, HIGH)
+
+	func show_fight(distance: float, thrashing: bool, strain: float, holding: bool) -> void:
+		_distance = clampf(distance, 0.0, 1.0)
+		_thrashing = thrashing
+		_strain = strain
+		_holding = holding
+		# Centred, just above the "press □" line.
+		var screen := get_tree().root.get_visible_rect().size
+		position = Vector2((screen.x - WIDTH) * 0.5, screen.y - 230.0)
+		visible = true
+		queue_redraw()
+
+	func _draw() -> void:
+		var panel := Rect2(Vector2.ZERO, Vector2(WIDTH, HIGH))
+		draw_rect(panel.grow(4.0), Pal.COFFEE)
+		draw_rect(panel, Pal.LEMON)
+		var left := 34.0
+		var right := WIDTH - 34.0
+		var y := HIGH * 0.5
+		# The water, then the line from rod (left) to float (right).
+		draw_rect(Rect2(Vector2(right - 60.0, y - 10.0), Vector2(78.0, 20.0)), Color(Pal.WATER[0], 0.6))
+		draw_line(Vector2(left, y), Vector2(right, y), Pal.COFFEE, 3.0)
+		draw_circle(Vector2(left, y), 9.0, Pal.WOOD[0])
+		draw_circle(Vector2(right, y), 8.0, Pal.SCARLET)
+		# The fish, coloured by what to do now.
+		var colour := Pal.SCARLET if _thrashing else Color("4caf6a")
+		var x := lerpf(left + 16.0, right - 4.0, _distance)
+		var wiggle := sin(Time.get_ticks_msec() * 0.04) * (6.0 if _thrashing else 1.5)
+		draw_circle(Vector2(x, y + wiggle), 15.0, Pal.COFFEE)
+		draw_circle(Vector2(x, y + wiggle), 12.0, colour)
+		draw_colored_polygon(PackedVector2Array([Vector2(x + 10.0, y + wiggle), Vector2(x + 22.0, y - 9.0 + wiggle),
+				Vector2(x + 22.0, y + 9.0 + wiggle)]), colour)
+		# How close a rare fish is to wiggling free.
+		if _strain >= 0.0:
+			var bar := Rect2(Vector2(left, HIGH - 9.0), Vector2((right - left), 5.0))
+			draw_rect(bar, Color(Pal.COFFEE, 0.25))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_strain, 0.0, 1.0), bar.size.y)), Pal.SCARLET)

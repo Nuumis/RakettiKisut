@@ -97,6 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _window != null and event.is_action_pressed("back"):
 		close_window()
 		get_viewport().set_input_as_handled()
+	elif _window_kind == "shop" and Items.SHOPS[_shop_kind].get("clothes", false) 			and (event.is_action_pressed("bar_prev") or event.is_action_pressed("bar_next")):
+		# L1 / R1 move between the clothes racks.
+		var step := -1 if event.is_action_pressed("bar_prev") else 1
+		_tab = posmod(_tab + step, Items.WARDROBE.size())
+		_fill_shop(0)
+		Sfx.play("blip")
+		get_viewport().set_input_as_handled()
 
 
 ## Shows a message at the top of the screen. Longer messages stay up longer,
@@ -134,9 +141,24 @@ func open_pause() -> void:
 	Game.set_prompt("")
 	_heading("Tauko")
 	var resume := _button("Jatka peliä", close_window)
+	_button("Tallenna", func() -> void:
+		Game.save_game()
+		Sfx.play("coin")
+		show_toast("Peli tallennettu!"))
+	_button("Vaihda tallennusta", func() -> void:
+		Game.save_game()
+		get_tree().paused = false
+		Game.set_ui_open(false)
+		Game.slot = -1
+		get_tree().reload_current_scene())
 	_music_button = _button(_music_label(), Sfx.toggle_music)
+	_button("Kalakirja", func() -> void:
+		close_window()
+		open_book())
 	_button("Koko näyttö päälle tai pois  (F11)", _toggle_fullscreen)
-	_button("Lopeta peli", get_tree().quit)
+	_button("Tallenna ja lopeta", func() -> void:
+		Game.save_game()
+		get_tree().quit())
 	var help := Label.new()
 	help.text = HINT_TWO_LINES
 	help.add_theme_font_size_override("font_size", 15)
@@ -145,6 +167,32 @@ func open_pause() -> void:
 	help.modulate.a = 0.8
 	_list.add_child(help)
 	resume.grab_focus()
+	Sfx.play("open")
+
+
+## The fish book: every kind of fish, how many she has caught and where it
+## lives. Kinds she has not caught yet are a mystery.
+func open_book() -> void:
+	if _window != null:
+		return
+	_open_window("book")
+	get_tree().paused = true
+	_heading("Kalakirja")
+	var book := Game.caught()
+	_start_rows(Items.FISH.size())
+	for id in Items.FISH:
+		var got := int(book.get(id, 0))
+		var places := []
+		for water in Items.FISH[id]["waters"]:
+			if Items.FISH[id]["waters"][water] >= 1.0:
+				places.append(Items.WATER_NAMES[water])
+		var where := ", ".join(places) if not places.is_empty() else "missä vain, hyvin harvoin"
+		var title: String = Items.ITEMS[id]["name"] if got > 0 else "???"
+		var detail := ("Saatu %d · %s" % [got, where]) if got > 0 else "Vielä saamatta · " + where
+		var row := _row(id if got > 0 else "mystery", title, detail, "", "")
+		row.visible = false
+	var done := _button("Sulje", close_window)
+	done.grab_focus()
 	Sfx.play("open")
 
 
@@ -157,7 +205,7 @@ func close_window() -> void:
 	_rows = null
 	_music_button = null
 	_buttons.clear()
-	if _window_kind == "pause":
+	if _window_kind == "pause" or _window_kind == "book":
 		get_tree().paused = false
 	_window_kind = ""
 	Game.set_ui_open(false)
@@ -252,6 +300,7 @@ func _fill_shop(focus_index: int) -> void:
 	else:
 		_fill_goods(shop)
 	_buttons.append(_button("Sulje", close_window))
+	_shop_guide(shop.get("clothes", false))
 
 	# Put the keyboard focus back where it was. If that button is now greyed
 	# out, go to "Sulje" and never to another row: a child tapping Enter to
@@ -259,19 +308,59 @@ func _fill_shop(focus_index: int) -> void:
 	var index := clampi(focus_index, 0, _buttons.size() - 1)
 	if _buttons[index].disabled:
 		index = _buttons.size() - 1
+		if focus_index == 0:
+			# Just opened: start on the first thing that can be pressed.
+			for i in _buttons.size():
+				if not _buttons[i].disabled:
+					index = i
+					break
 	_buttons[index].grab_focus()
+
+
+## A row of controller buttons along the bottom of a shop window.
+func _shop_guide(with_racks: bool) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	_list.add_child(row)
+	var pairs := [["ps_cross", ""], ["ps_square", "valitse    "], ["ps_circle", "sulje    "]]
+	if with_racks:
+		pairs.append_array([["ps_l1", ""], ["ps_r1", "hylly"]])
+	for pair in pairs:
+		_icon(row, pair[0], 26.0)
+		if pair[1] != "":
+			var label := Label.new()
+			label.text = pair[1]
+			label.add_theme_font_size_override("font_size", 16)
+			row.add_child(label)
 
 
 ## An ordinary shop: things to buy, then things it buys from her.
 func _fill_goods(shop: Dictionary) -> void:
 	var sells: Array = shop.get("sells", [])
-	var buys: Array = shop.get("buys", [])
-	_start_rows(sells.size() + buys.size())
+	# Of the things a shop buys, only those she has are listed, to keep it short.
+	var buys: Array = []
+	for id in shop.get("buys", []):
+		if Game.count(id) > 0:
+			buys.append(id)
+	_start_rows(sells.size() + maxi(buys.size(), 1) if shop.has("buys") and not shop["buys"].is_empty() else sells.size())
 
 	for id in sells:
 		var item: Dictionary = Items.ITEMS[id]
 		var already: bool = not item.get("stack", false) and Game.has(id)
 		var cost := Game.price(id)
+		var index := _buttons.size()
+		if already and item.has("lure"):
+			# A lure she owns: she picks which one to use here.
+			var in_use: bool = Game.lure() == id
+			var pick := _row(id, item["name"], item.get("desc", ""), "", "Käytössä" if in_use else "Käytä")
+			pick.disabled = in_use
+			pick.pressed.connect(func() -> void:
+				Game.set_lure(id)
+				Sfx.play("blip")
+				_fill_shop(index))
+			_buttons.append(pick)
+			continue
 		var action := "Osta"
 		if already:
 			action = "Ostettu"
@@ -279,8 +368,15 @@ func _fill_goods(shop: Dictionary) -> void:
 			action = "Lahja"
 		var buy := _row(id, item["name"], item.get("desc", ""), str(cost), action)
 		buy.disabled = already
-		buy.pressed.connect(_buy.bind(id, _buttons.size()))
+		buy.pressed.connect(_buy.bind(id, index))
 		_buttons.append(buy)
+
+	if shop.has("buys") and not shop["buys"].is_empty() and buys.is_empty():
+		var nothing := Label.new()
+		nothing.text = "Sinulla ei ole nyt myytävää. Kalat ja sienet kelpaavat!"
+		nothing.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
+		nothing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_rows.add_child(nothing)
 
 	for id in buys:
 		var item: Dictionary = Items.ITEMS[id]
@@ -596,8 +692,8 @@ func _set_prompt(text: String) -> void:
 
 func _refresh() -> void:
 	_coins.text = str(Game.coins)
-	_fish.text = str(Game.count("fish"))
-	_rod_icon.visible = Game.has("rod")
+	_fish.text = str(Game.fish_total())
+	_rod_icon.visible = Game.best_rod() != ""
 
 	# The action bar shows what she carries; the chosen one has a red frame.
 	for child in _bar_row.get_children():
@@ -655,7 +751,7 @@ func _refresh_effects() -> void:
 
 # ---------------------------------------------------------------- look and feel
 
-func _box(fill: Color, border: Color, border_width: int, radius: int, margin: int) -> StyleBoxFlat:
+static func _box(fill: Color, border: Color, border_width: int, radius: int, margin: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = border
@@ -665,7 +761,7 @@ func _box(fill: Color, border: Color, border_width: int, radius: int, margin: in
 	return style
 
 
-func _make_theme() -> Theme:
+static func _make_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = 22
 	theme.set_color("font_color", "Label", Pal.COFFEE)

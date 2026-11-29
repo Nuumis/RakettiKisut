@@ -50,6 +50,8 @@ func _ready() -> void:
 		# over the real save (unless a separate save file was asked for).
 		if not own_save_file:
 			Game.save_enabled = false
+		if Game.slot < 0 and not _args.has("title"):
+			Game.slot = 0  # tests skip the start screen (unless asked to show it)
 		_run.call_deferred()
 
 
@@ -60,6 +62,14 @@ func _run() -> void:
 		window.mode = Window.MODE_WINDOWED
 		window.size = Vector2i(int(parts[0]), int(parts[1]))
 
+	if _args.has("title"):
+		# A picture of the start screen (it only reads the save files).
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_args.get("shot", "user://title.png"))
+		get_tree().quit()
+		return
+
 	# Wait until the main scene has built the world.
 	var world: Node = null
 	while world == null:
@@ -67,6 +77,41 @@ func _run() -> void:
 		world = get_tree().root.find_child("World", true, false)
 	await get_tree().process_frame
 
+	if _args.has("bounce-test"):
+		var player: CharacterBody3D = world.player
+		var tramp: Node3D = get_tree().get_nodes_in_group("trampoline")[0]
+		print("first trampoline-group body: ", tramp.get_path(), " bounce meta ", tramp.get_meta("bounce", 1.0))
+		for node in get_tree().get_nodes_in_group("trampoline"):
+			if not node.has_meta("bounce"):
+				tramp = node
+		print("using: ", tramp.get_path())
+		player.global_position = tramp.global_position + tramp.global_basis.y * 1.5
+		player.velocity = Vector3.ZERO
+		var was := 0.0
+		for i in 60 * 4:
+			await get_tree().physics_frame
+			var up: Vector3 = player.global_position.normalized()
+			var v: float = player.velocity.dot(up)
+			if v > 1.0 and was <= 1.0:
+				print("bounce at tick ", i, " speed ", v, " on floor ", player.is_on_floor(), " bounciness ", player._bounciness())
+			was = v
+		get_tree().quit()
+		return
+	if _args.has("report-water"):
+		var planet: Node3D = world.planet
+		for pool in planet._pools:
+			var dir: Vector3 = pool[0]
+			print("water %-6s r=%.1f  track %.1f  day plaza %.1f  night plaza %.1f  park %.1f" % [
+				pool[4], pool[1], planet.track_distance(dir) - pool[1], planet.arc(dir, planet.plaza_dir) - pool[1],
+				planet.arc(dir, -planet.plaza_dir) - pool[1], planet.arc(dir, world.village(world.PARK_AT)) - pool[1]])
+		var worst := 1000.0
+		for piece in planet._river:
+			for k in 11:
+				var dir: Vector3 = (piece[0] as Vector3).slerp(piece[1], k / 10.0)
+				worst = minf(worst, planet.arc(dir, -planet.plaza_dir))
+		print("closest river point to the night plaza: %.1f m" % worst)
+		get_tree().quit()
+		return
 	if _args.has("selftest"):
 		await _selftest(world)
 		return
@@ -92,6 +137,11 @@ func _run() -> void:
 		Game.shop_requested.emit(_args["shop"])
 	if _args.has("pause"):
 		get_tree().root.find_child("Hud", true, false).open_pause()
+	if _args.has("book"):
+		Game.note_catch("fish")
+		Game.note_catch("trout")
+		Game.note_catch("glowfish")
+		get_tree().root.find_child("Hud", true, false).open_book()
 	if _args.has("use"):
 		# Use something in the park (or anything else with a prompt containing this word).
 		await get_tree().create_timer(0.3).timeout
@@ -101,10 +151,15 @@ func _run() -> void:
 				thing.interact(world.player)
 	if _args.has("fish"):
 		await get_tree().create_timer(0.4).timeout
-		world.pond.interact(world.player)
+		world.fishing.start()
 		if _args.has("bite"):
 			await get_tree().create_timer(0.9).timeout
 			world.fishing._wait = 0.0
+			if _args.has("hook"):
+				await get_tree().create_timer(0.3).timeout
+				world.fishing._species = _args.get("species", "fish") if _args.get("species", "") != "" else "fish"
+				world.fishing.press()
+				Input.action_press("interact")
 	if _args.has("perf"):
 		await get_tree().create_timer(3.0).timeout
 		print("perf: fps=%d  draw calls=%d  objects=%d  triangles=%d  nodes=%d" % [
@@ -328,13 +383,65 @@ func _selftest_round_three(world: Node) -> void:
 	player.place(cat.global_position.normalized(), world.village(Vector2.ZERO))
 	await _ticks(2)
 	Game.add("banana")
-	player._use_item("banana")
+	Game.bar_index = Game.bar_items().find("banana")
+	_check(String(keeper.prompt()) == "[E]  Syötä", "with the banana in her hand the cat button says 'Syötä'")
+	keeper.interact(player)
 	await _ticks(10)
 	var cat_copies := 0
 	for node in world.get_children():
 		if node.get_script() == player.Clone and "pace" in node.model:
 			cat_copies += 1
 	_check(cat_copies == 3 and Game.count("banana") == 0, "fed to a cat, the cat gets three copies (%d)" % cat_copies)
+
+	# Save slots, using throwaway files: each slot keeps its own game.
+	Game.slot_prefix = "user://selftest_slot"
+	Game.save_enabled = true
+	for i in Game.SLOTS:
+		Game.delete_slot(i)
+	Game.choose_slot(1)
+	Game.coins = 77
+	Game.add("candy")
+	Game.choose_slot(2)
+	_check(Game.coins == Game.START_COINS and Game.count("candy") == 0, "an empty slot starts a new game")
+	_check(int(Game.slot_summary(1).get("coins", 0)) == 77 and Game.slot_summary(2).is_empty(),
+			"the start screen can see what is in each slot")
+	Game.choose_slot(1)
+	_check(Game.coins == 77 and Game.count("candy") == 1, "choosing a slot again brings its game back")
+	Game.delete_slot(1)
+	_check(Game.slot_summary(1).is_empty(), "a slot can be emptied")
+	for i in Game.SLOTS:
+		Game.delete_slot(i)
+	Game.save_enabled = false
+	Game.slot_prefix = "user://slot"
+	Game._start_fresh()
+	Game.slot = 0
+
+	# Shops work with a controller alone: □ or ✕ buys, ○ closes, L1/R1 switch racks.
+	var hud: Node = get_tree().root.find_child("Hud", true, false)
+	Game.counts.clear()
+	Game.coins = 50
+	Game.shop_requested.emit("kiosk")
+	await _ticks(3)
+	await _pad(JOY_BUTTON_X)
+	_check(Game.count("candy") == 1, "□ buys in a shop window")
+	await _pad(JOY_BUTTON_A)
+	_check(Game.count("candy") == 2, "✕ buys in a shop window")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_X)
+	_check(Game.count("soda") == 1, "the D-pad moves down to the next thing")
+	await _pad(JOY_BUTTON_B)
+	_check(not Game.ui_open, "○ closes the window")
+	await _ticks(20)
+	Game.shop_requested.emit("clothes")
+	await _ticks(3)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(hud._tab == 1, "R1 moves to the next clothes rack")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check(hud._tab == Game.Items.WARDROBE.size() - 1, "L1 goes round to the last rack")
+	await _pad(JOY_BUTTON_B)
+	await _ticks(20)
+	Game.counts.clear()
 
 	# The swing: sit, swing, jump off and fly.
 	var swing := _find_offer("Keinu")
@@ -359,7 +466,8 @@ func _selftest_round_three(world: Node) -> void:
 	# The trampoline bounces her up again and again.
 	var tramp: Node3D = null
 	for node in get_tree().get_nodes_in_group("trampoline"):
-		tramp = node
+		if not node.has_meta("bounce"):  # the park trampoline, not a lily leaf
+			tramp = node
 	_check(tramp != null, "there is a trampoline")
 	if tramp != null:
 		var top: Vector3 = tramp.global_position + tramp.global_basis.y * 1.5
@@ -377,6 +485,24 @@ func _selftest_round_three(world: Node) -> void:
 			was_rising = rising
 			best = maxf(best, player.global_position.length() - tramp.global_position.length())
 		_check(bounces >= 3 and best > 2.0, "the trampoline keeps bouncing her (%d bounces, %.1f m high)" % [bounces, best])
+
+	# Big lily leaves bounce her too, a little less than the trampoline.
+	var pads: Node = world.get_node("LilyPads")
+	_check(pads._leaves.size() >= 8, "there are big lily leaves on the water (%d)" % pads._leaves.size())
+	if not pads._leaves.is_empty():
+		var leaf: Node3D = pads._leaves[pads._leaves.size() - 1]["node"]
+		player.global_position = leaf.global_position + leaf.global_basis.y * 1.2
+		player.velocity = Vector3.ZERO
+		var hops := 0
+		var rising_now := false
+		for i in 60 * 4:
+			await get_tree().physics_frame
+			var up: Vector3 = player.global_position.normalized()
+			var rising: bool = player.velocity.dot(up) > 1.0
+			if rising and not rising_now:
+				hops += 1
+			rising_now = rising
+		_check(hops >= 2, "a lily leaf bounces her (%d bounces)" % hops)
 
 	# The sandpit: three presses build a whole castle.
 	var pit := _find_offer("hiekkalinna")
@@ -401,12 +527,40 @@ func _selftest_round_three(world: Node) -> void:
 				"and comes out down the slide (%.1f m from its end)" % player.global_position.distance_to(end))
 
 
+## Presses and lets go of one controller button, the way a real controller would.
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _ticks(2)
+
+
 func _count_copies(world: Node) -> int:
 	var n := 0
 	for node in world.get_children():
 		if node.get_script() == world.player.Clone and not node._leaving:
 			n += 1
 	return n
+
+
+## Holds □ to reel in a hooked fish, letting go whenever it thrashes, until it
+## is out of the water. Returns how many seconds that took. With `stop_at_reel`
+## it returns as soon as the fish starts flying out, instead of after it lands.
+func _land_fish(fishing: Node, stop_at_reel := false) -> float:
+	var ticks := 0
+	while fishing.state == fishing.State.FIGHT and ticks < 60 * 40:
+		if fishing._thrashing:
+			Input.action_release("interact")
+		else:
+			Input.action_press("interact")
+		await get_tree().physics_frame
+		ticks += 1
+	Input.action_release("interact")
+	if not stop_at_reel:
+		await _ticks(60)
+	return ticks / 60.0
 
 
 ## Something usable whose prompt contains `words`, wherever it is (ignores reach).
@@ -478,7 +632,9 @@ func _selftest(world: Node) -> void:
 		await get_tree().physics_frame
 		var here := player.global_position
 		var above: float = here.length() - planet.height(here.normalized())
-		highest = maxf(highest, above)
+		# Over water she may swim or bounce on a lily leaf; only dry land counts.
+		if planet.bank_distance(here.normalized()) > 1.5:
+			highest = maxf(highest, above)
 		lowest = minf(lowest, above)
 		travelled += here.distance_to(last)
 		last = here
@@ -499,27 +655,31 @@ func _selftest(world: Node) -> void:
 	_check(world.day < 0.05, "it is night on the far side (day = %.2f)" % world.day)
 	_check(player.is_on_floor(), "she stands on the ground on the far side")
 
-	# Fishing.
+	# Fishing: at the edge of the pond, facing the water.
 	_go(world, "pond")
 	await _ticks(20)
-	_check(world.pond.reach_distance(player.global_position) == 0.0, "the pond bank is within reach")
-	world.pond.interact(player)
+	_check(fishing.reach_distance(player.global_position) < player.REACH, "at the water's edge fishing is offered")
+	fishing.interact(player)
 	_check(not fishing.is_active(), "no fishing without a rod")
 	_check(Game.buy("rod") and Game.coins == 0, "the rod costs the 10 starting coins")
 	_check(not Game.buy("rod"), "a second rod cannot be bought")
-	world.pond.interact(player)
+	fishing.interact(player)
 	_check(fishing.is_active(), "with a rod she casts")
 	await _ticks(60)
 	_check(fishing.state == fishing.State.WAIT, "the float lands and she waits")
 	fishing._wait = 0.0
 	await _ticks(10)
 	_check(fishing.state == fishing.State.BITE, "a fish bites")
+	fishing._species = "fish"
 	fishing.press()
-	await _ticks(90)
-	_check(not fishing.is_active() and Game.count("fish") == 1, "pulling in time catches one fish")
+	await _ticks(2)
+	_check(fishing.state == fishing.State.FIGHT, "pressing in time hooks it and the reeling starts")
+	var reel_time := await _land_fish(fishing)
+	_check(not fishing.is_active() and Game.count("fish") == 1, "holding □ reels it in (%.1f s)" % reel_time)
+	_check(int(Game.caught().get("fish", 0)) == 1, "the catch is written in the fish book")
 
 	# A missed bite is not a failure: she simply waits for the next one.
-	world.pond.interact(player)
+	fishing.interact(player)
 	await _ticks(60)
 	fishing._wait = 0.0
 	await _ticks(60 * 3)
@@ -534,7 +694,7 @@ func _selftest(world: Node) -> void:
 	await _ticks(20)
 	Input.action_press("move_forward")
 	await _ticks(8)
-	world.pond.interact(player)
+	fishing.interact(player)
 	await _ticks(30)
 	_check(fishing.is_active(), "casting while still holding a walk key works")
 	Input.action_release("move_forward")
@@ -544,26 +704,93 @@ func _selftest(world: Node) -> void:
 	await _ticks(5)
 	_check(fishing.state == fishing.State.WAIT, "pressing before a bite does not reel the line in")
 	# A walk key tapped while the fish flies in must not lose the fish.
-	var fish_before: int = Game.count("fish")
+	var fish_before: int = Game.fish_total()
 	fishing._wait = 0.0
 	await _ticks(10)
+	fishing._species = "roach"
 	fishing.press()
+	await _land_fish(fishing, true)
 	Input.action_press("move_right")
 	await _ticks(5)
 	Input.action_release("move_right")
 	await _ticks(90)
-	_check(Game.count("fish") == fish_before + 1, "moving while the fish flies in keeps the fish")
+	_check(Game.fish_total() == fish_before + 1, "moving while the fish flies in keeps the fish")
 	# A pull just after the bite ended still counts.
-	world.pond.interact(player)
+	fishing.interact(player)
 	await _ticks(60)
 	fishing._wait = 0.0
 	await _ticks(int(60 * fishing.BITE_WINDOW) + 15)
+	fishing._species = "fish"
 	fishing.press()
-	await _ticks(90)
-	_check(Game.count("fish") == fish_before + 2, "a pull a moment too late still catches the fish")
+	await _ticks(2)
+	_check(fishing.state == fishing.State.FIGHT, "a pull a moment too late still hooks the fish")
+	await _land_fish(fishing)
+	# A big rare fish wiggles free if she holds on through its thrashing...
+	fishing.interact(player)
+	await _ticks(60)
+	fishing._wait = 0.0
+	await _ticks(10)
+	fishing._species = "pike"
+	fishing.press()
+	await _ticks(2)
+	Input.action_press("interact")
+	var escaped := false
+	for i in 60 * 20:
+		await get_tree().physics_frame
+		if fishing.state == fishing.State.WAIT:
+			escaped = true
+			break
+	Input.action_release("interact")
+	_check(escaped, "a pike can wiggle free if she holds on while it thrashes")
+	# ...but not if she waits while it thrashes.
+	fishing._wait = 0.0
+	await _ticks(10)
+	fishing._species = "pike"
+	fishing.press()
+	await _ticks(2)
+	await _land_fish(fishing)
+	_check(Game.count("pike") == 1, "and is caught by letting go while it thrashes")
 	if fishing.is_active():
 		fishing.stop()
+	Game.counts.clear()
 	Game.counts["fish"] = 1
+
+	# Fish depend on the water: taimen in the river, lahna in the lake, hohtokala at night.
+	fishing._target = world.village(Vector2(24.5, -6.5)) * planet.WATER_LEVEL
+	_check(planet.water_kind(fishing._target.normalized()) == "river", "the river is river water")
+	var seen := {}
+	for i in 300:
+		seen[fishing._pick_fish()] = true
+	_check(seen.has("trout") and not seen.has("bream") and not seen.has("glowfish"), "river fish bite in the river")
+	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.WATER_LEVEL
+	seen.clear()
+	for i in 300:
+		seen[fishing._pick_fish()] = true
+	_check(planet.water_kind(fishing._target.normalized()) == "lake" and seen.has("bream"), "lahna bites in the lake")
+	fishing._target = world.night(world.NIGHT_WATERS[0][0]) * planet.WATER_LEVEL
+	seen.clear()
+	for i in 300:
+		seen[fishing._pick_fish()] = true
+	_check(seen.has("glowfish") and not seen.has("roach"), "hohtokala bites in night water")
+	# A lure brings its fish more often.
+	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.WATER_LEVEL
+	var pikes_plain := 0
+	for i in 2000:
+		pikes_plain += 1 if fishing._pick_fish() == "pike" else 0
+	Game.owned["lure_spoon"] = true
+	Game.set_lure("lure_spoon")
+	var pikes_lure := 0
+	for i in 2000:
+		pikes_lure += 1 if fishing._pick_fish() == "pike" else 0
+	_check(pikes_lure > pikes_plain * 1.5, "the spoon lure brings pike more often (%d against %d)" % [pikes_lure, pikes_plain])
+	Game.owned.erase("lure_spoon")
+	Game.extra.erase("lure")
+	# Fishing works at other water too: the lake shore.
+	var lake_dir: Vector3 = world.village(world.DAY_WATERS[0][0])
+	var lake_edge := (lake_dir + lake_dir.cross(Vector3.RIGHT).normalized() * (8.8 / 40.0)).normalized()
+	player.place(lake_edge, lake_dir)
+	await _ticks(20)
+	_check(fishing.reach_distance(player.global_position) < player.REACH, "she can fish at the lake as well")
 
 	# Swimming: put in the middle of the pond she floats, and she can swim back to land.
 	player.place(world.pond.dir, world.village(Vector2.ZERO))
@@ -572,7 +799,7 @@ func _selftest(world: Node) -> void:
 	var off_level := absf(player.global_position.length() - float_feet)
 	_check(player.swimming, "in the middle of the pond she swims")
 	_check(off_level < 0.12, "she floats with her head above water (%.2f m off)" % off_level)
-	_check(world.pond.reach_distance(player.global_position) > 100.0, "there is no fishing while swimming")
+	_check(fishing.reach_distance(player.global_position) > 100.0, "there is no fishing while swimming")
 	Input.action_press("move_forward")
 	await _ticks(60 * 7)
 	Input.action_release("move_forward")
@@ -767,19 +994,26 @@ func _selftest(world: Node) -> void:
 	# A cat can be talked to.
 	var cat := _find_offer("Juttele")
 	_check(cat != null, "there are cats to talk to")
-	# The train never waits for her: it leaves the station after a while even
-	# with her standing right on the line, and nudges her aside.
+	# The train never waits for her and never teleports her: standing on the
+	# line ahead of it, she is pushed gently aside while it keeps going.
 	var train: Node = world.get_node("Train")
-	train.jump_to(0.0)
-	_go(world, "station")
-	var station_dir: Vector3 = planet.track_dir(0.12)
-	player.place(station_dir, planet.track_dir(0.5))
-	await _ticks(60 * 14)
-	var past: float = planet.track_distance(player.global_position.normalized())
-	_check(not train.at_station and train.speed > 0.5, "the train sets off even when she is on the line")
-	_check(past > 1.4, "and nudges her off the line instead (%.1f m from it)" % past)
-	# Standing in the moving wagon she is carried along, and E there sits her down.
+	train.jump_to(0.6)
+	train.speed = train.SPEED
 	var wagon: Node3D = train.get_node("Wagon")
+	var engine: Node3D = train.get_node("Engine")
+	player.place(engine.global_transform * Vector3(0.0, 0.0, -5.0), planet.track_dir(0.0))
+	await _ticks(2)
+	var biggest_jump := 0.0
+	var last_spot: Vector3 = player.global_position
+	for i in 60 * 5:
+		await get_tree().physics_frame
+		biggest_jump = maxf(biggest_jump, player.global_position.distance_to(last_spot))
+		last_spot = player.global_position
+	var past: float = planet.track_distance(player.global_position.normalized())
+	_check(train.speed > 0.5, "the train keeps going when she stands on the line")
+	_check(past > 1.0 and player.is_on_floor(), "it pushes her off the line (%.1f m from it)" % past)
+	_check(biggest_jump < 0.35, "pushed, never teleported (biggest step %.2f m)" % biggest_jump)
+	# Standing in the moving wagon she is carried along, and E there sits her down.
 	player.global_transform = Transform3D(wagon.global_basis, wagon.global_transform * Vector3(0.0, 0.66, 0.0))
 	await _ticks(10)
 	_check(String(train.prompt()) == "[E]  Istu", "inside the wagon the only button is 'Istu'")
@@ -808,23 +1042,28 @@ func _selftest(world: Node) -> void:
 	Input.action_release("move_right")
 	await _ticks(30)
 	_check(not train._in_wagon() and player.is_on_floor(), "she can jump out of the wagon")
-	# And jump in from beside it, through the doorway.
-	train.jump_to(0.0)
-	train.freeze(true)
-	await _ticks(2)
-	var door_side: Vector3 = wagon.global_transform * Vector3(1.6, 0.0, 0.0)
-	player.place(door_side.normalized(), wagon.global_position.normalized())
-	await _ticks(10)
-	Input.action_press("move_forward")
-	await _ticks(6)
-	Input.action_press("jump")
-	await _ticks(2)
-	Input.action_release("jump")
-	await _ticks(14)
-	Input.action_release("move_forward")
-	await _ticks(30)
-	_check(train._in_wagon(), "she can jump into the wagon from beside it (ended at %s)" % str(wagon.to_local(player.global_position)))
-	train.freeze(false)
+	# And jump in from beside it, through the doorway: first while it stands at
+	# a station, then while it is rolling slowly away.
+	for moving in [false, true]:
+		train.jump_to(0.0)
+		if moving:
+			train.at_station = false
+			train.station = 1
+			train.speed = 1.0
+		await _ticks(2)
+		var door_side: Vector3 = wagon.global_transform * Vector3(1.6, 0.0, -0.3 if moving else 0.0)
+		player.place(door_side.normalized(), wagon.global_position.normalized())
+		await _ticks(3)
+		Input.action_press("move_forward")
+		await _ticks(6)
+		Input.action_press("jump")
+		await _ticks(2)
+		Input.action_release("jump")
+		await _ticks(14)
+		Input.action_release("move_forward")
+		await _ticks(30)
+		_check(train._in_wagon(), "she can jump into the %s wagon from beside it (ended at %s)" % [
+				"moving" if moving else "standing", str(wagon.to_local(player.global_position))])
 
 	await _selftest_round_three(world)
 

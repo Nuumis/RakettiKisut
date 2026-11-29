@@ -66,7 +66,8 @@ func _ready() -> void:
 	_action("music", [KEY_M])
 	_action("fullscreen", [KEY_F11])
 	# Godot's own "press the highlighted button" action is keyboard-only, so add the A button.
-	_action("ui_accept", [], [JOY_BUTTON_A])
+	# □ too, because □ is "use" everywhere else in the game and that is what she presses.
+	_action("ui_accept", [], [JOY_BUTTON_A, JOY_BUTTON_X])
 
 
 func _action(action: StringName, keys: Array, buttons: Array = [], axes: Array = [],

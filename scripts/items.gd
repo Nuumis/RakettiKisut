@@ -127,18 +127,63 @@ const ITEMS := {
 		"price": 10,
 		"stack": false,
 		"gift_if_stuck": true,
+		"rod": {"reel": 1.0, "hold": 1.4, "rare": 1.0},
 	},
-	"fish": {
-		"name": "Ahven",
-		"desc": "Lammesta ongittu ahven.",
-		"sell": 5,
-		"stack": true,
-		"cooks_into": "cooked_fish",
+	"rod_good": {
+		"name": "Kelavapa",
+		"desc": "Kelaa nopeammin.",
+		"bought": "Ostit kelavavan!",
+		"price": 30,
+		"stack": false,
+		"rod": {"reel": 1.4, "hold": 2.0, "rare": 1.2},
 	},
+	"rod_best": {
+		"name": "Kultavapa",
+		"desc": "Nopein vapa. Harvinaiset kalat tarttuvat.",
+		"bought": "Ostit kultavavan!",
+		"price": 70,
+		"stack": false,
+		"rod": {"reel": 1.9, "hold": 2.8, "rare": 1.6},
+	},
+	# Lures: she uses one at a time (picked in the goods shop). Each brings some
+	# fish more often, and every lure makes fish bite a bit sooner.
+	"lure_spoon": {
+		"name": "Lusikkauistin",
+		"desc": "Hauet, taimenet ja lahnat tykkäävät.",
+		"bought": "Ostit lusikkauistimen!",
+		"price": 12,
+		"stack": false,
+		"lure": {"pike": 3.0, "trout": 2.0, "bream": 2.0},
+	},
+	"lure_fly": {
+		"name": "Perho",
+		"desc": "Taimenet ja särjet tykkäävät.",
+		"bought": "Ostit perhon!",
+		"price": 12,
+		"stack": false,
+		"lure": {"trout": 3.0, "roach": 2.0},
+	},
+	"lure_glow": {
+		"name": "Hohtouistin",
+		"desc": "Hohtokalat ja kultakalat tykkäävät.",
+		"bought": "Ostit hohtouistimen!",
+		"price": 18,
+		"stack": false,
+		"lure": {"glowfish": 3.0, "goldfish": 4.0},
+	},
+	# ---- Fish. Where each one lives and how hard it pulls is in FISH below. ----
+	"fish": {"name": "Ahven", "desc": "Raidallinen lampikala.", "sell": 5, "stack": true, "cooks_into": "cooked_fish"},
+	"roach": {"name": "Särki", "desc": "Hopeinen kala punaisin evin.", "sell": 4, "stack": true, "cooks_into": "cooked_fish"},
+	"ruffe": {"name": "Kiiski", "desc": "Pieni piikikäs kala.", "sell": 4, "stack": true, "cooks_into": "cooked_fish"},
+	"trout": {"name": "Taimen", "desc": "Täplikäs jokikala.", "sell": 10, "stack": true, "cooks_into": "cooked_fish"},
+	"bream": {"name": "Lahna", "desc": "Leveä järvikala.", "sell": 9, "stack": true, "cooks_into": "cooked_fish"},
+	"pike": {"name": "Hauki", "desc": "Iso ja vahva. Harvinainen!", "sell": 18, "stack": true, "cooks_into": "cooked_fish"},
+	"glowfish": {"name": "Hohtokala", "desc": "Hohtaa yön vesissä.", "sell": 14, "stack": true, "cooks_into": "cooked_fish"},
+	"goldfish": {"name": "Kultakala", "desc": "Hyvin harvinainen!", "sell": 30, "stack": true, "cooks_into": "cooked_fish"},
 	"cooked_fish": {
-		"name": "Paistettu ahven",
+		"name": "Paistettu kala",
 		"desc": "Nuotiolla paistettu. Nam!",
-		"used": "Nam! Paistettu ahven oli hyvää!",
+		"used": "Nam! Paistettu kala oli hyvää!",
 		"sell": 9,
 		"stack": true,
 		"use": "treat",
@@ -247,23 +292,42 @@ const ITEMS := {
 	},
 }
 
+## Every kind of fish: which kinds of water it lives in and how often it
+## bites there (bigger is more often), how hard it pulls when hooked (1 to 3),
+## and whether it can wiggle free (only the big rare ones can).
+const FISH := {
+	"fish": {"waters": {"pond": 6.0, "river": 3.0, "lake": 3.0, "night": 2.0}, "pull": 1.0, "escape": false},
+	"roach": {"waters": {"pond": 5.0, "lake": 3.0}, "pull": 1.0, "escape": false},
+	"ruffe": {"waters": {"pond": 3.0, "river": 2.0}, "pull": 1.0, "escape": false},
+	"trout": {"waters": {"river": 6.0, "night": 2.0}, "pull": 1.6, "escape": false},
+	"bream": {"waters": {"lake": 5.0}, "pull": 1.6, "escape": false},
+	"pike": {"waters": {"lake": 1.5, "river": 0.5}, "pull": 2.6, "escape": true},
+	"glowfish": {"waters": {"night": 6.0}, "pull": 1.8, "escape": false},
+	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3}, "pull": 3.0, "escape": true},
+}
+
+## What the water kinds are called, for the fish book.
+const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet"}
+
 const SHOPS := {
 	"kiosk": {
 		"title": "Kioski",
 		"greeting": "Hei! Ostan kalasi ja myyn herkkuja.",
 		"sells": ["candy", "soda", "lollipop", "banana"],
-		"buys": ["fish", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
 	},
 	"night": {
 		"title": "Yökioski",
 		"greeting": "Hyvää iltaa! Täältä saa limsaa ja tikkareita.",
 		"sells": ["soda", "lollipop", "candy", "banana"],
-		"buys": ["fish", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
 	},
 	"goods": {
 		"title": "Tavarakauppa",
-		"greeting": "Tervetuloa! Täältä saat ongen.",
-		"sells": ["rod"],
+		"greeting": "Tervetuloa! Täältä saat kalastustarvikkeet.",
+		"sells": ["rod", "rod_good", "rod_best", "lure_spoon", "lure_fly", "lure_glow"],
 		"buys": [],
 	},
 	# The clothes shop and the coat rack list every item that has "wear",

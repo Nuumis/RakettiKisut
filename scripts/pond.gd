@@ -1,6 +1,6 @@
 extends Node3D
-## The fishing pond: rocks, reeds and lily pads around the water, and the
-## "fish here" spot along its edge. She can also wade in and swim.
+## The fishing pond's scenery: rocks, reeds and lily pads round the water, a
+## signpost and a bench. (Fishing itself works at any water: see fishing.gd.)
 ## `planet` and `fishing` must be set before this is added to the world.
 
 const Pal := preload("res://scripts/pal.gd")
@@ -24,35 +24,11 @@ var _sideways := Vector3.BACK
 
 
 func _ready() -> void:
-	add_to_group("interactable")
 	dir = planet.pond_dir
 	water_radius = planet.shore_radius()
 	_toward_plaza = (planet.plaza_dir - dir * planet.plaza_dir.dot(dir)).normalized()
 	_sideways = dir.cross(_toward_plaza)
 	_build()
-
-
-## 0 anywhere on the bank or in the shallows at the edge, otherwise "too far
-## away". Out in the middle she is swimming, and nobody fishes while swimming.
-func reach_distance(from: Vector3) -> float:
-	var from_middle := planet.arc(from.normalized(), dir)
-	if from_middle > water_radius - 0.9 and from_middle < water_radius + BANK_WIDTH:
-		return 0.0
-	return INF
-
-
-func prompt() -> String:
-	if Game.has("rod"):
-		return "[E]  Kalasta"
-	return "Tarvitset ongen. Sen saa tavarakaupasta."
-
-
-func interact(_player: Node) -> void:
-	if Game.has("rod"):
-		fishing.start()
-	else:
-		Sfx.play("nope")
-		Game.toast.emit("Tarvitset ensin ongen!")
 
 
 ## The direction of a spot `distance` metres from the middle of the pond.

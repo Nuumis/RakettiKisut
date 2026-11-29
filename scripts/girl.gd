@@ -6,6 +6,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Outfit := preload("res://scripts/outfit.gd")
+const Decor := preload("res://scripts/decor.gd")
 
 const CHEER_TIME := 0.8
 
@@ -32,6 +33,8 @@ var _glow := 0.0
 var _glow_tint := Color.WHITE
 var _rod_back: Node3D
 var _rod_hand: Node3D
+var _held: Node3D
+var _held_id := ""
 var _rod_tip: Node3D
 
 var _time := 0.0
@@ -104,6 +107,7 @@ func _ready() -> void:
 	# The fishing rod exists twice: slung on her back, and in her hand while fishing.
 	_rod_back = Build.pivot(_body, Vector3(0.03, 0.5, 0.135), Vector3(0.0, 0.0, 28.0))
 	_make_rod(_rod_back)
+	_held = Build.pivot(_arm_l, Vector3(0.0, -0.27, -0.02))
 	_rod_hand = Build.pivot(_arm_r, Vector3(0.0, -0.25, 0.0), Vector3(-125.0, 0.0, 0.0))
 	_rod_tip = _make_rod(_rod_hand)
 	_update_rods()
@@ -239,6 +243,18 @@ func _spread_glow(node: Node) -> void:
 func set_rod(has_rod: bool) -> void:
 	_has_rod = has_rod
 	_update_rods()
+
+
+## Puts a small model of item `id` in her left hand ("" for empty hands).
+func hold_item(id: String) -> void:
+	if id == _held_id:
+		return
+	_held_id = id
+	for child in _held.get_children():
+		child.queue_free()
+	if id != "":
+		_held.add_child(Decor.held(id))
+	_spread_glow(self)
 
 
 func hold_rod(on: bool) -> void:

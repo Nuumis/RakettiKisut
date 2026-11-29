@@ -264,14 +264,23 @@ func reach_distance(from: Vector3) -> float:
 	return nearest + OTHERS_FIRST if _listener != null else INF
 
 
+## With the magic banana in her hand, □ feeds the cat; otherwise it is a chat.
 func prompt() -> String:
-	return "[E]  Juttele"
+	return "[E]  Syötä" if Game.bar_selected() == "banana" else "[E]  Juttele"
 
 
 ## E was pressed next to a cat.
 func interact(_who: Node) -> void:
 	reach_distance(_player.global_position)
-	if _listener != null:
+	if _listener == null:
+		return
+	if Game.bar_selected() == "banana" and Game.count("banana") > 0:
+		copy_nearest(_player.global_position, Game.float_seconds("banana"), 3)
+		Game.counts["banana"] = Game.count("banana") - 1
+		Game.changed.emit()
+		Game.save_game()
+		Game.toast.emit("Kissa söi taikabanaanin. Nyt kissoja on monta!")
+	else:
 		talk_to(_listener)
 
 

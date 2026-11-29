@@ -23,8 +23,8 @@ const WATER_LEVEL := RADIUS - WATER_DROP
 ## Ground detail: squares along each side of the six patches the ball is made of.
 const CELLS := 88
 const MAX_PATHS := 16
-const MAX_RIVER := 10
-const MAX_POOLS := 4
+const MAX_RIVER := 24
+const MAX_POOLS := 10
 const MAX_PLAZAS := 4
 const PATH_HALF_WIDTH := 0.8
 
@@ -44,11 +44,14 @@ var flat_spots: Array = []
 var pond_dir := Vector3.UP
 var pond_radius := 5.6
 var pond_depth := 1.5
-## More pools, as [direction, radius, depth] each.
+## More pools and lakes, as [direction, radius, depth, kind] each. The kind
+## ("pond", "lake", "night" ...) decides which fish live there.
 var extra_pools: Array = []
 
-## The river, as the chain of places it flows through.
+## The main river, as the chain of places it flows through.
 var river_course: Array[Vector3] = []
+## More rivers, as [chain of places, kind] each.
+var more_rivers: Array = []
 ## From the middle of the river to the top of its bank, how wide the sloping bank is, and how deep.
 var river_half_width := 2.8
 var river_bank := 2.0
@@ -66,7 +69,8 @@ var water_material: ShaderMaterial
 
 var _noise := FastNoiseLite.new()
 var _pools: Array = []    # [direction, radius, bank width, depth]
-var _river: Array = []    # [a, b, n] for each straight piece
+var _river: Array = []    # [a, b, n] for each straight piece of every river
+var _river_kinds: Array[String] = []  # the kind of water of each piece
 var _wet_centre := Vector3.UP  # all water lies within _wet_reach of this place
 var _wet_reach := -1.0         # as a cosine; -1 means "anywhere"
 var _paths: Array = []    # [a, b, n]
@@ -126,6 +130,26 @@ func scoop(dir: Vector3) -> float:
 			deepest = maxf(deepest, river_depth * (1.0 - smoothstep(
 					river_half_width - river_bank, river_half_width, from_river)))
 	return deepest
+
+
+## What kind of water is here ("pond", "river", "lake", "night" ...), or ""
+## on dry land. Fish are chosen by this.
+func water_kind(dir: Vector3) -> String:
+	if not is_water(dir):
+		return ""
+	for pool in _pools:
+		var radius: float = pool[1]
+		if (dir - pool[0]).length() * RADIUS < radius:
+			return pool[4]
+	var best := 1000.0
+	var kind := ""
+	for i in _river.size():
+		var piece: Array = _river[i]
+		var d := _piece_distance(dir, piece[0], piece[1], piece[2])
+		if d < best:
+			best = d
+			kind = _river_kinds[i]
+	return kind
 
 
 ## How deep the water is here, in metres. Zero means dry land.
@@ -320,27 +344,36 @@ func _hills(dir: Vector3) -> float:
 ## Gathers the pond, the other pools and the river into the lists the sums use.
 func _prepare_water() -> void:
 	_pools.clear()
-	_pools.append([pond_dir, pond_radius, minf(3.0, pond_radius * 0.55), pond_depth])
+	_pools.append([pond_dir, pond_radius, minf(3.0, pond_radius * 0.55), pond_depth, "pond"])
 	for pool in extra_pools:
 		if _pools.size() >= MAX_POOLS:
 			push_warning("Too many pools; only the first %d exist." % MAX_POOLS)
 			break
 		var radius: float = pool[1]
-		_pools.append([pool[0], radius, minf(3.0, radius * 0.55), pool[2]])
+		var kind: String = pool[3] if pool.size() > 3 else "pond"
+		_pools.append([pool[0], radius, minf(3.0, radius * 0.55), pool[2], kind])
 	_river.clear()
-	for i in range(1, river_course.size()):
-		if _river.size() >= MAX_RIVER:
-			push_warning("The river is too long; only the first %d pieces exist." % MAX_RIVER)
-			break
-		var a := river_course[i - 1]
-		var b := river_course[i]
-		_river.append([a, b, a.cross(b).normalized()])
+	_river_kinds.clear()
+	var all_rivers: Array = [[river_course, "river"]]
+	all_rivers.append_array(more_rivers)
+	for river in all_rivers:
+		var course: Array = river[0]
+		for i in range(1, course.size()):
+			if _river.size() >= MAX_RIVER:
+				push_warning("Too much river; only the first %d pieces exist." % MAX_RIVER)
+				break
+			var a: Vector3 = course[i - 1]
+			var b: Vector3 = course[i]
+			_river.append([a, b, a.cross(b).normalized()])
+			_river_kinds.append(river[1])
 
 	# A cap that holds all the water, so the sums can skip the rest of the planet quickly.
 	var all_water: Array[Vector3] = []
 	for pool in _pools:
 		all_water.append(pool[0])
-	all_water.append_array(river_course)
+	for piece in _river:
+		all_water.append(piece[0])
+		all_water.append(piece[1])
 	var middle := Vector3.ZERO
 	for place in all_water:
 		middle += place

@@ -184,20 +184,43 @@ static func rocket() -> Node3D:
 	return r
 
 
-## A perch (ahven): green with dark stripes and red fins. About 38 cm long, nose toward -Z.
-static func fish() -> Node3D:
+## What each kind of fish looks like: body, belly, stripes (or none), fins,
+## and how long it is compared with a perch.
+const FISH_LOOKS := {
+	"fish": [["3d8b68", "226f54"], ["87c38f", "549971"], ["2e7d5c", "1a5a44"], ["da2c38", "a31f33"], 1.0],
+	"roach": [["c9ccc0", "9a9d92"], ["f4f0bb", "d9c88f"], [], ["da2c38", "a31f33"], 0.9],
+	"ruffe": [["9a7a52", "6b5236"], ["d9c88f", "b0a070"], ["5a3a2c", "43291f"], ["9a7a52", "6b5236"], 0.75],
+	"trout": [["c8a07a", "9a7656"], ["f4dcc0", "d9b89a"], [], ["ee8a8a", "c9606a"], 1.2],
+	"bream": [["c09a4a", "8f7034"], ["e8d49a", "c4ae70"], [], ["8f7034", "6b5226"], 1.15],
+	"pike": [["5f8f4a", "3f6a32"], ["d9d8a0", "b0ae78"], ["2e5a2a", "1f4220"], ["8f7034", "6b5226"], 1.8],
+	"glowfish": [["7fe0d0", "4fb8a8"], ["e0fff8", "b8e8e0"], [], ["b47fe0", "8a5cb8"], 1.0],
+	"goldfish": [["f2b33d", "cf8e26"], ["fff0a0", "f0d070"], [], ["ee8a3c", "c86a26"], 0.95],
+}
+
+
+## A fish of kind `id` (see FISH_LOOKS), nose toward -Z. A perch is about 38 cm long.
+static func fish(id := "fish") -> Node3D:
+	var look: Array = FISH_LOOKS.get(id, FISH_LOOKS["fish"])
 	var f := Node3D.new()
-	var red := Mat.pair(Pal.RED)
-	Build.sphere(f, 0.1, Mat.pair(Pal.LEAF), Vector3.ZERO, Vector3(0.75, 1.0, 1.9), 10)
-	Build.sphere(f, 0.085, Mat.pair(Pal.GRASS), Vector3(0.0, -0.03, -0.01), Vector3(0.62, 0.7, 1.7), 8)
-	for z in [-0.05, 0.03, 0.1]:
-		Build.sphere(f, 0.102, Mat.pair(Pal.PINE), Vector3(0.0, 0.012, z), Vector3(0.76, 0.9, 0.13), 8)
-	var tail := Build.cylinder(f, 0.0, 0.1, 0.13, red, Vector3(0.0, 0.0, 0.235), Vector3(-90.0, 0.0, 0.0), 4)
+	var body: Material = Mat.cel(Color(look[0][0]), Color(look[0][1]))
+	var fins := Mat.cel(Color(look[3][0]), Color(look[3][1]))
+	if id == "glowfish":
+		body = Mat.glow(Color(look[0][0]))
+	Build.sphere(f, 0.1, body, Vector3.ZERO, Vector3(0.75, 1.0, 1.9), 10)
+	Build.sphere(f, 0.085, Mat.cel(Color(look[1][0]), Color(look[1][1])), Vector3(0.0, -0.03, -0.01), Vector3(0.62, 0.7, 1.7), 8)
+	if not look[2].is_empty():
+		for z in [-0.05, 0.03, 0.1]:
+			Build.sphere(f, 0.102, Mat.cel(Color(look[2][0]), Color(look[2][1])), Vector3(0.0, 0.012, z), Vector3(0.76, 0.9, 0.13), 8)
+	var tail := Build.cylinder(f, 0.0, 0.1, 0.13, fins, Vector3(0.0, 0.0, 0.235), Vector3(-90.0, 0.0, 0.0), 4)
 	tail.scale = Vector3(0.3, 1.0, 1.0)
-	var fin := Build.cylinder(f, 0.0, 0.06, 0.09, red, Vector3(0.0, 0.115, 0.0), Vector3.ZERO, 4)
+	var fin := Build.cylinder(f, 0.0, 0.06, 0.09, fins, Vector3(0.0, 0.115, 0.0), Vector3.ZERO, 4)
 	fin.scale = Vector3(0.3, 1.0, 1.4)
+	if id == "trout":
+		for spot in [Vector3(0.07, 0.03, -0.04), Vector3(-0.07, 0.04, 0.03), Vector3(0.07, -0.01, 0.07)]:
+			Build.sphere(f, 0.012, Mat.pair(Pal.RED), spot, Vector3.ONE, 5)
 	for side in [-1.0, 1.0]:
 		Build.sphere(f, 0.017, Mat.glow(Pal.COFFEE), Vector3(0.06 * side, 0.025, -0.115), Vector3.ONE, 6)
+	f.scale = Vector3(1.0, 1.0, float(look[4])) * (0.85 + 0.15 * float(look[4]))
 	Build.no_shadows(f)
 	return f
 
@@ -225,6 +248,42 @@ static func lollipop() -> Node3D:
 	Build.cylinder(l, 0.26, 0.26, 0.12, cream, Vector3(0.0, 0.25, 0.0), Vector3(90.0, 0.0, 0.0), 12)
 	Build.cylinder(l, 0.13, 0.13, 0.14, red, Vector3(0.0, 0.25, 0.0), Vector3(90.0, 0.0, 0.0), 10)
 	return l
+
+
+## A small model of an item for her to hold in her hand, about 15 cm big.
+## It hangs from the hand, so it points down (-Y) from its origin.
+static func held(id: String) -> Node3D:
+	var h := Node3D.new()
+	match id:
+		"banana":
+			var yellow := Mat.cel(Color("f2d24c"), Color("c9a52e"))
+			for k in 4:
+				var a := lerpf(-0.9, 0.9, k / 3.0)
+				Build.sphere(h, 0.032, yellow, Vector3(sin(a) * 0.06, -0.06 - cos(a) * 0.05, 0.0), Vector3(1.0, 1.25, 1.0), 6)
+			Build.sphere(h, 0.014, Mat.pair(Pal.DARK), Vector3(-0.055, -0.02, 0.0), Vector3.ONE, 5)
+		"soda":
+			Build.cylinder(h, 0.03, 0.035, 0.11, Mat.pair(Pal.RED), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 8)
+			Build.cylinder(h, 0.014, 0.025, 0.05, Mat.pair(Pal.RED), Vector3(0.0, 0.015, 0.0), Vector3.ZERO, 8)
+		"lollipop":
+			Build.cylinder(h, 0.006, 0.006, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 5)
+			Build.cylinder(h, 0.05, 0.05, 0.02, Mat.pair(Pal.RED), Vector3(0.0, 0.07, 0.0), Vector3(90.0, 0.0, 0.0), 10)
+		"candy":
+			Build.sphere(h, 0.035, Mat.pair(Pal.RED), Vector3(0.0, -0.03, 0.0), Vector3.ONE, 8)
+		"fish", "cooked_fish":
+			var little := fish()
+			little.scale = Vector3.ONE * 0.45
+			little.position = Vector3(0.0, -0.06, 0.0)
+			little.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			h.add_child(little)
+		"magic_mushroom":
+			Build.sphere(h, 0.045, Mat.cel(Color("9b5fc0"), Color("6f3f92")), Vector3(0.0, -0.02, 0.0), Vector3(1.0, 0.65, 1.0), 8)
+			Build.cylinder(h, 0.015, 0.018, 0.06, Mat.pair(Pal.CREAM), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 6)
+		_:
+			# Any other mushroom.
+			Build.cylinder(h, 0.045, 0.012, 0.04, Mat.cel(Color("f2b33d"), Color("cf8e26")), Vector3(0.0, -0.02, 0.0), Vector3.ZERO, 8)
+			Build.cylinder(h, 0.012, 0.012, 0.05, Mat.cel(Color("f2b33d"), Color("cf8e26")), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 6)
+	Build.no_shadows(h)
+	return h
 
 
 ## A wrapped sweet, about 80 cm wide: the kiosk's sign.

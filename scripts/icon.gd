@@ -6,6 +6,7 @@ extends Control
 ## "ps_l1", "ps_r1"). Clothes pictures are drawn in `tint`.
 
 const Pal := preload("res://scripts/pal.gd")
+const Decor := preload("res://scripts/decor.gd")
 
 var kind := "coin":
 	set(value):
@@ -27,8 +28,35 @@ func _draw() -> void:
 			draw_circle(c, s * 0.38, Pal.GOLD)
 			draw_arc(c, s * 0.27, 0.0, TAU, 24, Pal.WOOD[0], s * 0.05)
 			draw_circle(c, s * 0.09, Pal.WOOD[0])
-		"fish":
-			_fish(s, c, Pal.LEAF[0], Pal.WILLOW, Pal.SCARLET)
+		"fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish":
+			var look: Array = Decor.FISH_LOOKS[kind]
+			_fish(s, c, Color(look[0][0]), Color(look[1][0]), Color(look[3][0]))
+		"mystery":
+			# A fish shape in shadow, with a question mark: not caught yet.
+			_fish(s, c, Color(Pal.COFFEE, 0.35), Color(Pal.COFFEE, 0.25), Color(Pal.COFFEE, 0.35))
+			var font := get_theme_default_font()
+			draw_string(font, c + Vector2(-s * 0.12, s * 0.16), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 0.5), Pal.COFFEE)
+		"rod_good", "rod_best":
+			var grip := c + Vector2(-s * 0.34, s * 0.36)
+			var tip := c + Vector2(s * 0.32, -s * 0.38)
+			draw_line(grip, tip, Pal.COFFEE, s * 0.1)
+			draw_line(grip, tip, Pal.GOLD if kind == "rod_best" else Pal.SCARLET, s * 0.05)
+			draw_circle(grip + (tip - grip) * 0.2, s * 0.09, Pal.COFFEE)
+			draw_circle(grip + (tip - grip) * 0.2, s * 0.06, Pal.LEMON)
+			draw_line(tip, tip + Vector2(0.0, s * 0.5), Pal.COFFEE, s * 0.03)
+		"lure_spoon":
+			draw_colored_polygon(_ellipse(c, s * 0.2, s * 0.36), Pal.COFFEE)
+			draw_colored_polygon(_ellipse(c, s * 0.15, s * 0.3), Color("d8d8c8"))
+			draw_circle(c + Vector2(0.0, s * 0.36), s * 0.06, Pal.SCARLET)
+		"lure_fly":
+			draw_line(c + Vector2(0.0, -s * 0.3), c + Vector2(0.0, s * 0.3), Pal.COFFEE, s * 0.08)
+			for side in [-1.0, 1.0]:
+				draw_colored_polygon(_ellipse(c + Vector2(s * 0.18 * side, -s * 0.05), s * 0.18, s * 0.09), Color("8fb8e8"))
+			draw_circle(c + Vector2(0.0, -s * 0.3), s * 0.07, Pal.SCARLET)
+		"lure_glow":
+			draw_circle(c, s * 0.3, Pal.COFFEE)
+			draw_circle(c, s * 0.24, Color("7fe0d0"))
+			draw_circle(c, s * 0.1, Pal.LEMON)
 		"cooked_fish":
 			_fish(s, c, Pal.GINGER[0], Pal.GOLD, Pal.WOOD[0])
 		"candy":

@@ -236,10 +236,12 @@ func _stand_up() -> void:
 	Sfx.play("blip", -4.0, 0.8)
 
 
-## True when her feet are inside the wagon, above its floor.
-func _in_wagon() -> bool:
+## True when her feet are inside the wagon, above its floor. With
+## `even_jumping` a jump inside it (up to a bit above the walls) counts too.
+func _in_wagon(even_jumping := false) -> bool:
 	var local := _wagon.to_local(_player.global_position)
-	return absf(local.x) < 0.62 and absf(local.z) < 1.2 and local.y > 0.5 and local.y < 1.3
+	var top := 2.4 if even_jumping else 1.3
+	return absf(local.x) < 0.62 and absf(local.z) < 1.2 and local.y > 0.5 and local.y < top
 
 
 ## True when she is standing on top of the engine.
@@ -268,11 +270,13 @@ func _physics_process(delta: float) -> void:
 
 	# If she is standing in the wagon or on the engine, remember where she is on
 	# it, so she can be carried along after the train has moved.
+	# Inside the wagon counts even in the middle of a jump, so hopping in while
+	# it moves carries her along instead of leaving her behind.
 	var carrier: Node3D = null
-	if not aboard and _player.is_on_floor():
-		if _in_wagon():
+	if not aboard:
+		if _in_wagon(true):
 			carrier = _wagon
-		elif _on_engine():
+		elif _player.is_on_floor() and _on_engine():
 			carrier = _engine
 	var carried_from := carrier.global_transform if carrier != null else Transform3D.IDENTITY
 
@@ -298,8 +302,8 @@ func _physics_process(delta: float) -> void:
 		var moved := carrier.global_transform * carried_from.affine_inverse()
 		_player.global_transform = moved * _player.global_transform
 		_player.facing = moved.basis * _player.facing
-	elif gap < 1.2 and not _frozen:
-		_nudge_her_aside()
+	elif speed > 0.05:
+		_push_her_along()
 
 
 ## One moment of standing at a station.
@@ -383,17 +387,20 @@ func _gap_to(dir: Vector3) -> float:
 	return maxf(ahead, 0.0)
 
 
-## Slides her gently off the line to whichever side she is already on.
-func _nudge_her_aside() -> void:
-	var at := _player.global_position
-	var dir := at.normalized()
-	var side := signf(dir.dot(_axis))
+## If she is right in front of the moving engine, it gives her a gentle
+## shove: forward the way it goes and out to whichever side she is on. The
+## cars are solid too, so anything beside them is simply pushed by them.
+func _push_her_along() -> void:
+	var local := _engine.to_local(_player.global_position)
+	var in_front := local.z < -NOSE + 0.3 and local.z > -NOSE - 0.9
+	if not in_front or absf(local.x) > 0.95 or local.y > 1.6 or local.y < -0.6:
+		return
+	var side := signf(local.x)
 	if side == 0.0:
 		side = 1.0
-	var aside := 1.9 / R
-	var off := (dir - _axis * dir.dot(_axis)).normalized() * cos(aside) + _axis * side * sin(aside)
-	var lift := maxf(at.length(), _planet.height(off.normalized()) + 0.05)
-	_player.global_position = off.normalized() * lift
+	var forward := -_engine.global_basis.z
+	var out := _engine.global_basis.x * side
+	_player.push(forward * (speed + 1.2) + out * 2.2)
 
 
 func _toot_at_her() -> void:

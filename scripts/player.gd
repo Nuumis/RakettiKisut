@@ -61,6 +61,7 @@ var daylight := 1.0
 var _glow_light: OmniLight3D
 var _wobble_time := 0.0
 var _fall_speed := 0.0
+var _push := Vector3.ZERO
 
 var _seat: Node3D
 var _air_time := 0.0
@@ -143,13 +144,24 @@ func launch(speed: Vector3) -> void:
 		facing = ahead.normalized()
 
 
-## True when what she landed on last is a trampoline.
+## Gives her a shove with this speed (metres per second) on her next step.
+func push(speed: Vector3) -> void:
+	_push = speed
+
+
+## True when what she landed on last is a trampoline (or a lily leaf).
 func _on_trampoline() -> bool:
+	return _bounciness() > 0.0
+
+
+## How bouncy the thing she landed on last is: 1 for the trampoline, less for
+## a lily leaf, 0 for anything that does not bounce.
+func _bounciness() -> float:
 	for i in get_slide_collision_count():
 		var thing := get_slide_collision(i).get_collider()
 		if thing is Node and (thing as Node).is_in_group("trampoline"):
-			return true
-	return false
+			return float((thing as Node).get_meta("bounce", 1.0))
+	return 0.0
 
 
 ## Gets her up again and stands her on the ground at `dir`, facing the place `toward`.
@@ -263,7 +275,8 @@ func _physics_process(delta: float) -> void:
 	elif is_on_floor() and _on_trampoline():
 		# Boing! The harder she lands, the higher she goes; pressing jump as she
 		# lands sends her higher still.
-		rising = clampf(maxf(TRAMPOLINE_BOUNCE, _fall_speed * 0.85), TRAMPOLINE_BOUNCE, TRAMPOLINE_MOST)
+		var springy := _bounciness()
+		rising = clampf(maxf(TRAMPOLINE_BOUNCE, _fall_speed * 0.85), TRAMPOLINE_BOUNCE, TRAMPOLINE_MOST) * springy
 		if not blocked and Input.is_action_pressed("jump"):
 			rising = minf(rising + 3.0, TRAMPOLINE_MOST)
 		if Game.has_effect("jump"):
@@ -287,6 +300,11 @@ func _physics_process(delta: float) -> void:
 		girl.jump()
 		Sfx.play("jump", -4.0)
 	velocity = along + up * rising
+	if _push != Vector3.ZERO:
+		# Something shoved her (the train): she keeps that speed and slows down
+		# again by herself, like after a bump.
+		velocity += _push
+		_push = Vector3.ZERO
 	move_and_slide()
 
 	var on_floor := is_on_floor()
@@ -358,10 +376,11 @@ func _use_things(blocked: bool) -> void:
 	# The action bar: L1/R1 (Q/R) choose, triangle (F) uses the chosen thing,
 	# and the number keys use a slot straight away. This works even with a
 	# shop window open, since that is where she buys things.
-	if Input.is_action_just_pressed("bar_prev"):
+	# (In a shop window L1/R1 belong to the window, for the clothes racks.)
+	if not Game.ui_open and Input.is_action_just_pressed("bar_prev"):
 		Game.bar_step(-1)
 		Sfx.play("blip", -10.0)
-	if Input.is_action_just_pressed("bar_next"):
+	if not Game.ui_open and Input.is_action_just_pressed("bar_next"):
 		Game.bar_step(1)
 		Sfx.play("blip", -10.0)
 	var carrying := Game.bar_items()
@@ -386,16 +405,10 @@ func _use_things(blocked: bool) -> void:
 
 
 ## Eats or drinks one snack and shows what it does.
-## Uses one thing from the action bar: eats or drinks it, or (a magic banana
-## next to a cat) gives it to the cat.
+## Uses one thing from the action bar: eats or drinks it. (Feeding a banana
+## to a cat is done with □ at the cat, in wander_cats.gd.)
 func _use_item(id: String) -> void:
 	var item: Dictionary = Items.ITEMS[id]
-	if id == "banana" and _feed_cat():
-		Game.counts[id] = Game.count(id) - 1
-		Game.changed.emit()
-		Game.save_game()
-		Game.toast.emit("Kissa söi taikabanaanin. Nyt kissoja on monta!")
-		return
 	var kind := Game.consume(id)
 	match kind:
 		"":
@@ -416,14 +429,6 @@ func _use_item(id: String) -> void:
 	Game.toast.emit(item["used"])
 
 
-## Gives the magic banana to a cat if one is close enough. True if one was.
-func _feed_cat() -> bool:
-	for part in get_tree().get_nodes_in_group("cat_keeper"):
-		if part.call("copy_nearest", global_position, Game.float_seconds("banana"), COPIES):
-			return true
-	return false
-
-
 ## Copies of her pop out and run about for as long as the banana lasts.
 func _make_copies() -> void:
 	var here := global_position.normalized()
@@ -435,12 +440,14 @@ func _make_copies() -> void:
 		copy.life = Game.float_seconds("banana") - i * 0.4
 		get_parent().add_child(copy)
 		copy.model.call("set_outfit", Game.wearing)
-		copy.model.call("set_rod", Game.has("rod"))
+		copy.model.call("set_rod", Game.best_rod() != "")
 
 
 func _refresh_outfit() -> void:
 	girl.set_outfit(Game.wearing)
-	girl.set_rod(Game.has("rod"))
+	girl.set_rod(Game.best_rod() != "")
+	# Whatever is chosen in the action bar is in her hand.
+	girl.hold_item(Game.bar_selected())
 
 
 ## The lollipop and the magic mushroom: while one lasts she shines (gold or

@@ -16,13 +16,26 @@ const EFFECT_SECONDS := 120.0
 ## The most of anything a save file may claim.
 const MOST := 999999
 
+## There are three save slots. Each is one file, with a backup beside it.
+const SLOTS := 3
+## The one save file of the very first version, which becomes slot 1.
+const OLD_SAVE := "user://save.json"
+
+## Which slot is being played (0, 1 or 2), or -1 before one has been chosen on
+## the start screen.
+var slot := -1
 ## Where progress is kept. Starting with --save=FILE uses another file (for testing).
-var save_path := "user://save.json"
+var save_path := "user://slot1.json"
+## The start of every slot's file name. Tests use a different one.
+var slot_prefix := "user://slot"
 
 var coins := START_COINS
 var counts := {}   # item id -> how many, for things that stack (fish, candy)
 var owned := {}    # item id -> true, for things you have one of (rod, bow)
 var wearing := {}  # body part -> item id
+## Anything else worth keeping, by name: which fish she has caught (the fish
+## book), the fishing gear in use, and so on. Saved and loaded as it is.
+var extra := {}
 ## What is working on her right now: "jump" (soda) or "glow" (lollipop) -> seconds left.
 var effects := {}
 ## Which slot of the action bar is chosen (an index into the items she carries).
@@ -43,9 +56,63 @@ func _ready() -> void:
 		var word: String = arg
 		if word == "--nosave":
 			save_enabled = false
+			if not OS.get_cmdline_user_args().has("--title"):
+				slot = 0
 		elif word.begins_with("--save="):
 			save_path = word.substr(7)
+			slot = 0
+			load_game()
+	# Only a real game (never a test) touches the save files.
+	if save_enabled and slot < 0 and OS.get_cmdline_user_args().is_empty():
+		_move_old_save()
+
+
+## Starts playing in save slot `which`: an empty slot is a new game.
+func choose_slot(which: int) -> void:
+	slot = which
+	save_path = slot_path(which)
+	_start_fresh()
 	load_game()
+	changed.emit()
+	effects_changed.emit()
+
+
+func slot_path(which: int) -> String:
+	return slot_prefix + "%d.json" % (which + 1)
+
+
+## What the start screen shows about a slot: coins, fish caught, when it was
+## last played. Empty if nothing has been saved there.
+func slot_summary(which: int) -> Dictionary:
+	var data = _read(slot_path(which))
+	if data == null:
+		data = _read(slot_path(which) + ".bak")
+	return data if data != null else {}
+
+
+## Empties a save slot for good (with its backup).
+func delete_slot(which: int) -> void:
+	for ending in ["", ".bak", ".tmp", ".broken"]:
+		var path: String = slot_path(which) + ending
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _start_fresh() -> void:
+	coins = START_COINS
+	counts.clear()
+	owned.clear()
+	wearing.clear()
+	effects.clear()
+	extra.clear()
+	bar_index = 0
+
+
+## The first version kept one save.json; a copy of it becomes slot 1, so
+## nothing is lost. The original stays, so the old version still finds it.
+func _move_old_save() -> void:
+	if FileAccess.file_exists(OLD_SAVE) and not FileAccess.file_exists(slot_path(0)):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(OLD_SAVE), ProjectSettings.globalize_path(slot_path(0)))
 
 
 func count(id: String) -> int:
@@ -161,10 +228,59 @@ func bar_step(by: int) -> void:
 ## The first thing she carries that can be cooked (a fish first, then
 ## mushrooms), or "" if there is nothing.
 func first_cookable() -> String:
-	for id in ["fish", "chanterelle", "false_chanterelle"]:
+	for id in Items.FISH.keys() + ["chanterelle", "false_chanterelle"]:
 		if count(id) > 0:
 			return id
 	return ""
+
+
+## The best fishing rod she owns, or "" if she has none.
+func best_rod() -> String:
+	for id in ["rod_best", "rod_good", "rod"]:
+		if has(id):
+			return id
+	return ""
+
+
+## How good her best rod is: {"reel": how fast, "hold": how long she may hold
+## on while a fish thrashes, "rare": how much more often rare fish bite}.
+func rod_stats() -> Dictionary:
+	var rod := best_rod()
+	return Items.ITEMS[rod]["rod"] if rod != "" else {"reel": 1.0, "hold": 1.4, "rare": 1.0}
+
+
+## The lure she uses, or "" for none.
+func lure() -> String:
+	var id: String = extra.get("lure", "")
+	return id if has(id) else ""
+
+
+func set_lure(id: String) -> void:
+	extra["lure"] = id
+	_touch()
+
+
+## How many raw fish of every kind she carries together.
+func fish_total() -> int:
+	var total := 0
+	for id in Items.FISH:
+		total += count(id)
+	return total
+
+
+## How many of each fish she has ever caught (the fish book): id -> number.
+func caught() -> Dictionary:
+	if typeof(extra.get("caught")) != TYPE_DICTIONARY:
+		extra["caught"] = {}
+	return extra["caught"]
+
+
+## Writes a catch in the fish book. True if it was the first of its kind.
+func note_catch(id: String) -> bool:
+	var book := caught()
+	var first := int(book.get(id, 0)) == 0
+	book[id] = int(book.get(id, 0)) + 1
+	return first
 
 
 ## What a campfire says once something is done, e.g. "Paistettu ahven on valmis!".
@@ -280,11 +396,19 @@ func save_game() -> void:
 		"counts": counts,
 		"owned": owned.keys(),
 		"wearing": wearing,
+		"extra": extra,
+		"saved_at": _today(),
 	}))
 	file.close()
 	if FileAccess.file_exists(save_path):
 		_move(save_path, save_path + ".bak")
 	_move(fresh, save_path)
+
+
+## The date and time now, the Finnish way: "29.11.2026 klo 16.40".
+func _today() -> String:
+	var now := Time.get_datetime_dict_from_system()
+	return "%d.%d.%d klo %d.%02d" % [now["day"], now["month"], now["year"], now["hour"], now["minute"]]
 
 
 func load_game() -> void:
@@ -321,6 +445,8 @@ func load_game() -> void:
 			var worn = saved_wearing[part]
 			if typeof(worn) == TYPE_STRING and owned.has(worn):
 				wearing[part] = worn
+	var saved_extra = data.get("extra")
+	extra = saved_extra.duplicate(true) if typeof(saved_extra) == TYPE_DICTIONARY else {}
 
 
 ## The contents of a save file, or null if it is missing or not readable.

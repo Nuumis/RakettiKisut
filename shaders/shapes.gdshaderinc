@@ -8,16 +8,16 @@ uniform float planet_radius = 40.0;
 
 // Round pools (the fishing pond is the first): where, how wide, how deep.
 uniform int pool_count = 0;
-uniform vec3 pool_dir[4];
-uniform float pool_radius[4];
-uniform float pool_bank[4];
-uniform float pool_depth[4];
+uniform vec3 pool_dir[10];
+uniform float pool_radius[10];
+uniform float pool_bank[10];
+uniform float pool_depth[10];
 
 // The river: straight pieces from a to b; n is the arrow at right angles to both.
 uniform int river_count = 0;
-uniform vec3 river_a[10];
-uniform vec3 river_b[10];
-uniform vec3 river_n[10];
+uniform vec3 river_a[24];
+uniform vec3 river_b[24];
+uniform vec3 river_n[24];
 uniform float river_half_width = 2.8;
 uniform float river_bank = 2.0;
 uniform float river_depth = 1.1;
