@@ -1,0 +1,107 @@
+// The planet's ground: grass with clover patches, sandy paths and plazas,
+// sandy banks along the water, and a gravel bed under the train track.
+// Everything is worked out per pixel from where the pixel sits on the sphere,
+// so no textures.
+shader_type spatial;
+render_mode ambient_light_disabled;
+
+#include "res://shaders/cel.gdshaderinc"
+#include "res://shaders/shapes.gdshaderinc"
+
+uniform vec4 grass_lit : source_color = vec4(0.53, 0.76, 0.56, 1.0);
+uniform vec4 grass_shade : source_color = vec4(0.33, 0.6, 0.44, 1.0);
+uniform vec4 clover_lit : source_color = vec4(0.6, 0.82, 0.6, 1.0);
+uniform vec4 clover_shade : source_color = vec4(0.38, 0.64, 0.47, 1.0);
+uniform vec4 path_lit : source_color = vec4(0.94, 0.89, 0.68, 1.0);
+uniform vec4 path_shade : source_color = vec4(0.8, 0.72, 0.53, 1.0);
+uniform vec4 sand_lit : source_color = vec4(0.94, 0.89, 0.68, 1.0);
+uniform vec4 sand_shade : source_color = vec4(0.8, 0.72, 0.53, 1.0);
+uniform vec4 gravel_lit : source_color = vec4(0.82, 0.8, 0.65, 1.0);
+uniform vec4 gravel_shade : source_color = vec4(0.64, 0.61, 0.49, 1.0);
+
+// Round paved plazas, one per town.
+uniform int plaza_count = 0;
+uniform vec3 plaza_dir[4];
+uniform float plaza_radius[4];
+
+uniform int path_count = 0;
+uniform vec3 path_a[16];
+uniform vec3 path_b[16];
+uniform vec3 path_n[16];
+uniform float path_half_width = 0.8;
+
+varying vec3 v_pos;
+varying vec3 v_lit;
+varying vec3 v_shade;
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+			mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+			mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+		f.z);
+}
+
+void vertex() {
+	v_pos = VERTEX;
+}
+
+void fragment() {
+	vec3 d = normalize(v_pos);
+	// Up to about half a metre of wobble so edges look hand-drawn, not ruled.
+	float wobble = (vnoise(v_pos * 0.9) - 0.5) * 0.9;
+
+	vec3 lit = grass_lit.rgb;
+	vec3 shade = grass_shade.rgb;
+	if (vnoise(v_pos * 0.22 + 7.3) > 0.56) {
+		lit = clover_lit.rgb;
+		shade = clover_shade.rgb;
+	}
+
+	// The gravel bed of the train track.
+	if (dot(track_axis, track_axis) > 0.5 && track_distance(d) + wobble * 0.25 < 1.25) {
+		lit = gravel_lit.rgb;
+		shade = gravel_shade.rgb;
+	}
+
+	// Paths and plazas.
+	float path_dist = 1000.0;
+	for (int i = 0; i < path_count; i++) {
+		path_dist = min(path_dist, piece_distance(d, path_a[i], path_b[i], path_n[i]));
+	}
+	for (int i = 0; i < plaza_count; i++) {
+		float plaza_dist = length(d - plaza_dir[i]) * planet_radius - plaza_radius[i] + path_half_width;
+		path_dist = min(path_dist, plaza_dist);
+	}
+	if (path_dist + wobble * 0.5 < path_half_width) {
+		lit = path_lit.rgb;
+		shade = path_shade.rgb;
+	}
+
+	// Sand on the banks of the pools and the river, and under the water.
+	if (pool_distance(d) + wobble < 1.0 || river_distance(d) + wobble < river_half_width + 0.7) {
+		lit = sand_lit.rgb;
+		shade = sand_shade.rgb;
+	}
+
+	v_lit = lit;
+	v_shade = shade;
+	ALBEDO = vec3(1.0);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	EMISSION = shade * cel_tint();
+}
+
+void light() {
+	DIFFUSE_LIGHT += cel_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, v_lit, v_shade);
+}

@@ -1,0 +1,220 @@
+extends Node
+## All sound is made here from simple tones, so the game needs no audio files.
+## Short effects are played by name with `Sfx.play("coin")`. A quiet music box
+## plays gentle, slowly wandering notes in the background.
+
+signal music_changed(on: bool)
+
+const RATE := 22050
+
+# The music box plays one bell sound at different speeds to get different notes.
+# These are steps of a five-note scale, which sounds pleasant in any order.
+const SCALE_SEMITONES := [-12, -5, 0, 2, 4, 7, 9, 12, 14, 16, 19]
+const BEAT_SECONDS := 0.46
+
+var music_on := true
+
+var _sounds := {}
+var _voices: Array[AudioStreamPlayer] = []
+var _next_voice := 0
+var _chimes: Array[AudioStreamPlayer] = []
+var _beat := 0
+var _degree := 5
+var _until_beat := 2.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 8:
+		var voice := AudioStreamPlayer.new()
+		add_child(voice)
+		_voices.append(voice)
+
+	# Each note is [start pitch, end pitch, start time, length, loudness].
+	_sounds["blip"] = _tones([[700.0, 700.0, 0.0, 0.06, 0.3]])
+	_sounds["open"] = _tones([[520.0, 520.0, 0.0, 0.07, 0.3], [780.0, 780.0, 0.06, 0.1, 0.3]])
+	_sounds["close"] = _tones([[780.0, 780.0, 0.0, 0.06, 0.25], [520.0, 520.0, 0.05, 0.09, 0.25]])
+	_sounds["coin"] = _tones([[988.0, 988.0, 0.0, 0.08, 0.35], [1319.0, 1319.0, 0.07, 0.24, 0.35]])
+	_sounds["buy"] = _tones([[784.0, 784.0, 0.0, 0.08, 0.3], [988.0, 988.0, 0.07, 0.08, 0.3],
+			[1175.0, 1175.0, 0.14, 0.26, 0.3]])
+	_sounds["nope"] = _tones([[220.0, 170.0, 0.0, 0.18, 0.3]])
+	_sounds["cast"] = _tones([[480.0, 900.0, 0.0, 0.2, 0.2]])
+	_sounds["plop"] = _tones([[520.0, 160.0, 0.0, 0.14, 0.45]])
+	_sounds["bite"] = _tones([[1047.0, 1047.0, 0.0, 0.07, 0.4], [1047.0, 1047.0, 0.11, 0.07, 0.4],
+			[1319.0, 1319.0, 0.22, 0.14, 0.4]])
+	_sounds["catch"] = _tones([[523.0, 523.0, 0.0, 0.1, 0.35], [659.0, 659.0, 0.09, 0.1, 0.35],
+			[784.0, 784.0, 0.18, 0.1, 0.35], [1047.0, 1047.0, 0.27, 0.36, 0.4]])
+	_sounds["jump"] = _tones([[330.0, 520.0, 0.0, 0.12, 0.2]])
+	_sounds["eat"] = _tones([[330.0, 260.0, 0.0, 0.09, 0.3], [300.0, 230.0, 0.12, 0.09, 0.3],
+			[660.0, 880.0, 0.26, 0.16, 0.25]])
+	_sounds["gulp"] = _tones([[260.0, 180.0, 0.0, 0.09, 0.3], [300.0, 200.0, 0.13, 0.09, 0.3],
+			[340.0, 220.0, 0.26, 0.1, 0.3]])
+	_sounds["sparkle"] = _tones([[1319.0, 1319.0, 0.0, 0.08, 0.22], [1568.0, 1568.0, 0.07, 0.08, 0.22],
+			[2093.0, 2093.0, 0.14, 0.22, 0.22]])
+	_sounds["meow"] = _meow(0.0)
+	_sounds["meow2"] = _meow(1.0)
+	_sounds["whistle"] = _whistle()
+	_sounds["sizzle"] = _noise(1.3, 0.16, 0.9, 0.0)
+	_sounds["chug"] = _noise(0.16, 0.2, 0.25, 70.0)
+	_sounds["land"] = _noise(0.09, 0.35, 0.15, 90.0)
+	_sounds["step"] = _noise(0.05, 0.16, 0.35, 0.0)
+	_sounds["splash"] = _noise(0.28, 0.3, 0.5, 0.0)
+
+	var bell := _bell(349.23, 2.6)
+	for semitones in SCALE_SEMITONES:
+		var chime := AudioStreamPlayer.new()
+		chime.stream = bell
+		chime.pitch_scale = pow(2.0, float(semitones) / 12.0)
+		chime.volume_db = -20.0
+		add_child(chime)
+		_chimes.append(chime)
+
+
+func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if not _sounds.has(sound):
+		return
+	var voice := _voices[_next_voice]
+	_next_voice = (_next_voice + 1) % _voices.size()
+	voice.stream = _sounds[sound]
+	voice.volume_db = volume_db - 6.0
+	voice.pitch_scale = pitch
+	voice.play()
+
+
+func toggle_music() -> void:
+	music_on = not music_on
+	music_changed.emit(music_on)
+	Game.toast.emit("Musiikki päällä" if music_on else "Musiikki pois")
+
+
+func _process(delta: float) -> void:
+	if not music_on:
+		return
+	_until_beat -= delta
+	if _until_beat > 0.0:
+		return
+	_until_beat += BEAT_SECONDS
+	_beat += 1
+	# A soft low note at the start of every bar of eight beats.
+	if _beat % 8 == 1:
+		_chime(randi() % 2, -2.0)
+	# The tune wanders a step or two up or down, and rests about a third of the time.
+	if randf() < 0.62:
+		_degree = clampi(_degree + randi_range(-2, 2), 2, _chimes.size() - 1)
+		_chime(_degree, 0.0)
+
+
+func _chime(index: int, volume_db: float) -> void:
+	var chime := _chimes[index]
+	chime.volume_db = -20.0 + volume_db
+	chime.play()
+
+
+## Builds a sound out of one or more beeps that can slide in pitch.
+func _tones(notes: Array) -> AudioStreamWAV:
+	var total := 0.0
+	for note in notes:
+		total = maxf(total, float(note[2]) + float(note[3]))
+	var buffer := PackedFloat32Array()
+	buffer.resize(int(total * RATE) + 2)
+	for note in notes:
+		var from_pitch: float = note[0]
+		var to_pitch: float = note[1]
+		var first := int(float(note[2]) * RATE)
+		var length := int(float(note[3]) * RATE)
+		var loudness: float = note[4]
+		var phase := 0.0
+		for i in length:
+			var t := float(i) / float(length)
+			phase += TAU * lerpf(from_pitch, to_pitch, t) / RATE
+			var envelope := minf(1.0, float(i) / (0.004 * RATE)) * pow(1.0 - t, 1.6)
+			buffer[first + i] += (sin(phase) + 0.3 * sin(phase * 2.0)) * envelope * loudness
+	return _wav(buffer)
+
+
+## A soft burst of hiss, optionally with a low thump under it: footsteps, landing, splash.
+func _noise(seconds: float, loudness: float, brightness: float, thump_pitch: float) -> AudioStreamWAV:
+	var length := int(seconds * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var hiss := 0.0
+	var phase := 0.0
+	for i in length:
+		var t := float(i) / float(length)
+		hiss = lerpf(hiss, rng.randf_range(-1.0, 1.0), brightness)
+		phase += TAU * thump_pitch / RATE
+		var envelope := minf(1.0, float(i) / (0.003 * RATE)) * pow(1.0 - t, 2.0)
+		buffer[i] = (hiss + sin(phase) * 0.6) * envelope * loudness
+	return _wav(buffer)
+
+
+## A cat's meow: the pitch climbs quickly and then falls away. `shape` 0 to 1
+## gives slightly different cats.
+func _meow(shape: float) -> AudioStreamWAV:
+	var seconds := 0.5 + shape * 0.12
+	var length := int(seconds * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	var phase := 0.0
+	for i in length:
+		var t := float(i) / float(length)
+		var pitch := 0.0
+		if t < 0.28:
+			pitch = lerpf(560.0, 900.0, sin(t / 0.28 * PI * 0.5))
+		else:
+			pitch = lerpf(900.0, 470.0 - shape * 60.0, pow((t - 0.28) / 0.72, 0.8))
+		pitch *= 1.0 + 0.012 * sin(t * seconds * TAU * 9.0)
+		phase += TAU * pitch / RATE
+		var voice := sin(phase) + 0.55 * sin(phase * 2.0) + 0.4 * sin(phase * 3.0) + 0.18 * sin(phase * 5.0)
+		var envelope := minf(1.0, t / 0.06) * minf(1.0, (1.0 - t) / 0.25)
+		buffer[i] = voice * envelope * 0.2
+	return _wav(buffer)
+
+
+## A train whistle: two soft toots of two notes at once.
+func _whistle() -> AudioStreamWAV:
+	var seconds := 0.75
+	var length := int(seconds * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in length:
+		var t := float(i) / RATE
+		var toot := 0.0
+		if t < 0.26:
+			toot = sin(t / 0.26 * PI)
+		elif t > 0.34:
+			toot = sin((t - 0.34) / (seconds - 0.34) * PI)
+		var voice := sin(TAU * 740.0 * t) + 0.8 * sin(TAU * 988.0 * t) + rng.randf_range(-0.2, 0.2)
+		buffer[i] = voice * toot * 0.16
+	return _wav(buffer)
+
+
+## One music-box note that rings and fades.
+func _bell(pitch: float, seconds: float) -> AudioStreamWAV:
+	var length := int(seconds * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	for i in length:
+		var t := float(i) / RATE
+		var ring := sin(TAU * pitch * t) * exp(-t * 2.2)
+		ring += 0.32 * sin(TAU * pitch * 2.0 * t) * exp(-t * 3.5)
+		ring += 0.12 * sin(TAU * pitch * 4.0 * t) * exp(-t * 6.0)
+		buffer[i] = ring * minf(1.0, t / 0.006) * 0.5
+	return _wav(buffer)
+
+
+func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in samples.size():
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = false
+	wav.data = bytes
+	return wav

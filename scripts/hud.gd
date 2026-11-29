@@ -1,0 +1,699 @@
+extends CanvasLayer
+## Everything drawn on top of the 3D picture: coins and belongings, the snack
+## bar, timers for soda and lollipop, the "press E" line, short messages, the
+## shop windows and the pause menu.
+
+const Pal := preload("res://scripts/pal.gd")
+const Items := preload("res://scripts/items.gd")
+const Icon := preload("res://scripts/icon.gd")
+
+## The button guide along the bottom: [button picture, what it does]. The
+## pictures are PlayStation buttons whatever is used to play; the keyboard
+## keys are listed in the pause menu.
+const GUIDE := [["ps_cross", "hyppää"], ["ps_square", "käytä"], ["ps_circle", "juokse"],
+		["ps_triangle", "syö"], ["ps_l1", ""], ["ps_r1", "valitse"]]
+const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · Rulla zoomaa · Esc tauko"
+## Which picture stands for each effect in the timers at the top.
+const EFFECT_ICONS := {"jump": "soda", "glow": "lollipop"}
+## A shop window shows at most this many rows before it starts to scroll.
+const ROWS_SHOWN := 5
+const ROW_HEIGHT := 72.0
+
+var _root: Control
+var _coins: Label
+var _fish: Label
+var _rod_icon: Control
+var _effects_row: HBoxContainer
+var _effect_clocks := {}  # effect name -> the Label showing its time left
+var _bar_box: PanelContainer
+var _bar_row: HBoxContainer
+var _bar_name: Label
+var _prompt_box: PanelContainer
+var _prompt: Label
+var _prompt_button: Control
+var _toast_box: PanelContainer
+var _toast: Label
+var _toast_tween: Tween
+
+## The open shop window or pause menu, if there is one.
+var _window: Control
+var _window_kind := ""
+var _shop_kind := ""
+var _tab := 0
+var _list: VBoxContainer
+var _rows: VBoxContainer
+var _buttons: Array[Button] = []
+var _music_button: Button
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = _make_theme()
+	add_child(_root)
+
+	_build_status()
+	_build_bar()
+	_prompt_box = _banner(false)
+	var prompt_row := HBoxContainer.new()
+	prompt_row.add_theme_constant_override("separation", 10)
+	_prompt_box.add_child(prompt_row)
+	_prompt_button = _icon(prompt_row, "ps_square", 34.0)
+	_prompt = Label.new()
+	_prompt.add_theme_font_size_override("font_size", 26)
+	prompt_row.add_child(_prompt)
+	_toast_box = _banner(true)
+	_toast = _banner_label(_toast_box, 26)
+	_build_hint()
+
+	Game.changed.connect(_refresh)
+	Game.effects_changed.connect(_refresh_effects)
+	Game.toast.connect(show_toast)
+	Game.prompt_changed.connect(_set_prompt)
+	Game.shop_requested.connect(open_shop)
+	Sfx.music_changed.connect(_on_music_changed)
+	_refresh()
+	_refresh_effects()
+
+
+func _process(_delta: float) -> void:
+	for kind in _effect_clocks:
+		var seconds := int(ceilf(Game.effect_left(kind)))
+		var clock: Label = _effect_clocks[kind]
+		@warning_ignore("integer_division")
+		clock.text = "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		if _window != null:
+			close_window()
+		else:
+			open_pause()
+		get_viewport().set_input_as_handled()
+	elif _window != null and event.is_action_pressed("back"):
+		close_window()
+		get_viewport().set_input_as_handled()
+
+
+## Shows a message at the top of the screen. Longer messages stay up longer,
+## at a pace a child who is still learning to read can keep up with.
+func show_toast(text: String) -> void:
+	_toast.text = text
+	_toast_box.visible = true
+	_toast_box.modulate.a = 1.0
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(clampf(0.14 * text.length(), 2.6, 9.0))
+	_toast_tween.tween_property(_toast_box, "modulate:a", 0.0, 0.5)
+	_toast_tween.tween_callback(_toast_box.hide)
+
+
+## Opens a shop window. `kind` is one of the shops in items.gd, or "wardrobe"
+## for the coat rack.
+func open_shop(kind: String) -> void:
+	if _window != null or not Items.SHOPS.has(kind):
+		return
+	_shop_kind = kind
+	_tab = 0
+	_open_window("shop")
+	_fill_shop(0)
+	Sfx.play("open")
+
+
+func open_pause() -> void:
+	if _window != null:
+		return
+	_open_window("pause")
+	get_tree().paused = true
+	# The girl stops updating the "press E" line while paused, so clear it here.
+	Game.set_prompt("")
+	_heading("Tauko")
+	var resume := _button("Jatka peliä", close_window)
+	_music_button = _button(_music_label(), Sfx.toggle_music)
+	_button("Koko näyttö päälle tai pois  (F11)", _toggle_fullscreen)
+	_button("Lopeta peli", get_tree().quit)
+	var help := Label.new()
+	help.text = HINT_TWO_LINES
+	help.add_theme_font_size_override("font_size", 15)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.modulate.a = 0.8
+	_list.add_child(help)
+	resume.grab_focus()
+	Sfx.play("open")
+
+
+func close_window() -> void:
+	if _window == null:
+		return
+	_window.queue_free()
+	_window = null
+	_list = null
+	_rows = null
+	_music_button = null
+	_buttons.clear()
+	if _window_kind == "pause":
+		get_tree().paused = false
+	_window_kind = ""
+	Game.set_ui_open(false)
+	Controls.capture()
+	Sfx.play("close")
+
+
+# ---------------------------------------------------------------- windows
+
+func _open_window(kind: String) -> void:
+	_window_kind = kind
+	Game.set_ui_open(true)
+	Controls.release()
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(holder)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680.0, 0.0)
+	holder.add_child(panel)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 10)
+	panel.add_child(_list)
+	_window = holder
+
+
+func _heading(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 38)
+	_list.add_child(label)
+	return label
+
+
+func _button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, 48.0)
+	if action.is_valid():
+		button.pressed.connect(action)
+	_list.add_child(button)
+	return button
+
+
+func _music_label() -> String:
+	return "Musiikki: päällä" if Sfx.music_on else "Musiikki: pois"
+
+
+func _on_music_changed(_on: bool) -> void:
+	if is_instance_valid(_music_button):
+		_music_button.text = _music_label()
+
+
+func _toggle_fullscreen() -> void:
+	var window := get_window()
+	if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		window.mode = Window.MODE_MAXIMIZED
+	else:
+		window.mode = Window.MODE_FULLSCREEN
+
+
+## Rebuilds the shop window from scratch (after every purchase, so numbers are
+## always right) and puts the keyboard focus back on button number `focus_index`.
+func _fill_shop(focus_index: int) -> void:
+	if _window == null or _list == null:
+		return
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	_buttons.clear()
+	var shop: Dictionary = Items.SHOPS[_shop_kind]
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	_list.add_child(top)
+	var title := Label.new()
+	title.text = shop["title"]
+	title.add_theme_font_size_override("font_size", 36)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	_icon(top, "coin", 36.0)
+	var purse := Label.new()
+	purse.text = str(Game.coins)
+	purse.add_theme_font_size_override("font_size", 30)
+	top.add_child(purse)
+
+	var greeting := Label.new()
+	greeting.text = shop["greeting"]
+	_list.add_child(greeting)
+
+	if shop.get("clothes", false):
+		_fill_clothes(shop.get("owned_only", false))
+	else:
+		_fill_goods(shop)
+	_buttons.append(_button("Sulje", close_window))
+
+	# Put the keyboard focus back where it was. If that button is now greyed
+	# out, go to "Sulje" and never to another row: a child tapping Enter to
+	# sell fish must not start buying candy by accident.
+	var index := clampi(focus_index, 0, _buttons.size() - 1)
+	if _buttons[index].disabled:
+		index = _buttons.size() - 1
+	_buttons[index].grab_focus()
+
+
+## An ordinary shop: things to buy, then things it buys from her.
+func _fill_goods(shop: Dictionary) -> void:
+	var sells: Array = shop.get("sells", [])
+	var buys: Array = shop.get("buys", [])
+	_start_rows(sells.size() + buys.size())
+
+	for id in sells:
+		var item: Dictionary = Items.ITEMS[id]
+		var already: bool = not item.get("stack", false) and Game.has(id)
+		var cost := Game.price(id)
+		var action := "Osta"
+		if already:
+			action = "Ostettu"
+		elif cost == 0:
+			action = "Lahja"
+		var buy := _row(id, item["name"], item.get("desc", ""), str(cost), action)
+		buy.disabled = already
+		buy.pressed.connect(_buy.bind(id, _buttons.size()))
+		_buttons.append(buy)
+
+	for id in buys:
+		var item: Dictionary = Items.ITEMS[id]
+		var have := Game.count(id)
+		var each: int = item["sell"]
+		var sell := _row(id, "%s  ×%d" % [item["name"], have], item.get("desc", ""), "+%d" % each, "Myy")
+		sell.custom_minimum_size.x = 84.0
+		sell.disabled = have <= 0
+		sell.pressed.connect(_sell.bind(id, 1, _buttons.size()))
+		_buttons.append(sell)
+		# "Sell all" sits on the same line. It is always there, so nothing jumps
+		# about under the mouse; it is greyed out when it would do nothing new.
+		var sell_all := Button.new()
+		sell_all.text = "Kaikki"
+		sell_all.custom_minimum_size = Vector2(96.0, 46.0)
+		sell_all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sell_all.disabled = have <= 1
+		sell_all.pressed.connect(_sell.bind(id, have, _buttons.size()))
+		sell.get_parent().add_child(sell_all)
+		_buttons.append(sell_all)
+
+
+## The clothes shop and the coat rack: one rack of clothes at a time, picked
+## with the buttons along the top. With `owned_only` it shows just what she has.
+func _fill_clothes(owned_only: bool) -> void:
+	var racks := HBoxContainer.new()
+	racks.add_theme_constant_override("separation", 8)
+	_list.add_child(racks)
+	for i in Items.WARDROBE.size():
+		var rack := Button.new()
+		rack.text = Items.WARDROBE[i][0]
+		rack.toggle_mode = true
+		rack.button_pressed = i == _tab
+		rack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rack.custom_minimum_size = Vector2(0.0, 44.0)
+		rack.pressed.connect(_show_rack.bind(i))
+		racks.add_child(rack)
+		_buttons.append(rack)
+
+	var part: String = Items.WARDROBE[_tab][1]
+	var ids: Array = []
+	for id in Items.clothes_for(part):
+		if not owned_only or Game.has(id):
+			ids.append(id)
+	_start_rows(maxi(ids.size(), 1))
+	if ids.is_empty():
+		var none := Label.new()
+		none.text = "Ei vielä vaatteita. Vaatekaupasta saa!"
+		none.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
+		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_rows.add_child(none)
+
+	for id in ids:
+		var item: Dictionary = Items.ITEMS[id]
+		var colors: Array = Pal.pair_named(item.get("color", "RED"))
+		var tint: Color = colors[0]
+		var index := _buttons.size()
+		var button: Button
+		if not Game.has(id):
+			button = _row(part, item["name"], "", str(Game.price(id)), "Osta", tint)
+			button.pressed.connect(_buy.bind(id, index))
+		elif Game.is_wearing(id):
+			button = _row(part, item["name"], "Tämä on päälläsi.", "", "Riisu", tint)
+			button.pressed.connect(_take_off.bind(id, index))
+		else:
+			button = _row(part, item["name"], "Tämä on sinun.", "", "Pue", tint)
+			button.pressed.connect(_put_on.bind(id, index))
+		_buttons.append(button)
+
+
+## Starts the scrolling list that the rows go into, tall enough for `count`
+## rows or for ROWS_SHOWN, whichever is fewer.
+func _start_rows(count: int) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size = Vector2(0.0, mini(count, ROWS_SHOWN) * ROW_HEIGHT)
+	_list.add_child(scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 6)
+	scroll.add_child(_rows)
+
+
+## One line of a shop: picture, name and a short line under it, price, and a
+## button. Leave `detail` or `price` empty to leave that bit out.
+func _row(icon_kind: String, title: String, detail: String, price: String, action: String,
+		tint := Color.WHITE) -> Button:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _box(Pal.WHITE[0], Color(Pal.COFFEE, 0.45), 2, 12, 8))
+	box.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 6.0)
+	_rows.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var picture := _icon(row, icon_kind, 46.0)
+	if tint != Color.WHITE:
+		picture.set("tint", tint)
+
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.add_theme_font_size_override("font_size", 25)
+	words.add_child(name_label)
+	if detail != "":
+		var detail_label := Label.new()
+		detail_label.text = detail
+		detail_label.add_theme_font_size_override("font_size", 16)
+		detail_label.modulate.a = 0.8
+		words.add_child(detail_label)
+
+	if price != "":
+		_icon(row, "coin", 30.0)
+		var price_label := Label.new()
+		price_label.text = price
+		price_label.add_theme_font_size_override("font_size", 26)
+		price_label.custom_minimum_size = Vector2(46.0, 0.0)
+		row.add_child(price_label)
+
+	var button := Button.new()
+	button.text = action
+	button.custom_minimum_size = Vector2(124.0, 46.0)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(button)
+	return button
+
+
+func _show_rack(index: int) -> void:
+	_tab = index
+	_fill_shop(index)
+	Sfx.play("blip")
+
+
+func _buy(id: String, index: int) -> void:
+	if _window == null:
+		return  # the window was closed in the same instant the button was pressed
+	var item: Dictionary = Items.ITEMS[id]
+	var gift := Game.price(id) == 0
+	if Game.buy(id):
+		Sfx.play("buy")
+		show_toast(item.get("gifted", item["bought"]) if gift else item["bought"])
+	elif Game.count("fish") + Game.count("cooked_fish") > 0:
+		Sfx.play("nope")
+		show_toast("Kolikot eivät riitä. Myy kaloja kioskille!")
+	else:
+		Sfx.play("nope")
+		show_toast("Kolikot eivät riitä. Mene ensin kalaan!")
+	_fill_shop(index)
+
+
+func _sell(id: String, amount: int, index: int) -> void:
+	if _window == null:
+		return
+	var gain := Game.sell(id, amount)
+	if gain > 0:
+		Sfx.play("coin")
+		show_toast("Sait %d kolikkoa!" % gain)
+	_fill_shop(index)
+
+
+func _put_on(id: String, index: int) -> void:
+	if _window == null:
+		return
+	Game.wear(id)
+	Sfx.play("blip")
+	_fill_shop(index)
+
+
+func _take_off(id: String, index: int) -> void:
+	if _window == null:
+		return
+	Game.take_off(id)
+	Sfx.play("blip")
+	_fill_shop(index)
+
+
+# ---------------------------------------------------------------- always on screen
+
+## Top left: coins and fish, and next to them the timers for soda and lollipop.
+func _build_status() -> void:
+	var top := HBoxContainer.new()
+	top.position = Vector2(18.0, 16.0)
+	top.add_theme_constant_override("separation", 10)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(top)
+
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _box(Pal.LEMON, Pal.COFFEE, 4, 16, 10))
+	top.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	_coins = _counter(row, "coin")
+	_fish = _counter(row, "fish")
+	_rod_icon = _icon(row, "rod", 36.0)
+
+	_effects_row = HBoxContainer.new()
+	_effects_row.add_theme_constant_override("separation", 10)
+	top.add_child(_effects_row)
+
+
+## Bottom left: the action bar with the things she carries. L1 and R1 at its
+## ends move the choice; the name of the chosen thing shows above it.
+func _build_bar() -> void:
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	column.offset_left = 18.0
+	column.offset_bottom = -72.0
+	column.offset_top = -72.0
+	column.add_theme_constant_override("separation", 4)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(column)
+	_bar_name = Label.new()
+	_bar_name.add_theme_font_size_override("font_size", 20)
+	_bar_name.add_theme_color_override("font_outline_color", Pal.LEMON)
+	_bar_name.add_theme_constant_override("outline_size", 8)
+	column.add_child(_bar_name)
+	_bar_box = PanelContainer.new()
+	_bar_box.add_theme_stylebox_override("panel", _box(Pal.LEMON, Pal.COFFEE, 4, 16, 8))
+	_bar_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_bar_box)
+	_bar_row = HBoxContainer.new()
+	_bar_row.add_theme_constant_override("separation", 8)
+	_bar_box.add_child(_bar_row)
+
+
+func _counter(parent: Control, kind: String) -> Label:
+	_icon(parent, kind, 36.0)
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 28)
+	label.custom_minimum_size = Vector2(40.0, 0.0)
+	parent.add_child(label)
+	return label
+
+
+func _icon(parent: Control, kind: String, side: float) -> Control:
+	var icon := Icon.new()
+	icon.kind = kind
+	icon.custom_minimum_size = Vector2(side, side)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(icon)
+	return icon
+
+
+## A box centred across the screen: near the top for messages, near the bottom
+## for the "press E" line.
+func _banner(at_top: bool) -> PanelContainer:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if at_top:
+		holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		holder.offset_top = 76.0
+		holder.offset_bottom = 148.0
+	else:
+		holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		holder.offset_top = -150.0
+		holder.offset_bottom = -78.0
+	_root.add_child(holder)
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.visible = false
+	holder.add_child(box)
+	return box
+
+
+func _banner_label(box: PanelContainer, font_size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	box.add_child(label)
+	return label
+
+
+## The list of keys along the bottom, which fades away after a while.
+func _build_hint() -> void:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	holder.offset_top = -58.0
+	holder.offset_bottom = -12.0
+	_root.add_child(holder)
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel", _box(Color(Pal.LEMON, 0.82), Color(Pal.COFFEE, 0.5), 2, 12, 8))
+	holder.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for pair in GUIDE:
+		_icon(row, pair[0], 28.0)
+		if pair[1] != "":
+			var label := Label.new()
+			label.text = pair[1] + "    "
+			label.add_theme_font_size_override("font_size", 17)
+			row.add_child(label)
+	var fade := create_tween()
+	fade.tween_interval(40.0)
+	fade.tween_property(box, "modulate:a", 0.0, 2.0)
+	fade.tween_callback(box.hide)
+
+
+## Shows the "press a button" line. Text that starts with "[E]" gets the
+## square button's picture in place of those letters.
+func _set_prompt(text: String) -> void:
+	_prompt_button.visible = text.begins_with("[E]")
+	_prompt.text = text.trim_prefix("[E]").strip_edges() if _prompt_button.visible else text
+	_prompt_box.visible = text != ""
+
+
+func _refresh() -> void:
+	_coins.text = str(Game.coins)
+	_fish.text = str(Game.count("fish"))
+	_rod_icon.visible = Game.has("rod")
+
+	# The action bar shows what she carries; the chosen one has a red frame.
+	for child in _bar_row.get_children():
+		_bar_row.remove_child(child)
+		child.queue_free()
+	var carrying := Game.bar_items()
+	var chosen := Game.bar_selected()
+	_bar_box.visible = not carrying.is_empty()
+	_bar_name.visible = not carrying.is_empty()
+	if carrying.is_empty():
+		return
+	_icon(_bar_row, "ps_l1", 34.0)
+	for i in carrying.size():
+		var id: String = carrying[i]
+		var slot := PanelContainer.new()
+		var picked := id == chosen
+		slot.add_theme_stylebox_override("panel", _box(Pal.WHITE[0] if picked else Color(Pal.WHITE[0], 0.0),
+				Pal.SCARLET if picked else Color(Pal.COFFEE, 0.0), 3, 10, 3))
+		_bar_row.add_child(slot)
+		var inside := HBoxContainer.new()
+		inside.add_theme_constant_override("separation", 2)
+		slot.add_child(inside)
+		_icon(inside, id, 38.0)
+		var count := Label.new()
+		count.text = str(Game.count(id))
+		count.add_theme_font_size_override("font_size", 18)
+		count.size_flags_vertical = Control.SIZE_SHRINK_END
+		inside.add_child(count)
+	_icon(_bar_row, "ps_r1", 34.0)
+	_bar_name.text = "%s   (△ syö)" % Items.ITEMS[chosen]["name"]
+
+
+## The timers at the top: one for each soda or lollipop still working.
+func _refresh_effects() -> void:
+	for child in _effects_row.get_children():
+		_effects_row.remove_child(child)
+		child.queue_free()
+	_effect_clocks.clear()
+	for kind in EFFECT_ICONS:
+		if not Game.has_effect(kind):
+			continue
+		var pill := PanelContainer.new()
+		pill.add_theme_stylebox_override("panel", _box(Pal.LEMON, Pal.COFFEE, 4, 16, 8))
+		_effects_row.add_child(pill)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		pill.add_child(row)
+		_icon(row, EFFECT_ICONS[kind], 34.0)
+		var clock := Label.new()
+		clock.add_theme_font_size_override("font_size", 24)
+		clock.custom_minimum_size = Vector2(52.0, 0.0)
+		row.add_child(clock)
+		_effect_clocks[kind] = clock
+
+
+# ---------------------------------------------------------------- look and feel
+
+func _box(fill: Color, border: Color, border_width: int, radius: int, margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(margin)
+	return style
+
+
+func _make_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 22
+	theme.set_color("font_color", "Label", Pal.COFFEE)
+	theme.set_stylebox("panel", "PanelContainer", _box(Pal.LEMON, Pal.COFFEE, 4, 18, 18))
+
+	var normal := _box(Pal.WILLOW, Pal.COFFEE, 3, 12, 8)
+	normal.content_margin_left = 18.0
+	normal.content_margin_right = 18.0
+	var hover: StyleBoxFlat = normal.duplicate()
+	hover.bg_color = Pal.CLOVER[0]
+	var pressed: StyleBoxFlat = normal.duplicate()
+	pressed.bg_color = Pal.TURF
+	var disabled: StyleBoxFlat = normal.duplicate()
+	disabled.bg_color = Pal.CREAM[1]
+	disabled.border_color = Color(Pal.COFFEE, 0.35)
+	var focus := _box(Color(0.0, 0.0, 0.0, 0.0), Pal.SCARLET, 4, 12, 8)
+	focus.draw_center = false
+	theme.set_stylebox("normal", "Button", normal)
+	theme.set_stylebox("hover", "Button", hover)
+	theme.set_stylebox("pressed", "Button", pressed)
+	theme.set_stylebox("hover_pressed", "Button", pressed)
+	theme.set_stylebox("disabled", "Button", disabled)
+	theme.set_stylebox("focus", "Button", focus)
+	theme.set_color("font_color", "Button", Pal.COFFEE)
+	theme.set_color("font_hover_color", "Button", Pal.COFFEE)
+	theme.set_color("font_focus_color", "Button", Pal.COFFEE)
+	theme.set_color("font_pressed_color", "Button", Pal.LEMON)
+	theme.set_color("font_hover_pressed_color", "Button", Pal.LEMON)
+	theme.set_color("font_disabled_color", "Button", Color(Pal.COFFEE, 0.45))
+	theme.set_font_size("font_size", "Button", 22)
+	return theme

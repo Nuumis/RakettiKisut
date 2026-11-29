@@ -1,0 +1,9 @@
+# Godot's import cache (rebuilt automatically)
+.godot/
+
+# The Godot editor itself lives here; it is a download, not part of the game
+tools/
+
+# Finished builds go to GitHub Releases, not into the code
+build/
+*.exe
