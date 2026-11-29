@@ -4,6 +4,9 @@ extends Node3D
 
 const MIN_PITCH := deg_to_rad(-65.0)
 const MAX_PITCH := deg_to_rad(20.0)
+const AIM_PITCH := deg_to_rad(70.0)
+## How far to the side the camera moves while she holds the blaster, in metres.
+const SHOULDER := 0.85
 const MIN_DISTANCE := 2.4
 const MAX_DISTANCE := 9.0
 
@@ -61,11 +64,17 @@ func follow(delta: float) -> void:
 	var zoom := Controls.take_zoom()
 	if not Game.input_blocked():
 		frame = frame.rotated(up, -look.x)
-		pitch = clampf(pitch - look.y, MIN_PITCH, MAX_PITCH)
+		# With the foam blaster in her hand she can look much further up, to aim at the sky.
+		var highest := AIM_PITCH if Game.bar_selected() == "blaster" else MAX_PITCH
+		pitch = clampf(pitch - look.y, MIN_PITCH, maxf(highest, minf(pitch, AIM_PITCH)))
 		if zoom != 0:
 			set_distance(distance - zoom * 0.6)
 	global_transform = Transform3D(frame, target.global_position + up * 0.95)
 	_tilt.rotation.x = pitch
+	# With the blaster in her hand the camera looks over her right shoulder, so
+	# she is not in the way of the aiming dot.
+	var aside := SHOULDER if Game.bar_selected() == "blaster" else 0.0
+	_tilt.position.x = move_toward(_tilt.position.x, aside, delta * 2.5)
 
 
 ## How far the camera really is from her right now (less than `distance` when

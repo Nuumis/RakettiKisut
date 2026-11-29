@@ -30,6 +30,10 @@ const PARTS := [
 	"res://scripts/park.gd",
 	"res://scripts/mushrooms.gd",
 	"res://scripts/lily_pads.gd",
+	"res://scripts/blaster.gd",
+	"res://scripts/meteor.gd",
+	"res://scripts/home.gd",
+	"res://scripts/quests.gd",
 ]
 
 ## Where things are in the DAY town, in metres from the middle of its plaza:
@@ -68,6 +72,10 @@ const NIGHT_RIVER := [
 
 ## The footbridge crosses the river here, a little upstream of the pond.
 const BRIDGE_AT := Vector2(20.8, -1.6)
+## Where the meteor crashes (meteor.gd), in night-town metres.
+const METEOR_CRASH_AT := Vector2(-14.0, -15.0)
+## Her home (home.gd), north-west of the plaza.
+const HOME_AT := Vector2(-10.0, -13.0)
 ## The playground (park.gd), west of the plaza, and how far round it is kept clear.
 const PARK_AT := Vector2(-19.0, -2.0)
 const PARK_SIZE := 8.5
@@ -188,6 +196,10 @@ func is_free(dir: Vector3, from_day_plaza: float, from_path: float) -> bool:
 		return false
 	if planet.arc(dir, village(PARK_AT)) < PARK_SIZE:
 		return false
+	if planet.arc(dir, village(HOME_AT)) < 5.5:
+		return false
+	if planet.arc(dir, night(METEOR_CRASH_AT)) < 5.0:
+		return false
 	if planet.arc(dir, village(DAY_CAMPFIRE_AT)) < 3.0 or planet.arc(dir, village(BRIDGE_AT)) < 5.0:
 		return false
 	return planet.path_distance(dir) > from_path
@@ -239,6 +251,7 @@ func _build_planet() -> void:
 		ROCKET_AT - ROCKET_AT.normalized() * 2.6,
 		STATION_AT - STATION_AT.normalized() * 2.2,
 		PARK_AT - PARK_AT.normalized() * 6.0,
+		HOME_AT - HOME_AT.normalized() * 3.6,
 	]
 	var night_paths := [
 		NIGHT_KIOSK_AT - NIGHT_KIOSK_AT.normalized() * 2.2,
@@ -342,7 +355,6 @@ func _build_village() -> void:
 	add_child(pond)
 
 	stand(Decor.planter(rng), planet.plaza_dir, village(Vector2(0.0, -5.0)))
-	stand(Decor.rocket(), village(ROCKET_AT), planet.plaza_dir)
 
 	# The footbridge lies square across the river. It sits at the height of the
 	# smooth ground, not down on the river bed.
@@ -523,7 +535,12 @@ func _build_player() -> void:
 	add_child(fishing)
 	for shop in shops.values():
 		shop.keeper.look_target = player
-	player.place(village(SPAWN), village(GOODS_AT))
+	if Game.extra.get("just_flew", false):
+		# Back from the other planet: she steps out beside the rocket.
+		Game.extra.erase("just_flew")
+		player.place(village(ROCKET_AT + Vector2(3.0, -2.0)), village(Vector2.ZERO))
+	else:
+		player.place(village(SPAWN), village(GOODS_AT))
 
 
 ## Slow drifting specks around her: pollen by day, fireflies by night.

@@ -58,6 +58,8 @@ func _ready() -> void:
 			save_enabled = false
 			if not OS.get_cmdline_user_args().has("--title"):
 				slot = 0
+		elif word.begins_with("--planet="):
+			extra["planet"] = int(word.substr(9))
 		elif word.begins_with("--save="):
 			save_path = word.substr(7)
 			slot = 0
@@ -202,7 +204,8 @@ func take_off(id: String) -> void:
 func bar_items() -> Array:
 	var list := []
 	for id in Items.BAR:
-		if count(id) > 0:
+		var have := has(id) if Items.ITEMS[id].get("tool", false) else count(id) > 0
+		if have:
 			list.append(id)
 	return list
 

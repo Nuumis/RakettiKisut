@@ -54,6 +54,8 @@ var facing := Vector3.FORWARD
 var riding := false
 ## True while she is floating in deep water.
 var swimming := false
+## True while she is inside her home (a room deep under the ground, see home.gd).
+var indoors := false
 ## 1 where it is day and 0 where it is night, set by world.gd. Her lollipop
 ## glow is turned down by day, when it would only wash the ground out.
 var daylight := 1.0
@@ -343,7 +345,7 @@ func _physics_process(delta: float) -> void:
 
 	# Safety net: if she ever ends up inside the planet or far out in space, bring her home.
 	var from_centre := global_position.length()
-	if from_centre < Planet.RADIUS - 8.0 or from_centre > Planet.RADIUS + 80.0:
+	if not indoors and (from_centre < Planet.RADIUS - 8.0 or from_centre > Planet.RADIUS + 80.0):
 		global_transform = _home
 		velocity = Vector3.ZERO
 		rig.snap_to(self)
@@ -409,6 +411,9 @@ func _use_things(blocked: bool) -> void:
 ## to a cat is done with □ at the cat, in wander_cats.gd.)
 func _use_item(id: String) -> void:
 	var item: Dictionary = Items.ITEMS[id]
+	if item.get("tool", false):
+		_fire()
+		return
 	var kind := Game.consume(id)
 	match kind:
 		"":
@@ -427,6 +432,12 @@ func _use_item(id: String) -> void:
 	if kind != "dizzy":
 		girl.celebrate()
 	Game.toast.emit(item["used"])
+
+
+## Shoots the foam blaster, if there is one in the world to do the shooting.
+func _fire() -> void:
+	for blaster in get_tree().get_nodes_in_group("blaster"):
+		blaster.call("fire")
 
 
 ## Copies of her pop out and run about for as long as the banana lasts.

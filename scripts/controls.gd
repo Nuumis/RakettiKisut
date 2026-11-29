@@ -54,7 +54,9 @@ func _ready() -> void:
 	_action("look_up", [KEY_UP], [], [[JOY_AXIS_RIGHT_Y, -1.0]])
 	_action("look_down", [KEY_DOWN], [], [[JOY_AXIS_RIGHT_Y, 1.0]])
 	_action("jump", [KEY_SPACE], [JOY_BUTTON_A])
-	_action("run", [KEY_SHIFT], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
+	_action("run", [KEY_SHIFT], [JOY_BUTTON_B])
+	# Shooting the foam blaster (△ shoots too, when the blaster is chosen).
+	_action("fire", [], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], [MOUSE_BUTTON_LEFT])
 	_action("interact", [KEY_E], [JOY_BUTTON_X])
 	_action("eat", [KEY_F], [JOY_BUTTON_Y])
 	_action("bar_prev", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER])

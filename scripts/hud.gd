@@ -44,6 +44,15 @@ var _list: VBoxContainer
 var _rows: VBoxContainer
 var _buttons: Array[Button] = []
 var _music_button: Button
+## The dialogue box: who is talking, the lines still to come, and what to do after.
+var _talk_box: PanelContainer
+var _talk_name: Label
+var _talk_text: Label
+var _talk_lines: Array = []
+var _talk_done: Callable
+## The task list in the top right corner.
+var _task_box: PanelContainer
+var _task_list: VBoxContainer
 
 
 func _ready() -> void:
@@ -68,6 +77,8 @@ func _ready() -> void:
 	_toast_box = _banner(true)
 	_toast = _banner_label(_toast_box, 26)
 	_build_hint()
+	_build_talk()
+	_build_tasks()
 
 	Game.changed.connect(_refresh)
 	Game.effects_changed.connect(_refresh_effects)
@@ -88,6 +99,11 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _talk_box.visible:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			_next_line()
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause"):
 		if _window != null:
 			close_window()
@@ -118,6 +134,103 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_interval(clampf(0.14 * text.length(), 2.6, 9.0))
 	_toast_tween.tween_property(_toast_box, "modulate:a", 0.0, 0.5)
 	_toast_tween.tween_callback(_toast_box.hide)
+
+
+## Shows a little conversation: `lines` one at a time in a box, with the
+## speaker's name. □ (or ✕, Enter) shows the next line; after the last one
+## the box closes and `done` is called. The world waits meanwhile.
+func say(speaker: String, lines: Array, done := Callable()) -> void:
+	if lines.is_empty():
+		return
+	_talk_lines = lines.duplicate()
+	_talk_done = done
+	_talk_name.text = speaker
+	_talk_box.visible = true
+	Game.set_ui_open(true)
+	Game.set_prompt("")
+	_next_line()
+
+
+func _next_line() -> void:
+	if _talk_lines.is_empty():
+		_talk_box.visible = false
+		Game.set_ui_open(false)
+		if _talk_done.is_valid():
+			_talk_done.call()
+		return
+	_talk_text.text = _talk_lines.pop_front()
+	Sfx.play("blip", -6.0, randf_range(0.9, 1.15))
+
+
+## Fills the task list in the corner: each entry is [text, done]. An empty
+## list hides it.
+func set_tasks(title: String, entries: Array) -> void:
+	for child in _task_list.get_children():
+		_task_list.remove_child(child)
+		child.queue_free()
+	_task_box.visible = not entries.is_empty()
+	if entries.is_empty():
+		return
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 20)
+	_task_list.add_child(heading)
+	for entry in entries:
+		var line := Label.new()
+		line.text = ("✔  " if entry[1] else "•  ") + String(entry[0])
+		line.add_theme_font_size_override("font_size", 17)
+		if entry[1]:
+			line.modulate.a = 0.55
+		_task_list.add_child(line)
+
+
+func _build_talk() -> void:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	holder.offset_top = -270.0
+	holder.offset_bottom = -90.0
+	_root.add_child(holder)
+	_talk_box = PanelContainer.new()
+	_talk_box.custom_minimum_size = Vector2(720.0, 0.0)
+	_talk_box.visible = false
+	holder.add_child(_talk_box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	_talk_box.add_child(column)
+	_talk_name = Label.new()
+	_talk_name.add_theme_font_size_override("font_size", 22)
+	_talk_name.add_theme_color_override("font_color", Pal.SCARLET)
+	column.add_child(_talk_name)
+	_talk_text = Label.new()
+	_talk_text.add_theme_font_size_override("font_size", 26)
+	_talk_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_talk_text.custom_minimum_size = Vector2(680.0, 70.0)
+	column.add_child(_talk_text)
+	var hint := HBoxContainer.new()
+	hint.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(hint)
+	_icon(hint, "ps_square", 24.0)
+	var more := Label.new()
+	more.text = "jatka"
+	more.add_theme_font_size_override("font_size", 16)
+	hint.add_child(more)
+
+
+func _build_tasks() -> void:
+	_task_box = PanelContainer.new()
+	_task_box.add_theme_stylebox_override("panel", _box(Color(Pal.LEMON, 0.92), Pal.COFFEE, 3, 14, 10))
+	_task_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_task_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_task_box.offset_right = -18.0
+	_task_box.offset_left = -18.0
+	_task_box.offset_top = 16.0
+	_task_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_task_box.visible = false
+	_root.add_child(_task_box)
+	_task_list = VBoxContainer.new()
+	_task_list.add_theme_constant_override("separation", 2)
+	_task_box.add_child(_task_list)
 
 
 ## Opens a shop window. `kind` is one of the shops in items.gd, or "wardrobe"
@@ -718,12 +831,13 @@ func _refresh() -> void:
 		slot.add_child(inside)
 		_icon(inside, id, 38.0)
 		var count := Label.new()
-		count.text = str(Game.count(id))
+		count.text = "" if Items.ITEMS[id].get("tool", false) else str(Game.count(id))
 		count.add_theme_font_size_override("font_size", 18)
 		count.size_flags_vertical = Control.SIZE_SHRINK_END
 		inside.add_child(count)
 	_icon(_bar_row, "ps_r1", 34.0)
-	_bar_name.text = "%s   (△ syö)" % Items.ITEMS[chosen]["name"]
+	var verb := "ammu" if Items.ITEMS[chosen].get("tool", false) else "syö"
+	_bar_name.text = "%s   (△ %s)" % [Items.ITEMS[chosen]["name"], verb]
 
 
 ## The timers at the top: one for each soda or lollipop still working.

@@ -138,6 +138,25 @@ func _draw() -> void:
 			var size_px := int(s * 0.42)
 			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 			draw_string(font, c + Vector2(-width * 0.5, s * 0.15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Pal.LEMON)
+		"blaster":
+			_shape(s, c, [Vector2(-0.4, -0.18), Vector2(0.2, -0.18), Vector2(0.2, 0.06), Vector2(-0.4, 0.06)], Color("4a8fd0"))
+			_shape(s, c, [Vector2(0.2, -0.12), Vector2(0.46, -0.12), Vector2(0.46, 0.0), Vector2(0.2, 0.0)], Color("f08a3c"))
+			_shape(s, c, [Vector2(-0.3, 0.06), Vector2(-0.1, 0.06), Vector2(-0.16, 0.38), Vector2(-0.34, 0.38)], Color("f08a3c"))
+		"rocket_engine":
+			_shape(s, c, [Vector2(-0.22, -0.36), Vector2(0.22, -0.36), Vector2(0.32, 0.2), Vector2(-0.32, 0.2)], Pal.SCARLET)
+			_shape(s, c, [Vector2(-0.2, 0.2), Vector2(0.2, 0.2), Vector2(0.12, 0.42), Vector2(-0.12, 0.42)], Pal.COFFEE)
+		"rocket_window":
+			draw_circle(c, s * 0.42, Pal.COFFEE)
+			draw_circle(c, s * 0.34, Pal.LEMON)
+			draw_circle(c, s * 0.26, Color("3fa08a"))
+			draw_circle(c + Vector2(-s * 0.08, -s * 0.08), s * 0.07, Pal.LEMON)
+		"magic_stone":
+			_shape(s, c, [Vector2(0.0, -0.44), Vector2(0.26, -0.05), Vector2(0.0, 0.44), Vector2(-0.26, -0.05)], Color("8ff0ff"))
+			draw_line(c + Vector2(0.0, -s * 0.3), c + Vector2(0.0, s * 0.3), Pal.LEMON, s * 0.04)
+		"furn_rug", "furn_lamp", "furn_plant", "furn_chair":
+			var colour: Color = {"furn_rug": Pal.SCARLET, "furn_lamp": Pal.GOLD, "furn_plant": Pal.WILLOW, "furn_chair": Pal.TURF}[kind]
+			_shape(s, c, [Vector2(-0.36, -0.2), Vector2(0.36, -0.2), Vector2(0.36, 0.34), Vector2(-0.36, 0.34)], colour)
+			_shape(s, c, [Vector2(-0.4, -0.2), Vector2(0.0, -0.44), Vector2(0.4, -0.2)], Pal.COFFEE)
 		"jacket":
 			# Two sleeves behind, the body in front, and a line down the middle.
 			_shape(s, c, [Vector2(-0.18, -0.32), Vector2(-0.46, 0.12), Vector2(-0.3, 0.22), Vector2(-0.12, -0.02)], tint)

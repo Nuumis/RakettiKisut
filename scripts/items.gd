@@ -29,7 +29,7 @@ extends RefCounted
 ## Everything that can go in the action bar, in order. The bar shows the ones
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
 ## the chosen one, and the number keys use slot 1, 2, 3 ... straight away.
-const BAR := ["candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
+const BAR := ["blaster", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
 		"cooked_false_chanterelle", "magic_mushroom", "soda", "lollipop", "banana"]
 
 ## The racks of the clothes shop: [heading, part of her it goes on].
@@ -73,6 +73,28 @@ const ITEMS := {
 		"use": "clones",
 		"seconds": 30.0,
 	},
+	# The foam blaster: chosen in the action bar, △ (or R2, or a mouse click) shoots.
+	"blaster": {
+		"name": "Vaahtopyssy",
+		"desc": "Ampuu pehmeitä vaahtonuolia.",
+		"bought": "Ostit vaahtopyssyn! Valitse se ja ammu △:lla.",
+		"price": 25,
+		"stack": false,
+		"tool": true,
+	},
+	# Story things: kept until they are put where they belong.
+	"rocket_engine": {"name": "Raketin moottori", "desc": "Raketin osa.", "stack": false, "story": true},
+	"rocket_window": {"name": "Raketin ikkuna", "desc": "Raketin osa.", "stack": false, "story": true},
+	"magic_stone": {"name": "Taikakivi", "desc": "Hohtava kivi meteorista.", "stack": false, "story": true},
+	# Furniture for her home: once bought, each appears in its own place there.
+	"furn_rug": {"name": "Pyöreä matto", "desc": "Kotiin, lattialle.", "bought": "Ostit maton! Se on nyt kotonasi.",
+			"price": 15, "stack": false, "home": true},
+	"furn_lamp": {"name": "Lattiavalaisin", "desc": "Kotiin, lämmin valo.", "bought": "Ostit valaisimen! Se on nyt kotonasi.",
+			"price": 20, "stack": false, "home": true},
+	"furn_plant": {"name": "Ruukkukasvi", "desc": "Kotiin, ikkunan viereen.", "bought": "Ostit kasvin! Se on nyt kotonasi.",
+			"price": 12, "stack": false, "home": true},
+	"furn_chair": {"name": "Nojatuoli", "desc": "Kotiin, mukava istua.", "bought": "Ostit nojatuolin! Se on nyt kotonasi.",
+			"price": 25, "stack": false, "home": true},
 	"chanterelle": {
 		"name": "Kantarelli",
 		"desc": "Hyvä syötävä sieni.",
@@ -320,14 +342,15 @@ const SHOPS := {
 	"night": {
 		"title": "Yökioski",
 		"greeting": "Hyvää iltaa! Täältä saa limsaa ja tikkareita.",
-		"sells": ["soda", "lollipop", "candy", "banana"],
+		"sells": ["blaster", "soda", "lollipop", "candy", "banana"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
 	},
 	"goods": {
 		"title": "Tavarakauppa",
 		"greeting": "Tervetuloa! Täältä saat kalastustarvikkeet.",
-		"sells": ["rod", "rod_good", "rod_best", "lure_spoon", "lure_fly", "lure_glow"],
+		"sells": ["rod", "rod_good", "rod_best", "lure_spoon", "lure_fly", "lure_glow",
+				"furn_rug", "furn_lamp", "furn_plant", "furn_chair"],
 		"buys": [],
 	},
 	# The clothes shop and the coat rack list every item that has "wear",

@@ -21,6 +21,10 @@ extends Node
 ##                   also start Godot itself with: --position 4000,3000
 ##   --shop=NAME     open a shop window: kiosk, goods or clothes
 ##   --pause         open the pause menu
+##   --planet=2      start on the second planet
+##   --story=N       jump to step N of the story (see STEP in quests.gd)
+##   --inside        start inside her home
+##   --meteor        wake the meteor; --crater: show its crater with the stone
 ##   --use=WORD      use the nearest-or-any thing whose prompt contains WORD
 ##   --times=N       ...this many times (e.g. to build a sandcastle)
 ##   --fish          start fishing straight away (use with --at=pond --give=rod)
@@ -97,6 +101,34 @@ func _run() -> void:
 			was = v
 		get_tree().quit()
 		return
+	if _args.has("flighttest"):
+		# Flies the fixed rocket to planet 2 and back, and reports what it finds.
+		Game.extra["story"] = 10
+		Game.extra["rocket_fixed"] = true
+		Game.extra["rocket_parts"] = {"engine": true, "window": true, "stone": true}
+		var quests: Node = world.get_node("Quests")
+		quests._refresh()
+		quests.use_rocket()
+		world = await _next_world(world)
+		print("flighttest: arrived in ", world.get_script().resource_path.get_file(),
+				", planet ", Game.extra.get("planet", 1))
+		await _ticks(60)
+		print("flighttest: standing on the ground: ", world.player.is_on_floor())
+		var way_home: Node = null
+		for thing in get_tree().get_nodes_in_group("interactable"):
+			if thing.has_method("prompt") and String(thing.prompt()).contains("kotiin"):
+				way_home = thing
+		print("flighttest: a way home: ", way_home != null)
+		if way_home != null:
+			way_home.interact(world.player)
+			world = await _next_world(world)
+			await _ticks(60)
+			var near: bool = world.planet.arc(world.player.global_position.normalized(),
+					world.village(world.ROCKET_AT)) < 6.0
+			print("flighttest: home again in ", world.get_script().resource_path.get_file(),
+					", beside the rocket: ", near, ", planet ", Game.extra.get("planet", 1))
+		get_tree().quit()
+		return
 	if _args.has("report-water"):
 		var planet: Node3D = world.planet
 		for pool in planet._pools:
@@ -133,6 +165,24 @@ func _run() -> void:
 		world.rig.global_basis = world.rig.global_basis.rotated(up, deg_to_rad(float(_args["turn"])))
 	if _args.has("zoom"):
 		world.rig.set_distance(float(_args["zoom"]))
+	if _args.has("story"):
+		Game.extra["story"] = int(_args["story"])
+		var quests: Node = world.get_node_or_null("Quests")
+		if quests != null:
+			quests._refresh()
+	if _args.has("talk"):
+		await get_tree().create_timer(0.3).timeout
+		var who := _find_offer(_args["talk"])
+		if who != null:
+			who.interact(world.player)
+	if _args.has("inside"):
+		world.get_node("Home")._move(true)
+	if _args.has("meteor"):
+		var meteor: Node = world.get_node("Meteor")
+		meteor.spawn()
+		meteor._angle = 0.0
+	if _args.has("crater"):
+		world.get_node("Meteor").restore_crater()
 	if _args.has("shop"):
 		Game.shop_requested.emit(_args["shop"])
 	if _args.has("pause"):
@@ -561,6 +611,154 @@ func _land_fish(fishing: Node, stop_at_reel := false) -> float:
 	if not stop_at_reel:
 		await _ticks(60)
 	return ticks / 60.0
+
+
+## The home, the foam blaster, and the whole story from the broken rocket to
+## the moment the rocket is ready to fly.
+func _selftest_story(world: Node) -> void:
+	var player: CharacterBody3D = world.player
+	var hud: Node = get_tree().root.find_child("Hud", true, false)
+	Game.counts.clear()
+	Game.owned.clear()
+	Game.extra.clear()
+	Game.effects.clear()
+	Game.coins = 200
+	Game.changed.emit()
+
+	# Home: in through the door, to bed, furniture appears once bought, and out again.
+	var home: Node = world.get_node("Home")
+	_go(world, "3,4.5")
+	await _ticks(5)
+	home.go(true)
+	await _ticks(60)
+	_check(player.indoors and player.is_on_floor(), "the door takes her inside her home")
+	_check(not home._furniture["furn_chair"].visible, "furniture is not there before it is bought")
+	_check(Game.buy("furn_chair"), "a chair can be bought at the goods shop")
+	await _ticks(2)
+	_check(home._furniture["furn_chair"].visible, "and then it is in her home")
+	Game.add("trout")
+	Game.note_catch("trout")
+	Game.changed.emit()
+	await _ticks(2)
+	var plaques := 0
+	for child in home._fish_wall.get_children():
+		if child.has_meta("plaque") and not child.is_queued_for_deletion():
+			plaques += 1
+	_check(plaques == 1, "a caught fish hangs on the wall")
+	Input.action_press("move_forward")
+	await _ticks(60 * 3)
+	Input.action_release("move_forward")
+	_check(player.indoors and player.global_position.length() > 300.0, "she cannot walk out through the walls")
+	home.go(false)
+	await _ticks(60)
+	_check(not player.indoors and player.is_on_floor() and player.global_position.length() < 45.0,
+			"the door inside takes her back out")
+	Game.counts.clear()
+
+	# The foam blaster hits what she aims at.
+	var blaster: Node = world.get_node("Blaster")
+	_check(Game.buy("blaster") and Game.bar_items().has("blaster"), "the blaster can be bought and sits in the bar")
+	Game.bar_index = Game.bar_items().find("blaster")
+	var target := TestTarget.new()
+	add_child(target)
+	world.rig.pitch = deg_to_rad(15.0)  # looking a little up, as she would to aim
+	await _ticks(60)
+	var camera: Camera3D = world.rig.camera
+	var head: Vector3 = player.global_position + player.global_position.normalized() * 1.0
+	target.global_position = head - camera.global_basis.z * 9.0
+	await _ticks(2)
+	blaster.fire()
+	await _ticks(60)
+	_check(target.hits == 1, "a foam dart hits what she aims at")
+	target.queue_free()
+
+	# The story.
+	var quests: Node = world.get_node("Quests")
+	var steps = quests.STEP
+	quests.use_rocket()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.MEET_MIRRI, "looking at the rocket starts the story")
+	quests._talk_mirri()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.FISH, "Mirri asks for three fish")
+	quests._talk_mirri()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.FISH and not Game.has("rocket_engine"), "without the fish she only reminds")
+	Game.add("trout")
+	Game.add("fish")
+	Game.add("roach")
+	quests._talk_mirri()
+	await _finish_talk(hud)
+	_check(Game.has("rocket_engine") and Game.fish_total() == 0, "the three fish get her the engine")
+	quests.use_rocket()
+	await _finish_talk(hud)
+	_check(quests._part_fitted("engine") and quests.step() == steps.MEET_NOPO, "the engine goes on the rocket")
+	quests._talk_nopo()
+	await _finish_talk(hud)
+	Game.add("false_chanterelle")
+	quests._talk_nopo()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.MUSHROOMS and not Game.has("rocket_window"), "Nopo does not accept a valevahvero")
+	Game.add("chanterelle", 3)
+	Game.add("magic_mushroom")
+	quests._talk_nopo()
+	await _finish_talk(hud)
+	_check(Game.has("rocket_window"), "the mushrooms get her the window")
+	quests.use_rocket()
+	await _finish_talk(hud)
+	_check(quests._part_fitted("window") and quests.step() == steps.NIGHT_NEWS, "the window goes on the rocket")
+	quests._talk_nopo()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.MEET_UNIKKI, "Nopo sends her to the night town")
+	var meteor: Node = world.get_node("Meteor")
+	_check(meteor.state == meteor.State.HIDDEN, "there is no meteor yet")
+	quests._talk_unikki()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.METEOR and meteor.state == meteor.State.FLYING, "after Unikki talks the meteor appears")
+	for i in meteor.HITS_NEEDED:
+		meteor.hit_by_dart(meteor.global_position)
+	await _ticks(int(60 * meteor.FALL_TIME) + 30)
+	_check(meteor.state == meteor.State.CRASHED and Game.extra.get("stone_dropped", false), "five hits bring it down")
+	meteor.interact(player)
+	_check(Game.has("magic_stone"), "she picks up the magic stone from the crater")
+	quests.use_rocket()
+	await _finish_talk(hud)
+	_check(Game.extra.get("rocket_fixed", false) and quests.step() == steps.FLY, "the stone fixes the rocket")
+	_check(String(quests._rocket.prompt()) == "[E]  Lennä!", "and the rocket offers to fly")
+
+
+## Waits until the game has been rebuilt (after a rocket flight) and returns the new world.
+func _next_world(old: Node) -> Node:
+	var old_id := old.get_instance_id()
+	while true:
+		await get_tree().process_frame
+		var found := get_tree().root.find_child("World", true, false)
+		if found != null and found.get_instance_id() != old_id and found.is_node_ready():
+			return found
+	return null
+
+
+## Clicks through a conversation until its box closes.
+func _finish_talk(hud: Node) -> void:
+	await _ticks(2)
+	var guard := 0
+	while hud._talk_box.visible and guard < 30:
+		hud._next_line()
+		guard += 1
+		await _ticks(1)
+	await _ticks(2)
+
+
+## A thing for foam darts to hit, for the self-test.
+class TestTarget extends Node3D:
+	var hits := 0
+	var radius := 0.3
+
+	func _ready() -> void:
+		add_to_group("dart_target")
+
+	func hit_by_dart(_point: Vector3) -> void:
+		hits += 1
 
 
 ## Something usable whose prompt contains `words`, wherever it is (ignores reach).
@@ -1066,6 +1264,8 @@ func _selftest(world: Node) -> void:
 				"moving" if moving else "standing", str(wagon.to_local(player.global_position))])
 
 	await _selftest_round_three(world)
+
+	await _selftest_story(world)
 
 	if _fails.is_empty():
 		print("SELFTEST PASS  (%d checks)" % _checks)

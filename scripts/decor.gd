@@ -264,6 +264,13 @@ static func held(id: String) -> Node3D:
 		"soda":
 			Build.cylinder(h, 0.03, 0.035, 0.11, Mat.pair(Pal.RED), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 8)
 			Build.cylinder(h, 0.014, 0.025, 0.05, Mat.pair(Pal.RED), Vector3(0.0, 0.015, 0.0), Vector3.ZERO, 8)
+		"blaster":
+			# A chunky toy blaster held out in front.
+			var blue := Mat.cel(Color("4a8fd0"), Color("2f6aa0"))
+			var orange := Mat.cel(Color("f08a3c"), Color("c86a26"))
+			Build.box(h, Vector3(0.08, 0.1, 0.26), blue, Vector3(0.0, -0.02, -0.08))
+			Build.cylinder(h, 0.035, 0.035, 0.16, orange, Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 8)
+			Build.box(h, Vector3(0.05, 0.12, 0.06), orange, Vector3(0.0, -0.09, 0.0))
 		"lollipop":
 			Build.cylinder(h, 0.006, 0.006, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 5)
 			Build.cylinder(h, 0.05, 0.05, 0.02, Mat.pair(Pal.RED), Vector3(0.0, 0.07, 0.0), Vector3(90.0, 0.0, 0.0), 10)

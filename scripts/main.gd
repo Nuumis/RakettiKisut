@@ -5,6 +5,7 @@ extends Control
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Title := preload("res://scripts/title.gd")
+const WorldTwo := preload("res://scripts/world_two.gd")
 
 ## Roughly how many rows of big pixels the 3D picture has. Lower is chunkier;
 ## set it very high (say 4000) to switch the chunky look off.
@@ -55,7 +56,8 @@ func _start_game() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
 
-	world = World.new()
+	# Planet 2 is where the fixed rocket flies to (see flight.gd).
+	world = WorldTwo.new() if int(Game.extra.get("planet", 1)) == 2 else World.new()
 	world.name = "World"
 	_world_view.add_child(world)
 
