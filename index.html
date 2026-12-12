@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RakettiKisut</title>
+<meta name="description" content="Kissatytön avaruusseikkailu: lämmin ja rauhallinen peli pienillä pyöreillä planeetoilla.">
+<style>
+	:root { --coffee: #43291f; --lemon: #f4f0bb; --scarlet: #da2c38; --turf: #226f54; --gold: #ffd166; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; overflow: hidden; background: var(--coffee); color: var(--lemon);
+		font-family: "Open Sans", "Segoe UI", system-ui, sans-serif; touch-action: none; }
+	#canvas { display: block; outline: none; }
+	#cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+		gap: 22px; padding: 24px; text-align: center; overflow: auto;
+		background: linear-gradient(#1d1430 0%, #4a2a55 45%, #b0586a 78%, #f29a62 100%); }
+	#cover[hidden] { display: none; }
+	h1 { margin: 0; font-size: clamp(44px, 10vw, 104px); line-height: 1; color: var(--lemon);
+		text-shadow: 0 0 2px var(--coffee), 0 5px 0 var(--coffee), 4px 0 0 var(--coffee), -4px 0 0 var(--coffee), 0 -3px 0 var(--coffee); }
+	h1 span { color: var(--gold); }
+	p { margin: 0; font-size: 20px; text-shadow: 0 2px 0 var(--coffee); }
+	#play { min-width: 280px; min-height: 76px; padding: 12px 36px; font: inherit; font-size: 30px; font-weight: 700;
+		color: var(--coffee); background: var(--lemon); border: 5px solid var(--coffee); border-radius: 22px; cursor: pointer; }
+	#play:hover:enabled, #play:focus-visible { background: var(--gold); outline: 4px solid var(--lemon); outline-offset: 4px; }
+	#play:disabled { cursor: progress; }
+	#bar { width: min(420px, 80vw); height: 22px; border: 4px solid var(--coffee); border-radius: 14px; background: #f4f0bb44; overflow: hidden; }
+	#bar div { height: 100%; width: 0; background: var(--scarlet); transition: width 0.2s; }
+	#keys { font-size: 16px; line-height: 1.6; }
+	#more { font-size: 15px; }
+	a { color: var(--lemon); }
+	.gone { visibility: hidden; }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas">Selaimesi ei osaa näyttää tätä peliä.</canvas>
+
+<main id="cover">
+	<h1>Raketti<span>Kisut</span></h1>
+	<p id="motto">Kissatytön avaruusseikkailu</p>
+	<button id="play" disabled>Ladataan…</button>
+	<div id="bar" role="progressbar" aria-label="Pelin lataaminen" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+	<p id="keys">Pelaa näppäimistöllä ja hiirellä tai peliohjaimella.<br>
+		W A S D liiku · Hiiri katso · Välilyönti hyppää · E käytä · Esc tauko</p>
+	<p id="more">Peli tallentuu tähän selaimeen. <a href="https://github.com/Nuumis/RakettiKisut/releases/latest">Lataa peli Windowsille</a></p>
+</main>
+
+<noscript>Peli tarvitsee JavaScriptin.</noscript>
+
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":781300,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+
+(function () {
+	const cover = document.getElementById('cover');
+	const play = document.getElementById('play');
+	const bar = document.getElementById('bar');
+	const motto = document.getElementById('motto');
+	const pack = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck';
+
+	function fail(error, words) {
+		console.error(error);
+		motto.textContent = words;
+		play.classList.add('gone');
+		bar.classList.add('gone');
+		cover.hidden = false;
+	}
+
+	if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length > 0) {
+		fail('WebGL 2 or another feature is missing', 'Tämä selain ei osaa näyttää peliä. Kokeile uutta Chromea, Edgeä tai Firefoxia.');
+		return;
+	}
+
+	GODOT_CONFIG.onProgress = function (done, all) {
+		const part = all > 0 ? Math.min(100, Math.round(done / all * 100)) : 0;
+		bar.firstElementChild.style.width = part + '%';
+		bar.setAttribute('aria-valuenow', part);
+		if (play.disabled) {
+			play.textContent = 'Ladataan… ' + part + ' %';
+		}
+	};
+	const engine = new Engine(GODOT_CONFIG);
+
+	// The game is fetched straight away, but starts only when the button is
+	// pressed: a browser lets a page play sounds and take the mouse only after a click.
+	Promise.all([engine.init(GODOT_CONFIG.executable), engine.preloadFile(pack, pack)]).then(function () {
+		bar.classList.add('gone');
+		play.disabled = false;
+		play.textContent = 'Pelaa';
+		play.focus();
+	}, function (error) {
+		fail(error, 'Pelin lataaminen ei onnistunut. Päivitä sivu ja yritä uudelleen.');
+	});
+
+	play.addEventListener('click', function () {
+		play.disabled = true;
+		play.textContent = 'Hetki…';
+		// A moment for the button to change before the game takes over.
+		setTimeout(function () {
+			engine.start({ args: ['--main-pack', pack].concat(GODOT_CONFIG.args || []) }).then(function () {
+				cover.hidden = true;
+				document.getElementById('canvas').focus();
+			}, function (error) {
+				fail(error, 'Peli ei käynnistynyt. Päivitä sivu ja yritä uudelleen.');
+			});
+		}, 50);
+	});
+}());
+</script>
+</body>
+</html>
+
