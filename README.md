@@ -7,7 +7,7 @@ All in-game text is in Finnish.
 ## Pelaa / Play
 
 **In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
-keyboard and mouse or a controller. Nothing to install; about 40 MB is downloaded the first time.
+keyboard and mouse or a controller. Nothing to install; about 11 MB is downloaded the first time.
 Saved games stay in that browser.
 
 **On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
