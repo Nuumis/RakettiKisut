@@ -171,7 +171,7 @@ func restore_crater() -> void:
 ## The sign that shows where it is, while she is on the night side.
 func pointer_info() -> Dictionary:
 	var girl: Vector3 = world.player.global_position
-	if world.player.riding or world.player.indoors:
+	if (world.player.riding and not world.space.rover.is_ridden()) or world.player.indoors:
 		return {}
 	if state == State.FLYING and (story or Game.has("blaster")) and girl.distance_to(global_position) < SIGN_REACH:
 		return {"point": global_position + global_position.normalized() * 1.6, "text": "Meteori", "color": Color("ff9a3c")}

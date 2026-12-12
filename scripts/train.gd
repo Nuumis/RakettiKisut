@@ -225,7 +225,9 @@ func _ahead(angle: float) -> Vector3:
 ## 0 while she is in the wagon (standing or sitting), so the sit button is
 ## offered; otherwise "too far". Less than nothing while she sits, so nothing
 ## else can ever be nearer and the E key stays ours.
-func reach_distance(_from: Vector3) -> float:
+func reach_distance(from: Vector3) -> float:
+	if from.distance_to(_player.global_position) > 3.0:
+		return INF  # (asked about some other place, not where she is)
 	if _her_aboard():
 		return -1.0
 	return 0.0 if _in_wagon() else INF

@@ -54,7 +54,7 @@ func reach_distance(from: Vector3) -> float:
 		return INF  # one tap too many does not put her straight back on
 	var on_the_beach: bool = world.planet.arc(from.normalized(), world.planet.island_dir) < world.ISLAND + 1.0
 	var away := maxf(0.2, from.distance_to(global_position) - (2.6 if on_the_beach else 1.0))
-	if world.player.swimming:
+	if world.player.swimming and from.distance_to(world.player.global_position) < 0.1:
 		return minf(away, 1.9)  # it comes when she calls it
 	return away
 

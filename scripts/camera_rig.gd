@@ -39,6 +39,10 @@ var _was_up := Vector3.UP
 var _hands_off := 0.0
 ## How far she has turned the view away from straight ahead, while sledding.
 var _aside := Vector2.ZERO
+## True while she floats in something that is not a boat (the rover).
+var by_water := false
+## How long since she last turned the view herself, in seconds, on the ground.
+var _look_rest := 0.0
 
 
 func _ready() -> void:
@@ -90,11 +94,12 @@ func follow(delta: float) -> void:
 	var frame := (Basis(Quaternion(global_basis.y.normalized(), up)) * global_basis).orthonormalized()
 	var look := Controls.take_look(delta)
 	var zoom := Controls.take_zoom()
+	_look_rest = _look_rest + delta if look.length() < 0.0005 else 0.0
 	if not Game.input_blocked():
 		frame = frame.rotated(up, -look.x)
 		# With the toy blaster in her hand she can look much further up, to aim at the sky.
 		var highest := maxf(AIM_PITCH if Game.holding_tool() else MAX_PITCH, minf(pitch, AIM_PITCH))
-		if target.get("boat") != null or target.get("swimming"):
+		if target.get("boat") != null or target.get("swimming") or by_water:
 			# Any lower and the camera would be under water. It eases up to there.
 			highest = maxf(WATER_PITCH, pitch - 1.5 * delta)
 		pitch = clampf(pitch - look.y, MIN_PITCH, highest)
@@ -231,6 +236,26 @@ func touch_down(up: Vector3, body: RID) -> void:
 	global_basis = Basis.looking_at(flat, up)
 	_tilt.rotation.x = pitch
 	_glide = global_position - (target.global_position + up * 0.95)
+
+
+## Lets the camera pass through the solid shape `body`, or no more. (She is
+## sitting in it, and it must not push the camera up to her.)
+func let_through(body: RID, on: bool) -> void:
+	if on:
+		_arm.add_excluded_object(body)
+	else:
+		_arm.remove_excluded_object(body)
+
+
+## Turns the view gently until it looks along `ahead`, unless she has just
+## turned it herself or drives toward the camera. `strength` is 1 at full speed.
+func swing_behind(ahead: Vector3, delta: float, strength: float) -> void:
+	if _look_rest < 0.8 or strength < 0.05:
+		return
+	var up := global_basis.y.normalized()
+	var turn := forward(up).signed_angle_to(ahead, up)
+	if absf(turn) < 2.0:
+		global_basis = global_basis.rotated(up, turn * (1.0 - exp(-0.6 * strength * delta))).orthonormalized()
 
 
 ## How far the camera really is from her right now (less than `distance` when

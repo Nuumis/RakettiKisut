@@ -32,6 +32,8 @@ const NEAR_ENOUGH := 1.2
 
 ## Set by space.gd before this is added to it.
 var world
+## The other girl, when two play (friend.gd). Set by main.gd.
+var friend: Node3D
 
 var _darts: Array[Dictionary] = []  # {node, velocity, age, stuck, target}
 var _ready_in := 0.0
@@ -75,7 +77,10 @@ func fire() -> void:
 	var snowy := Game.bar_selected() == "snow_cannon"
 	for target in _targets(snowy):
 		var to: Vector3 = (target as Node3D).global_position - start_point
-		if to.length() < 60.0 and aim.angle_to(to) < AIM_HELP:
+		# The player aims with the dot on the screen, so what she sees counts too:
+		# straight above, the two can be far apart.
+		var seen: Vector3 = (target as Node3D).global_position - camera.global_position
+		if to.length() < 60.0 and minf(aim.angle_to(to), aim.angle_to(seen)) < AIM_HELP:
 			# Darts fall a little on the way, so aim as much higher.
 			var flight := to.length() / SPEED
 			aim = (to + start_point.normalized() * (0.5 * FALL * flight * flight - 0.8 * flight)).normalized()
@@ -83,11 +88,42 @@ func fire() -> void:
 			break
 	var up: Vector3 = world.player.global_position.normalized()
 	var start: Vector3 = world.player.global_position + up * 1.0 + aim * 0.6
+	var velocity := aim * SPEED + up * 0.8
+	_send_off(start, velocity, chosen, snowy, false)
+	Twin.tell("shot", [start, velocity, snowy])
+	Sfx.play("plop", -4.0, 1.1 if snowy else 1.6)
+
+
+func _send_off(start: Vector3, velocity: Vector3, chosen: Node3D, snowy: bool, theirs: bool) -> void:
 	var dart := _make_snowball() if snowy else _make_dart()
 	add_child(dart)
 	dart.global_position = start
-	_darts.append({"node": dart, "velocity": aim * SPEED + up * 0.8, "age": 0.0, "stuck": -1.0, "target": chosen, "snowy": snowy})
-	Sfx.play("plop", -4.0, 1.1 if snowy else 1.6)
+	_darts.append({"node": dart, "velocity": velocity, "age": 0.0, "stuck": -1.0, "target": chosen, "snowy": snowy, "theirs": theirs})
+
+
+## The other player shot this in her copy of the game. Here it flies the same
+## way, and does nothing to the things of this copy; but it can hit this girl.
+func their_shot(start: Vector3, velocity: Vector3, snowy: bool) -> void:
+	_send_off(start, velocity, null, snowy, true)
+	Sfx.play("plop", -12.0, 1.1 if snowy else 1.6)
+
+
+## True if a dart on its way from `from` to `to` reaches the girl it can hit:
+## the other one, or this one if the other one shot it. It only makes her hop.
+func _hits_girl(from: Vector3, to: Vector3, theirs: bool) -> bool:
+	if not theirs:
+		if friend == null or not friend.is_hit(from, to):
+			return false
+		friend.hop()
+		return true
+	if world.player.indoors or world.rocket.in_flight():
+		return false
+	var middle: Vector3 = world.player.global_position + world.player.global_position.normalized() * 0.65
+	if Geometry3D.get_closest_point_to_segment(middle, from, to).distance_to(middle) > 0.65:
+		return false
+	world.player.girl.celebrate()
+	Game.toast.emit("Osuma! Kaverisi osui sinuun.")
+	return true
 
 
 func _physics_process(delta: float) -> void:
@@ -121,7 +157,12 @@ func _physics_process(delta: float) -> void:
 		var from := node.global_position
 		var to := from + velocity * delta
 		# Targets first: a near miss still counts.
-		var target := _target_near(from, to, d["snowy"])
+		if _hits_girl(from, to, d["theirs"]):
+			Sfx.play("blip", -2.0, 1.4)
+			_puff(to)
+			_pop(i)
+			continue
+		var target := _target_near(from, to, d["snowy"]) if not d["theirs"] else null
 		if target != null:
 			target.call("hit_by_dart", to)
 			Sfx.play("blip", -2.0, 1.4)
@@ -135,7 +176,8 @@ func _physics_process(delta: float) -> void:
 		var hit := {} if chosen != null else space.intersect_ray(_ray)
 		if not hit.is_empty():
 			node.global_position = hit["position"]
-			_tell_cats(hit["position"])
+			if not d["theirs"]:
+				_tell_cats(hit["position"])
 			if d["snowy"]:
 				# A snowball bursts; only a dart sticks.
 				_puff(hit["position"])

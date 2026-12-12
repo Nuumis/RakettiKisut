@@ -17,6 +17,10 @@ extends Node
 ## brings the window back to the front must never also do something in the world.
 
 const KEY_LOOK_SPEED := 2.2
+## For use_pad(): every controller does what it always does.
+const ANY_PAD := -2
+## What Godot calls that.
+const EVERY_DEVICE := -1
 ## The number keys that use action bar slots 1, 2, 3 ... straight away.
 const SLOT_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]  # radians per second for arrow keys and the right stick
 
@@ -30,9 +34,13 @@ var in_browser := OS.has_feature("web")
 ## True when the drawing should be light work: a browser draws many times more
 ## slowly than the Windows game. (--light does the same in a test.)
 var light := in_browser
+## The controller whose button was pressed last, or -1 if a key or the mouse was used after that.
+var last_pad := -1
 
 var _look := Vector2.ZERO
 var _zoom := 0
+var _pad := ANY_PAD
+var _pad_events: Array = []  # every controller button and stick in the game's actions: [action, event]
 var _held := false  # in a browser: the game has the mouse, and nobody has asked it to let go
 
 
@@ -78,6 +86,30 @@ func _ready() -> void:
 	# Godot's own "press the highlighted button" action is keyboard-only, so add the A button.
 	# □ too, because □ is "use" everywhere else in the game and that is what she presses.
 	_action("ui_accept", [], [JOY_BUTTON_A, JOY_BUTTON_X])
+	for action in InputMap.get_actions():
+		for event in InputMap.action_get_events(action):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				event.device = EVERY_DEVICE
+				_pad_events.append([action, event])
+
+
+## When two play (twin.gd), only the controller with this number works in this
+## copy of the game. ANY_PAD: back to normal.
+func use_pad(number: int) -> void:
+	if number == _pad:
+		return
+	_pad = number
+	for pair in _pad_events:
+		(pair[1] as InputEvent).device = EVERY_DEVICE if number == ANY_PAD else number
+	# Godot hears no more of the old controller, not even that its buttons come
+	# up. So everything is let go of here, or she would walk on for ever.
+	for pair in _pad_events:
+		Input.action_release(pair[0])
+
+
+## False for a button of the other player's controller.
+func is_mine(event: InputEvent) -> bool:
+	return _pad == ANY_PAD or not (event is InputEventJoypadButton or event is InputEventJoypadMotion) or event.device == _pad
 
 
 func _action(action: StringName, keys: Array, buttons: Array = [], axes: Array = [],
@@ -120,6 +152,11 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo():
+		if event is InputEventJoypadButton:
+			last_pad = event.device
+		elif event is InputEventKey or event is InputEventMouseButton:
+			last_pad = -1
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_look += event.screen_relative * mouse_sensitivity
@@ -164,8 +201,22 @@ func toggle_fullscreen() -> void:
 
 ## Hides the mouse pointer and uses the mouse for looking around.
 func capture() -> void:
-	if capture_allowed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not capture_allowed:
+		return
+	if Twin.role != Twin.Role.ALONE:
+		if Twin.has_pad():
+			# She plays with a controller: the mouse may go to the other player's window.
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+			return
+		if not get_window().has_focus():
+			return  # (it is taken when this window comes to the front)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_inside_tree() and Twin.role != Twin.Role.ALONE \
+			and is_instance_valid(Twin.space) and not Game.ui_open:
+		capture()
 
 
 ## Shows the mouse pointer again, for menus.

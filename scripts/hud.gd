@@ -18,6 +18,7 @@ const FLIGHT_GUIDE := [["ps_stick_l", "lennä"], ["ps_stick_r", "käänny"], ["p
 ## ...while she is sledding, and while she is in a boat.
 const SLED_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_cross", "hyppää"], ["ps_circle", "kovempaa"], ["ps_square", "takaisin maahan"]]
 const BOAT_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_square", "kalasta tai maihin"], ["ps_cross", "hyppää veteen"]]
+const ROVER_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_triangle", "tööttää"], ["ps_square", "nouse pois"]]
 const SURF_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_square", "pois laudalta"]]
 const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nRakettireppu: hyppää ja pidä hyppynappi pohjassa"
 ## Which picture stands for each effect in the timers at the top.
@@ -62,7 +63,7 @@ var _talk_done: Callable
 ## The task list in the top right corner.
 var _task_box: PanelContainer
 var _task_list: VBoxContainer
-var _guides := {}  # "rocket", "sled", "boat" or "surf" -> its row of buttons
+var _guides := {}  # "rocket", "sled", "boat", "surf" or "rover" -> its row of buttons
 var _hint_box: PanelContainer
 ## The clock of the sled race (show_race), and big letters in the middle (show_big).
 var _race_box: PanelContainer
@@ -93,7 +94,7 @@ func _ready() -> void:
 	_toast_box = _banner(true)
 	_toast = _banner_label(_toast_box, 26)
 	_build_hint()
-	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE]]:
+	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE], ["rover", ROVER_GUIDE]]:
 		_guides[pair[0]] = _guide_box(pair[1])
 		_guides[pair[0]].visible = false
 	_build_talk()
@@ -341,6 +342,7 @@ func open_pause() -> void:
 		close_window()
 		open_book())
 	_button("Koko näyttö päälle tai pois  (F11)", Controls.toggle_fullscreen)
+	_friend_buttons()
 	if not Controls.in_browser:  # (there she just closes the page: everything is saved as it happens)
 		var leave := _button("Tallenna ja lopeta", Callable())
 		leave.pressed.connect(func() -> void:
@@ -356,6 +358,36 @@ func open_pause() -> void:
 	_list.add_child(help)
 	resume.grab_focus()
 	Sfx.play("open")
+
+
+## Two players on two screens (twin.gd): asking another player in, and what there
+## is to do when she is there.
+func _friend_buttons() -> void:
+	if Controls.in_browser:
+		return
+	if Twin.role == Twin.Role.ALONE:
+		_button("Kutsu kaveri pelaamaan toiselle näytölle", func() -> void:
+			var works: bool = Twin.invite()
+			close_window()
+			show_toast("Toinen peli avautuu ihan kohta!" if works else "Toinen peli ei auennut."))
+		return
+	# Both on one line, so that the menu is not too high for the screen.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_list.add_child(row)
+	var buttons: Array[Button] = []
+	if Twin.is_playing():
+		buttons.append(_button("Mene kaverin luo", func() -> void:
+			close_window()
+			Twin.go_to_friend()))
+	if Twin.with_friend():
+		buttons.append(_button("Vaihda ohjaimet", func() -> void:
+			close_window()
+			Twin.swap_pads()
+			show_toast("Ohjaimet vaihtuivat!")))
+	for button in buttons:
+		button.reparent(row)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 ## Saves from the pause menu. The stars of a sled ride that is still going
@@ -651,7 +683,8 @@ func _fill_clothes(owned_only: bool) -> void:
 	_start_rows(maxi(ids.size(), 1))
 	if ids.is_empty():
 		var none := Label.new()
-		none.text = "Ei vielä reppua. Sieniplaneetalta saa rakettirepun!" if part == "back" else "Ei vielä vaatteita. Vaatekaupasta saa!"
+		none.text = {"back": "Ei vielä reppua. Sieniplaneetalta saa rakettirepun!", "necklace": "Ei vielä koruja. Vaatekaupasta saa!"}.get(
+				part, "Ei vielä vaatteita. Vaatekaupasta saa!")
 		none.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_rows.add_child(none)
@@ -664,7 +697,7 @@ func _fill_clothes(owned_only: bool) -> void:
 			button = _row(id, item["name"], "", str(Game.price(id)), "Osta")
 			button.pressed.connect(_buy.bind(id, index))
 		elif Game.is_wearing(id):
-			button = _row(id, item["name"], "Tämä on päälläsi.", "", "Riisu")
+			button = _row(id, item["name"], "Tämä on kaulassasi." if part == "necklace" else "Tämä on päälläsi.", "", "Riisu")
 			button.pressed.connect(_take_off.bind(id, index))
 		else:
 			button = _row(id, item["name"], "Tämä on sinun.", "", "Pue")
@@ -887,8 +920,8 @@ func show_guide(kind: String) -> void:
 		_guides[which].visible = which == kind
 	if _hint_box != null:
 		_hint_box.visible = kind == "" and _hint_box.modulate.a > 0.0
-	# In the rocket and on the sled she cannot eat or shoot, so the bar goes away.
-	_bar_column.visible = kind == "" or kind == "boat" or kind == "surf"
+	# In the rocket, the rover and on the sled she cannot eat or shoot, so the bar goes away.
+	_bar_column.visible = kind in ["", "boat", "surf"]
 
 
 ## The list of buttons along the bottom, which fades away after a while.
@@ -966,7 +999,9 @@ func _refresh() -> void:
 		count.size_flags_vertical = Control.SIZE_SHRINK_END
 		inside.add_child(count)
 	_icon(_bar_row, "ps_r1", 34.0)
-	var verb := "ammu" if Items.ITEMS[chosen].get("tool", false) else "syö"
+	var verb := "syö"
+	if Items.ITEMS[chosen].get("tool", false):
+		verb = "kutsu" if Items.ITEMS[chosen].get("gadget", false) else "ammu"
 	_bar_name.text = "%s   (△ %s)" % [Items.ITEMS[chosen]["name"], verb]
 
 

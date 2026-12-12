@@ -47,11 +47,33 @@ Kelkka, veneet ja surffilauta / The sled, the boats and the surfboard:
 | Nopeammin | ○ | Shift |
 | Kelkka: takaisin maahan. Vene: kalasta tai nouse maihin. Lauta: pois laudalta | □ | E |
 
+Mönkijä / The rover (△ with its remote control chosen calls it, on any planet):
+
+| | Ohjain (PlayStation) | Näppäimistö |
+|---|---|---|
+| Ohjaa | vasen tikku | W A S D |
+| Nopeammin | ○ | Shift |
+| Hyppää | ✕ | välilyönti |
+| Tööttää | △ | F |
+| Kyytiin ja pois | □ | E |
+
+## Kaksi pelaajaa, kaksi näyttöä / Two players, two screens
+
+Only in the Windows game. Choose **Kaksi pelaajaa** on the start screen, or **Kutsu kaveri** in the pause
+menu: a second copy of the game opens on the other screen (or beside the first, if there is only one).
+Each player has her own save slot, coins, clothes and stories, and can be on a planet of her own. On the
+same planet the two see each other, can hug (□) and throw snowballs at each other; *Mene kaverin luo* in the
+pause menu takes one to the other.
+
+Each player needs a controller, or one plays with the keyboard and mouse. The first player keeps the
+controller she pressed the button with; *Vaihda ohjaimet* in the pause menu swaps them. The keyboard and
+mouse belong to whichever window was clicked last. Trains, cats and animals are not shared: each copy has its own.
+
 ## What's on the planets
 
 A story: the old rocket is broken, and three cat friends (Mirri, Nöpö and Unikki) help fix it,
 with fish, mushrooms and a magic stone from a meteor shot down with a toy blaster.
-Then she can fly the rocket herself, round the planet or through space to four others. On each of them somebody needs help,
+Then she can fly the rocket herself, round the planet or through space to five others. On each of them somebody needs help,
 and helping them gives her something new:
 
 - **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
@@ -67,15 +89,20 @@ and helping them gives her something new:
 - **Sakuraplaneetta**, the sakura planet: a magic forest where it is always twilight, with pink
   petals in the wind, red-brown gates, stone lanterns, and white and brown deer with glowing
   antlers. Momo the fawn is lost; taking him home gives her **glowing antlers** of her own.
+- **Mars**: red sand, craters, rocks to climb, two moons and weak gravity, so she jumps really high.
+  Martian kitties with glowing feelers live in round houses with ears. Bipsu's rover has lost its
+  wheels (one of them to a kitten who plays hide and seek); finding them gives her the **rover**, which
+  comes by parachute wherever she calls it. Glowing stones from the craters wake up Verso's
+  greenhouse, and she gets a **necklace with a Mars stone**.
 
 On every planet there are wild animals to pet and five small hidden things to find.
 
 Her house stands on every planet, and it is the same home behind every door.
 
-Fishing in any water (ponds, a lake, rivers, night waters, the sea) with twelve kinds of fish, a fish book,
+Fishing in any water (ponds, a lake, rivers, night waters, the sea) with thirteen kinds of fish, a fish book,
 rods and lures; a river to swim in and lily leaves to bounce on; mushrooms to pick (careful,
 one kind gives a tummy ache); campfires for cooking; a kiosk, a goods shop and a clothes shop
-with lots of jackets; her own home with a bed, a coat rack and furniture; a park with a swing,
+with lots of jackets and necklaces; her own home with a bed, a coat rack and furniture; a park with a swing,
 trampoline, sandpit and play rocket; wandering cats that meow; a magic banana; a little steam
 train to the night town on the far side of the planet, and a second railway on a long wooden bridge
 high above it; and three save slots.
@@ -86,14 +113,18 @@ Everything is built from code at start-up: there are no art or sound files.
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
 moved so that the next one is. `scripts/world.gd` builds the home planet, and
-`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd` and `sakura_planet.gd` the others. The
-stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd` and
-`fawn_quest.gd`; animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
+`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd` and `mars_planet.gd` the
+others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
+`fawn_quest.gd` and `mars_quest.gd`; animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. Run the self-test with:
 
 ```
 godot --headless --path . --fixed-fps 60 -- --nosave --selftest
 ```
+
+For two players the first copy of the game starts a second one, and they talk over UDP inside the
+computer (`twin.gd`; `friend.gd` shows the other girl). `--twintest` tests that with two real copies
+(without `--fixed-fps`).
 
 Other developer flags are described at the top of `scripts/dev.gd`.
 

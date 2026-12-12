@@ -145,9 +145,9 @@ func _talk_mirri() -> void:
 			if _all_found():
 				_say("Mirri", ["Miau! Olet käynyt jokaisella planeetalla!", "Olet oikea avaruuden tutkija!"])
 			else:
-				_say("Mirri", ["Miau! Sinä lensit raketilla!", "Punaisen planeetan renkaalla voi laskea mäkeä,",
-						"sinisellä planeetalla pääsee merelle, ja sieniplaneetalla on valtavia sieniä!",
-						"Sakuraplaneetalla on kuulemma hohtavia peuroja.", "Joka planeetalla joku kaipaa apuasi!"])
+				_say("Mirri", ["Miau! Sinä lensit raketilla!", "Rengasplaneetan renkaalla voi laskea mäkeä,",
+						"Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!",
+						"Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!", "Joka planeetalla joku kaipaa apuasi!"])
 		_:
 			_say("Mirri", ["Miau! Toivottavasti raketti lentää pian!"])
 
@@ -244,13 +244,14 @@ func has_landed(number: int) -> void:
 	if number > 1 and not found.has(number):
 		found.append(number)
 		Game.extra["visited"] = found
-		var title: String = world.space.lands[number - 1].title
+		var land = world.space.lands[number - 1]
+		# "Sieniplaneetta" -> "Sieniplaneetan"
+		var title: String = land.title_found if land.title_found != "" else land.title.trim_suffix("ta") + "n"
 		Sfx.play("catch")
 		if _all_found():
 			Game.toast.emit("Perillä! Nyt olet löytänyt kaikki planeetat!")
 		else:
-			# "Sieniplaneetta" -> "Sieniplaneetan"
-			Game.toast.emit("Perillä! Löysit %san!" % title.trim_suffix("ta"))
+			Game.toast.emit("Perillä! Löysit %s!" % title)
 		_go_to(maxi(step(), STEP.LANDED))
 	else:
 		Game.toast.emit("Pehmeä lasku!")

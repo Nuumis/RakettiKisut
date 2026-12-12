@@ -30,7 +30,7 @@ func _draw() -> void:
 			draw_circle(c, s * 0.38, Pal.GOLD)
 			draw_arc(c, s * 0.27, 0.0, TAU, 24, Pal.WOOD[0], s * 0.05)
 			draw_circle(c, s * 0.09, Pal.WOOD[0])
-		"fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "herring", "mackerel", "flounder", "salmon":
+		"fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "herring", "mackerel", "flounder", "salmon", "marsfish":
 			var look: Array = Decor.FISH_LOOKS[kind]
 			_fish(s, c, Color(look[0][0]), Color(look[1][0]), Color(look[3][0]))
 		"mystery":
@@ -88,6 +88,17 @@ func _draw() -> void:
 			draw_circle(sweet, s * 0.26, Pal.SCARLET)
 			draw_arc(sweet, s * 0.14, 0.0, TAU, 20, Pal.LEMON, s * 0.06)
 			draw_circle(sweet, s * 0.05, Pal.LEMON)
+		"rover_remote":
+			# A white box with a big red button, two small ones and a feeler.
+			draw_line(c + Vector2(0.17, -0.2) * s, c + Vector2(0.28, -0.4) * s, Pal.COFFEE, s * 0.07)
+			draw_circle(c + Vector2(0.28, -0.4) * s, s * 0.085, Pal.COFFEE)
+			draw_circle(c + Vector2(0.28, -0.4) * s, s * 0.05, Color("ffe98a"))
+			_shape(s, c, [Vector2(-0.25, -0.22), Vector2(0.25, -0.22), Vector2(0.25, 0.42), Vector2(-0.25, 0.42)], Pal.WHITE[0])
+			draw_circle(c + Vector2(0.0, 0.2) * s, s * 0.15, Pal.COFFEE)
+			draw_circle(c + Vector2(0.0, 0.2) * s, s * 0.11, Pal.SCARLET)
+			for side: float in [-1.0, 1.0]:
+				draw_circle(c + Vector2(0.11 * side, -0.08) * s, s * 0.06, Pal.COFFEE)
+				draw_circle(c + Vector2(0.11 * side, -0.08) * s, s * 0.035, Pal.GOLD)
 		"rod":
 			var grip := c + Vector2(-s * 0.34, s * 0.36)
 			var tip := c + Vector2(s * 0.32, -s * 0.38)
@@ -203,6 +214,8 @@ func _garment(s: float, c: Vector2, item: Dictionary) -> void:
 			_hat(s, c, style, main, dark, trim)
 		"neck":
 			_scarf(s, c, main, dark, trim)
+		"necklace":
+			_necklace(s, c, style, main, trim)
 		"dress":
 			# Little sleeves, a wide skirt with a pale hem, and a collar.
 			for side in [-1.0, 1.0]:
@@ -342,6 +355,16 @@ func _hat(s: float, c: Vector2, style: String, main: Color, dark: Color, trim: C
 				draw_circle(at, s * 0.035, Pal.GOLD)
 
 
+		"feelers":
+			# A green band with two glowing balls on bent stalks.
+			for side: float in [-1.0, 1.0]:
+				var stalk := PackedVector2Array([c + Vector2(0.1 * side, 0.18) * s, c + Vector2(0.13 * side, -0.1) * s, c + Vector2(0.27 * side, -0.3) * s])
+				draw_polyline(stalk, Pal.COFFEE, s * 0.12)
+				draw_polyline(stalk, main, s * 0.06)
+				draw_circle(c + Vector2(0.27 * side, -0.3) * s, s * 0.14, Pal.COFFEE)
+				draw_circle(c + Vector2(0.27 * side, -0.3) * s, s * 0.1, Color("ffe98a"))
+			draw_arc(c + Vector2(0.0, 0.46) * s, s * 0.34, PI + 0.35, TAU - 0.35, 16, Pal.COFFEE, s * 0.15)
+			draw_arc(c + Vector2(0.0, 0.46) * s, s * 0.34, PI + 0.4, TAU - 0.4, 16, main, s * 0.09)
 		"antlers":
 			# A pink band with a pair of glowing antlers.
 			for pass_number in 2:
@@ -372,6 +395,71 @@ func _scarf(s: float, c: Vector2, main: Color, dark: Color, trim: Color) -> void
 			_flat(s, c, [Vector2(x, -0.1), Vector2(x + 0.08, -0.1), Vector2(x + 0.08, 0.01), Vector2(x, 0.01)], trim)
 	draw_colored_polygon(_ellipse(c + Vector2(0.0, -0.21) * s, s * 0.21, s * 0.08), Pal.COFFEE)
 	draw_colored_polygon(_ellipse(c + Vector2(0.0, -0.2) * s, s * 0.18, s * 0.06), dark)
+
+
+## A chain that hangs in a loop, with its charm in the middle.
+func _necklace(s: float, c: Vector2, style: String, main: Color, trim: Color) -> void:
+	var loop := PackedVector2Array()
+	for i in 25:
+		var a := lerpf(-0.62, PI + 0.62, i / 24.0)
+		loop.append(c + Vector2(cos(a) * 0.36, -0.14 + sin(a) * 0.36) * s)
+	if style == "beads" or style == "candy":
+		var sweets := [main, trim, Pal.WILLOW, Pal.WHITE[0], Pal.DENIM[0]]
+		for pass_number in 2:
+			for i in range(0, 25, 2):
+				var big := (0.05 + 0.035 * (1.0 - absf(i - 12) / 12.0)) * s
+				if pass_number == 0:
+					draw_circle(loop[i], big + s * 0.035, Pal.COFFEE)
+				else:
+					@warning_ignore("integer_division")
+					draw_circle(loop[i], big, sweets[(i / 2) % 5] if style == "candy" else main)
+		return
+	draw_polyline(loop, Pal.COFFEE, s * 0.11)
+	draw_polyline(loop, Pal.GOLD, s * 0.05)
+	var at := c + Vector2(0.0, 0.27) * s
+	match style:
+		"heart":
+			for pass_number in 2:
+				var ink: Color = Pal.COFFEE if pass_number == 0 else main
+				var fat := s * (0.04 if pass_number == 0 else 0.0)
+				for side: float in [-1.0, 1.0]:
+					draw_circle(at + Vector2(0.085 * side, -0.05) * s, s * 0.1 + fat, ink)
+				var tip := PackedVector2Array([at + Vector2(-s * 0.165 - fat, -s * 0.005), at + Vector2(s * 0.165 + fat, -s * 0.005), at + Vector2(0.0, s * 0.18 + fat * 1.5)])
+				draw_colored_polygon(tip, ink)
+		"star":
+			var corners := []
+			for k in 10:
+				var r := 0.21 if k % 2 == 0 else 0.095
+				corners.append((at - c) / s + Vector2(sin(k * PI / 5.0), -cos(k * PI / 5.0)) * r)
+			_shape(s, c, corners, main)
+			draw_circle(at, s * 0.045, trim)
+		"moon":
+			var crescent := []
+			for k in 11:
+				var a := lerpf(0.7, TAU - 0.7, k / 10.0)
+				crescent.append((at - c) / s + Vector2(cos(a), sin(a)) * 0.19)
+			for k in range(1, 10):
+				var a := lerpf(TAU - 1.0, 1.0, k / 10.0)
+				crescent.append((at - c) / s + Vector2(0.07 + cos(a) * 0.13, sin(a) * 0.13))
+			_shape(s, c, crescent, main)
+			draw_circle(at + Vector2(0.08, 0.0) * s, s * 0.045, trim)
+		"flower":
+			for pass_number in 2:
+				for k in 5:
+					var petal := at + Vector2(sin(k * TAU / 5.0), -cos(k * TAU / 5.0)) * s * 0.11
+					draw_circle(petal, s * (0.12 if pass_number == 0 else 0.085), Pal.COFFEE if pass_number == 0 else main)
+			draw_circle(at, s * 0.065, Pal.GOLD)
+		"paw":
+			draw_circle(at, s * 0.21, Pal.COFFEE)
+			draw_circle(at, s * 0.17, main)
+			draw_colored_polygon(_ellipse(at + Vector2(0.0, 0.05) * s, s * 0.08, s * 0.06), trim)
+			for k in 4:
+				var a := (k - 1.5) * 0.55
+				draw_circle(at + Vector2(sin(a) * 0.115, 0.03 - cos(a) * 0.12) * s, s * 0.032, trim)
+		"crystal":
+			draw_circle(at, s * 0.24, Color("7ff0d8", 0.35))
+			_shape(s, c, [Vector2(0.0, 0.06), Vector2(0.11, 0.17), Vector2(0.09, 0.32), Vector2(0.0, 0.46), Vector2(-0.09, 0.32), Vector2(-0.11, 0.17)], Color("7ff0d8"))
+			_flat(s, c, [Vector2(0.0, 0.09), Vector2(0.03, 0.2), Vector2(0.0, 0.42), Vector2(-0.07, 0.19)], Color("d6fff4"))
 
 
 ## A shape without an outline, for details on top of another shape.

@@ -3,7 +3,8 @@ extends Control
 ## little planet (intro.gd) and the name of the game pops up, letter by letter.
 ## Any button goes on to the three save slots. Choosing a slot starts the game
 ## there (an empty slot starts a new game). Each slot can also be emptied,
-## after an "are you sure" question.
+## after an "are you sure" question. Under them is the button for two players:
+## it starts a second copy of the game on the other screen (twin.gd).
 ##
 ## main.gd shows this before building the world, and listens for `chosen`.
 
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_loading.visible = false
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
+	Twin.changed.connect(_on_friend_changed)
 	if straight_to_slots:
 		_time = ASK_AT
 		_show_slots()
@@ -187,7 +189,7 @@ func _process(delta: float) -> void:
 		_shown_for += delta
 		if _quiet > QUIET or _shown_for > LONGEST_WAIT:
 			_open = true
-			_focus(0, 0)
+			_focus_free()
 	if not _choosing:
 		_banner.position.y = 72.0
 		if _time > ASK_AT:
@@ -207,7 +209,7 @@ func _pop(which: int) -> void:
 
 ## Any key, button or click goes on from the intro to the save slots.
 func _input(event: InputEvent) -> void:
-	if _open or not event.is_pressed() or event.is_echo():
+	if _open or not event.is_pressed() or event.is_echo() or not Controls.is_mine(event):
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
 		return
@@ -275,10 +277,83 @@ func _fill() -> void:
 		var summary := Game.slot_summary(i)
 		var play := _slot_button(row, "Tallennus %d  ·  Uusi peli" % (i + 1), 520.0, _choose.bind(i))
 		play.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		play.disabled = Twin.is_waiting()
+		if Twin.has_taken(i):
+			play.text = "Tallennus %d  ·  Kaveri pelaa tätä" % (i + 1)
+			play.disabled = true
+			continue
 		if not summary.is_empty():
 			play.text = "Tallennus %d  ·  %s\n%s" % [i + 1, Game.coins_text(int(summary.get("coins", 0))),
 					String(summary.get("saved_at", ""))]
-			_slot_button(row, "Poista", 140.0, _ask_to_delete.bind(i))
+			if not Twin.is_waiting():
+				_slot_button(row, "Poista", 140.0, _ask_to_delete.bind(i))
+
+
+	_players_row()
+
+
+## The line under the slots: the button for two players, or which player this is.
+func _players_row() -> void:
+	if Controls.in_browser:
+		return
+	var row := HBoxContainer.new()
+	_slots.add_child(row)
+	if Twin.role == Twin.Role.ALONE:
+		var both := _slot_button(row, "Kaksi pelaajaa  ·  kaksi näyttöä", 520.0, _invite)
+		both.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		return
+	var line := Label.new()
+	line.custom_minimum_size = Vector2(520.0, 60.0)
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.add_theme_font_size_override("font_size", 24)
+	if Twin.is_waiting():
+		line.text = "Toinen peli avautuu…"
+	elif not Twin.is_awake():
+		line.text = "Hetki! Toinen näyttö lataa…"
+	else:
+		line.text = "Olet pelaaja %d. Pelaat %s.\nValitse oma tallennus!" % [2 if Twin.role == Twin.Role.SECOND else 1,
+				"ohjaimella" if Twin.has_pad() else "näppäimistöllä ja hiirellä"]
+	row.add_child(line)
+
+
+func _invite() -> void:
+	if Twin.invite():
+		Sfx.play("open")
+	else:
+		Sfx.play("nope")
+
+
+## The other player came or went, or took a slot: shows that, and leaves her
+## on the button she was on.
+func _on_friend_changed() -> void:
+	if not _choosing or _loading.visible:
+		return
+	var at := Vector2i(-1, 0)
+	var marked := get_viewport().gui_get_focus_owner()
+	for i in _slots.get_child_count():
+		if marked != null and _slots.get_child(i).is_ancestor_of(marked):
+			at = Vector2i(i, _slots.get_child(i).find_children("*", "Button", false, false).find(marked))
+	if _sure >= 0 and Twin.has_taken(_sure):
+		_sure = -1
+	_fill()
+	if not _open:
+		return
+	if at.x >= 0 and at.x < Game.SLOTS:
+		var buttons := _slots.get_child(at.x).find_children("*", "Button", false, false)
+		# (Where the row is a shorter one now, its last button might be the one that deletes.)
+		if at.y >= 0 and at.y < buttons.size() and (_sure == at.x or at.y == 0) and not (buttons[at.y] as Button).disabled:
+			(buttons[at.y] as Button).grab_focus()
+			return
+	_focus_free()
+
+
+## Marks the first slot that can be chosen (never a button that deletes).
+func _focus_free() -> void:
+	for i in Game.SLOTS:
+		var play := _slots.get_child(i).find_children("*", "Button", false, false)[0] as Button
+		if not play.disabled and _sure != i:
+			play.grab_focus()
+			return
 
 
 func _slot_button(row: Control, text: String, wide: float, action: Callable) -> Button:
@@ -297,13 +372,27 @@ func _focus(slot: int, which: int) -> void:
 
 
 func _choose(which: int) -> void:
+	if Twin.has_taken(which) or Twin.is_waiting():
+		Sfx.play("nope")
+		return
 	Sfx.play("open")
+	# The other copy hears at once that this slot is taken.
+	Game.slot = which
+	Twin.say_busy(true)
 	# Building the planets takes a moment; say so first. This picture stays on
 	# the screen until the game is there.
 	_slots_box.visible = false
 	_loading.visible = true
 	for i in 3:
 		await get_tree().process_frame
+	if Twin.role == Twin.Role.SECOND and Twin.has_taken(which):
+		# Both chose it in the same moment: the first player gets it.
+		Game.slot = -1
+		Twin.say_busy(false)
+		_loading.visible = false
+		_slots_box.visible = true
+		_on_friend_changed()
+		return
 	chosen.emit(which)
 
 

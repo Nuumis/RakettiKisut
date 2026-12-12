@@ -1,6 +1,6 @@
 extends Node3D
 ## A market stall with a cat behind the counter.
-## `kind` is "kiosk", "goods", "clothes", "night" or "shroom" (one of the shops in
+## `kind` is "kiosk", "goods", "clothes", "night", "shroom" or "mars" (one of the shops in
 ## items.gd) and must be set before the stall is added to the world.
 ## Customers stand at the front, which is toward -Z.
 
@@ -84,6 +84,12 @@ func _build() -> void:
 			fur = Pal.PLUM
 			belly = Pal.PINK
 			board_text = "SIENI-\nKIOSKI"
+		"mars":
+			roof_colors = [Color("8fdcb4"), Color("5fae8a")]
+			wall_colors = Pal.WHITE
+			fur = [Color("9fdc8c"), Color("69ab66")]
+			belly = [Color("e4f6c6"), Color("b9d59a")]
+			board_text = "MARS-\nKIOSKI"
 	var roof_mat := Mat.pair(roof_colors)
 	var two_lines := board_text.contains("\n")
 	var board_height := 1.36 if two_lines else 0.92
@@ -137,6 +143,7 @@ func _build() -> void:
 	keeper = Cat.new()
 	keeper.fur = fur
 	keeper.belly = belly
+	keeper.feelers = kind == "mars"
 	keeper.position = Vector3(0.0, 0.62, 0.15)
 	add_child(keeper)
 
@@ -151,6 +158,14 @@ func _build() -> void:
 			_clothes_on_counter()
 		"night":
 			_icon = Decor.lollipop()
+			_drinks_on_counter()
+		"mars":
+			# The feelers it sells.
+			_icon = Node3D.new()
+			var band := Outfit.piece("feelers")
+			band.scale = Vector3.ONE * 2.6
+			band.position.y = -0.4
+			_icon.add_child(band)
 			_drinks_on_counter()
 		"shroom":
 			# The jetpack it sells, so that she can see where to get one.

@@ -235,6 +235,21 @@ static func antlers(parent: Node3D, mat: Material, size: float) -> void:
 			Build.sphere(parent, 0.02 * size, mat, to * size, Vector3.ONE, 5)
 
 
+## The two feelers of a martian kitty, with glowing balls at their tips, on a
+## head about `size` metres wide. Returns the joints they sway on.
+static func feelers(parent: Node3D, at: Vector3, size: float, stalk: Material, glow: Color) -> Array[Node3D]:
+	var joints: Array[Node3D] = []
+	for side: float in [-1.0, 1.0]:
+		var joint := Build.pivot(parent, at + Vector3(0.1 * size * side, 0.0, 0.0), Vector3(0.0, 0.0, -14.0 * side))
+		var bend := Vector3(0.05 * side, 0.36, -0.02) * size
+		var tip := Vector3(0.17 * side, 0.62, -0.08) * size
+		stick(joint, Vector3.ZERO, bend, 0.05 * size, 0.04 * size, stalk)
+		stick(joint, bend, tip, 0.04 * size, 0.03 * size, stalk)
+		Build.sphere(joint, 0.1 * size, Mat.glow(glow), tip, Vector3.ONE, 8)
+		joints.append(joint)
+	return joints
+
+
 ## Soft light round something that glows.
 static func halo(parent: Node3D, color: Color, at: Vector3, wide: float) -> MeshInstance3D:
 	var m := ShaderMaterial.new()

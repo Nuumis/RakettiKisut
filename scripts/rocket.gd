@@ -133,6 +133,25 @@ func body_rid() -> RID:
 	return body.get_rid()
 
 
+## Another rocket that looks like this one with all its parts in place, only to
+## look at (the other girl's, friend.gd). Its flame is the child "Flame".
+func picture() -> Node3D:
+	var copy := Node3D.new()
+	var shell: Node3D = _model.duplicate(0)
+	shell.rotation = Vector3.ZERO  # (this one may be broken and lean)
+	for part: Node3D in [_engine, _window, _stone]:
+		(shell.get_child(part.get_index()) as Node3D).visible = true
+	for hole in _holes:
+		(shell.get_child(hole.get_index()) as Node3D).visible = false
+	for body in shell.find_children("*", "CollisionObject3D", true, false):
+		body.free()
+	copy.add_child(shell)
+	var flame: Node3D = _flame.duplicate(0)
+	flame.name = "Flame"
+	copy.add_child(flame)
+	return copy
+
+
 func show_parts(engine: bool, window: bool, stone: bool) -> void:
 	_engine.visible = engine
 	_window.visible = window
@@ -182,7 +201,7 @@ func interact(_who: Node) -> void:
 ## What pointer.gd shows: where the rocket is, if she has left it somewhere and walked off.
 func pointer_info() -> Dictionary:
 	if in_flight() or not Game.extra.get("rocket_fixed", false) or space.player.indoors \
-			or (space.player.riding and space.player.boat == null):
+			or (space.player.riding and space.player.boat == null and not space.rover.is_ridden()):
 		return {}
 	var dir := global_position.normalized()
 	var planet: Planet = space.here.planet
@@ -190,7 +209,7 @@ func pointer_info() -> Dictionary:
 		return {}  # it stands where it always has
 	if planet.arc(dir, space.player.global_position.normalized()) < 14.0:
 		return {}
-	return {"point": global_position + dir * 4.5, "text": "Raketti", "color": Pal.SCARLET, "on_ground": true}
+	return {"point": global_position + dir * 4.5, "text": "Raketti", "color": Pal.SCARLET, "on_ground": true, "rocket": true}
 
 
 # ------------------------------------------------------------ flying

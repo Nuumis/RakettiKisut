@@ -20,12 +20,14 @@ const MushroomPlanet := preload("res://scripts/mushroom_planet.gd")
 const RingPlanet := preload("res://scripts/ring_planet.gd")
 const WaterPlanet := preload("res://scripts/water_planet.gd")
 const SakuraPlanet := preload("res://scripts/sakura_planet.gd")
+const MarsPlanet := preload("res://scripts/mars_planet.gd")
 const Home := preload("res://scripts/home.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Player := preload("res://scripts/player.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const Fishing := preload("res://scripts/fishing.gd")
 const Rocket := preload("res://scripts/rocket.gd")
+const Rover := preload("res://scripts/rover.gd")
 const Blaster := preload("res://scripts/blaster.gd")
 const Pointer := preload("res://scripts/pointer.gd")
 const SKY_SHADER := preload("res://shaders/sky.gdshader")
@@ -41,6 +43,7 @@ const LANDS := [
 	[RingPlanet, "RingPlanet", Vector3(0.3, 0.17, -0.94), 380.0],
 	[WaterPlanet, "WaterPlanet", Vector3(-0.28, -0.37, -0.62), 380.0],
 	[SakuraPlanet, "SakuraPlanet", Vector3(0.78, 0.62, 0.0), 380.0],
+	[MarsPlanet, "MarsPlanet", Vector3(0.8, -0.6, 0.0), 380.0],
 ]
 ## Nothing on any planet is higher than this above the ground, in metres.
 const TALLEST := 14.0
@@ -67,6 +70,8 @@ var player: Player
 var rig: CameraRig
 var fishing: Fishing
 var rocket: Rocket
+## Her rover, put away until she calls it (rover.gd).
+var rover: Rover
 var blaster: Blaster
 ## Her home from the inside, the same for every planet.
 var room: Home
@@ -114,6 +119,10 @@ func _ready() -> void:
 	room.settle()
 
 	add_child(rocket)
+	rover = Rover.new()
+	rover.name = "Rover"
+	rover.space = self
+	add_child(rover)
 	blaster = Blaster.new()
 	blaster.name = "Blaster"
 	blaster.world = self
@@ -206,6 +215,7 @@ func _change_planet(land: World) -> void:
 		if node.get_script() == Player.Clone:
 			node.queue_free()
 	blaster.clear()
+	rover.put_away()
 	# Smoke hangs in the air where it was made, so it does not move with its planet.
 	for smoke in get_tree().get_nodes_in_group("loose_smoke"):
 		smoke.visible = here.is_ancestor_of(smoke)

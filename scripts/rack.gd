@@ -1,8 +1,8 @@
 extends Node3D
 ## The coat rack (naulakko), in the clothes shop and in her home. Everything
 ## she owns but is not wearing can be seen on it: jackets on the upper rail,
-## dresses and scarves on the lower one, hats on the shelf on top and boots on
-## the board at the bottom. When she takes something off it appears here, and
+## dresses and scarves on the lower one, hats on the shelf on top, necklaces on
+## hooks along the edge of that shelf and boots on the board at the bottom. When she takes something off it appears here, and
 ## when she puts it on only an empty hanger is left.
 ##
 ## □ opens the window for changing clothes. It stands on this node's position
@@ -76,13 +76,15 @@ func _refresh() -> void:
 	_fill("jacket", UPPER_RAIL, -1.06, 1.06, true)
 	_fill("dress", LOWER_RAIL, -1.0, 0.2, true)
 	_fill("neck", LOWER_RAIL, 0.55, 1.08, true)
+	_fill("necklace", SHELF_HEIGHT - 0.01, -1.12, 1.12, false, -0.235)
 	_fill("head", SHELF_HEIGHT + 0.02, -1.0, 1.0, false)
 	_fill("feet", BOARD_HEIGHT + 0.02, -1.1, 0.1, false)
 	_fill("back", BOARD_HEIGHT + 0.02, 0.3, 0.75, false)
 
 
-## Puts her clothes for one part of the body side by side from `left` to `right`.
-func _fill(part: String, height: float, left: float, right: float, hangs: bool) -> void:
+## Puts her clothes for one part of the body side by side from `left` to `right`,
+## `front` metres behind the middle of the rack (so less than 0 is in front of it).
+func _fill(part: String, height: float, left: float, right: float, hangs: bool, front := 0.0) -> void:
 	var ids: Array = Items.clothes_for(part)
 	for i in ids.size():
 		if not Game.has(ids[i]):
@@ -93,7 +95,7 @@ func _fill(part: String, height: float, left: float, right: float, hangs: bool) 
 		if Game.is_wearing(ids[i]):
 			continue
 		var piece := Outfit.piece(ids[i])
-		piece.position = Vector3(x, height - (0.08 if hangs else 0.0), 0.0)
+		piece.position = Vector3(x, height - (0.08 if hangs else 0.0), front)
 		# Turned a little, as clothes on a rail are, so that nine jackets fit.
 		piece.rotation_degrees.y = 38.0 if part == "jacket" else 0.0
 		_clothes.add_child(piece)
@@ -122,4 +124,9 @@ func _build() -> void:
 		Build.cylinder(self, 0.018, 0.018, WIDTH, dark, Vector3(0.0, height, 0.0), Vector3(0.0, 0.0, 90.0), 6)
 	Build.box(self, Vector3(WIDTH - 0.06, 0.035, 0.42), wood, Vector3(0.0, SHELF_HEIGHT, 0.0))
 	Build.box(self, Vector3(WIDTH - 0.06, 0.035, 0.42), wood, Vector3(0.0, BOARD_HEIGHT, 0.0))
+	# A little brass hook for every necklace there is.
+	var necklaces := Items.clothes_for("necklace").size()
+	for i in necklaces:
+		Build.sphere(self, 0.016, Mat.cel(Color("f0c75e"), Color("c4953a")),
+				Vector3(lerpf(-1.12, 1.12, (i + 0.5) / necklaces), SHELF_HEIGHT - 0.006, -0.226), Vector3.ONE, 6)
 	Decor.solid_box(self, Vector3(WIDTH + 0.1, 1.7, 0.4), Vector3(0.0, 0.65, 0.0))

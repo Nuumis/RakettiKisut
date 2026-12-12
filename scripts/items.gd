@@ -22,7 +22,9 @@ extends RefCounted
 ##   cooks_into  what it turns into on the campfire
 ##
 ## Clothes also have:
-##   wear    which part of her it goes on: "jacket", "head", "neck", "dress", "feet" or "back"
+##   tool    true = kept in the action bar for good, and used with △
+##   gadget  true = a tool that does not shoot
+##   wear    which part of her it goes on: "jacket", "head", "neck", "necklace", "dress", "feet" or "back"
 ##   gift    true = not sold in the clothes shop: she gets it on some planet
 ##   style   which shape outfit.gd builds for it
 ##   color, trim   names of colour pairs in pal.gd
@@ -30,11 +32,11 @@ extends RefCounted
 ## Everything that can go in the action bar, in order. The bar shows the ones
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
 ## the chosen one, and the number keys use slot 1, 2, 3 ... straight away.
-const BAR := ["blaster", "snow_cannon", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
+const BAR := ["blaster", "snow_cannon", "rover_remote", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
 		"cooked_false_chanterelle", "magic_mushroom", "soda", "lollipop", "banana"]
 
 ## The racks of the clothes shop: [heading, part of her it goes on].
-const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Mekot", "dress"], ["Kengät", "feet"], ["Reput", "back"]]
+const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Korut", "necklace"], ["Mekot", "dress"], ["Kengät", "feet"], ["Reput", "back"]]
 
 const ITEMS := {
 	"candy": {
@@ -89,6 +91,14 @@ const ITEMS := {
 		"desc": "Ampuu lumipalloja.",
 		"stack": false,
 		"tool": true,
+	},
+	# From Bipsu on Mars (mars_quest.gd): △ calls the rover (rover.gd) on any planet.
+	"rover_remote": {
+		"name": "Mönkijän kaukosäädin",
+		"desc": "Kutsuu mönkijän luoksesi.",
+		"stack": false,
+		"tool": true,
+		"gadget": true,
 	},
 	# From the seal on the water planet (bubble_quest.gd). □ while swimming gets it out.
 	"surfboard": {"name": "Surffilauta", "desc": "Aalloille!", "stack": false, "story": true},
@@ -210,6 +220,7 @@ const ITEMS := {
 	"trout": {"name": "Taimen", "desc": "Täplikäs jokikala.", "sell": 10, "stack": true, "cooks_into": "cooked_fish"},
 	"bream": {"name": "Lahna", "desc": "Leveä järvikala.", "sell": 9, "stack": true, "cooks_into": "cooked_fish"},
 	"pike": {"name": "Hauki", "desc": "Iso ja vahva. Harvinainen!", "sell": 18, "stack": true, "cooks_into": "cooked_fish"},
+	"marsfish": {"name": "Marskala", "desc": "Asuu vain Marsissa.", "sell": 12, "stack": true, "cooks_into": "cooked_fish"},
 	"glowfish": {"name": "Hohtokala", "desc": "Hohtaa yön vesissä.", "sell": 14, "stack": true, "cooks_into": "cooked_fish"},
 	"goldfish": {"name": "Kultakala", "desc": "Hyvin harvinainen!", "sell": 30, "stack": true, "cooks_into": "cooked_fish"},
 	# Fish of the sea, round the island of the water planet.
@@ -292,6 +303,12 @@ const ITEMS := {
 		"stack": false, "wear": "head", "style": "antlers", "color": "PINK", "trim": "CREAM", "gift": true,
 	},
 
+	# From the kiosk on Mars.
+	"feelers": {
+		"name": "Marsin tuntosarvet", "desc": "Näytät ihan Marsin kissalta!", "bought": "Ostit tuntosarvet! Miau-piip!", "price": 12,
+		"stack": false, "wear": "head", "style": "feelers", "color": "GRASS", "trim": "YELLOW", "gift": true,
+	},
+
 	# ---- Things for her back ----
 	# Sold on the mushroom planet. Hold "jump" in the air to fly (jetpack.gd).
 	"jetpack": {
@@ -314,6 +331,41 @@ const ITEMS := {
 	"scarf_stripe": {
 		"name": "Raidallinen huivi", "bought": "Ostit raidallisen huivin!", "price": 10,
 		"stack": false, "wear": "neck", "style": "scarf", "color": "PLUM", "trim": "CREAM",
+	},
+
+	# ---- Necklaces (worn with or without a scarf) ----
+	"necklace_candy": {
+		"name": "Karkkihelmet", "bought": "Ostit karkkihelmet!", "price": 6,
+		"stack": false, "wear": "necklace", "style": "candy", "color": "ROSE", "trim": "YELLOW",
+	},
+	"necklace_pearls": {
+		"name": "Helminauha", "bought": "Ostit helminauhan!", "price": 12,
+		"stack": false, "wear": "necklace", "style": "beads", "color": "WHITE", "trim": "WHITE",
+	},
+	"necklace_heart": {
+		"name": "Sydänkoru", "bought": "Ostit sydänkorun!", "price": 10,
+		"stack": false, "wear": "necklace", "style": "heart", "color": "ROSE", "trim": "YELLOW",
+	},
+	"necklace_star": {
+		"name": "Tähtikoru", "bought": "Ostit tähtikorun!", "price": 10,
+		"stack": false, "wear": "necklace", "style": "star", "color": "YELLOW", "trim": "DENIM",
+	},
+	"necklace_moon": {
+		"name": "Kuukoru", "bought": "Ostit kuukorun!", "price": 10,
+		"stack": false, "wear": "necklace", "style": "moon", "color": "CREAM", "trim": "PLUM",
+	},
+	"necklace_flower": {
+		"name": "Kukkakoru", "bought": "Ostit kukkakorun!", "price": 10,
+		"stack": false, "wear": "necklace", "style": "flower", "color": "PINK", "trim": "LEAF",
+	},
+	"necklace_paw": {
+		"name": "Tassukoru", "bought": "Ostit tassukorun!", "price": 14,
+		"stack": false, "wear": "necklace", "style": "paw", "color": "WHITE", "trim": "ROSE",
+	},
+	# From Verso, the gardener on Mars (mars_quest.gd).
+	"necklace_mars": {
+		"name": "Mars-koru", "desc": "Hohtava kivi Marsista.",
+		"stack": false, "wear": "necklace", "style": "crystal", "color": "WATER", "trim": "YELLOW", "gift": true,
 	},
 
 	# ---- Dresses (without one of these she wears her red dress) ----
@@ -355,16 +407,17 @@ const FISH := {
 	"trout": {"waters": {"river": 6.0, "night": 2.0}, "pull": 1.6, "escape": false},
 	"bream": {"waters": {"lake": 5.0}, "pull": 1.6, "escape": false},
 	"pike": {"waters": {"lake": 1.5, "river": 0.5}, "pull": 2.6, "escape": true},
-	"glowfish": {"waters": {"night": 6.0}, "pull": 1.8, "escape": false},
-	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3}, "pull": 3.0, "escape": true},
+	"glowfish": {"waters": {"night": 6.0, "mars": 2.0}, "pull": 1.8, "escape": false},
+	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3, "sea": 0.3, "mars": 0.3}, "pull": 3.0, "escape": true},
 	"herring": {"waters": {"sea": 6.0}, "pull": 1.0, "escape": false},
 	"mackerel": {"waters": {"sea": 4.0}, "pull": 1.6, "escape": false},
 	"flounder": {"waters": {"sea": 3.0}, "pull": 1.4, "escape": false},
 	"salmon": {"waters": {"sea": 1.2}, "pull": 2.6, "escape": true},
+	"marsfish": {"waters": {"mars": 6.0}, "pull": 1.5, "escape": false},
 }
 
 ## What the water kinds are called, for the fish book.
-const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet", "sea": "meri"}
+const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet", "sea": "meri", "mars": "Marsin lähde"}
 
 const SHOPS := {
 	"kiosk": {
@@ -372,7 +425,7 @@ const SHOPS := {
 		"greeting": "Hei! Ostan kalasi ja myyn herkkuja.",
 		"sells": ["candy", "soda", "lollipop", "banana"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},
@@ -381,7 +434,7 @@ const SHOPS := {
 		"greeting": "Hyvää iltaa! Täältä saa limsaa ja tikkareita.",
 		"sells": ["blaster", "soda", "lollipop", "candy", "banana"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},
@@ -398,7 +451,17 @@ const SHOPS := {
 		"greeting": "Hei! Katso, mitä hienoa minulla on.",
 		"sells": ["jetpack", "soda", "candy"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
+				"magic_mushroom"],
+	},
+	# On Mars.
+	"mars": {
+		"title": "Mars-kioski",
+		"greeting": "Miau-piip! Katso, mitä minulla on!",
+		"sells": ["feelers", "soda", "candy", "lollipop"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},

@@ -5,6 +5,7 @@ extends Node3D
 ##   race_quest.gd       the sled race, a snow cannon and the sled factory
 ##   bubble_quest.gd     the seal, and a surfboard
 ##   fawn_quest.gd       the lost fawn, and glowing antlers
+##   mars_quest.gd       the wheels, the greenhouse, and a rover
 ## (The first planet has the story of the rocket instead, in quests.gd.)
 ##
 ## Where she is in a story is one number, saved in Game.extra under `key`. Each

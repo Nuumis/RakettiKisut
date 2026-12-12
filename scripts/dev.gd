@@ -34,6 +34,7 @@ extends Node
 ##   --title         the start screen (--title=slots: the save slots,
 ##                   --title=play: test going through it into a new game)
 ##   --flighttest    fly the rocket between the planets and land it in many places
+##   --twintest      two copies of the game for two players (twin.gd); run it without --fixed-fps
 ##   --questtest     only the stories of the other planets and the hidden things
 ##   --landtest      only the coat rack, the houses, the sled and the boats
 ##   --story=N       jump to step N of the story (see STEP in quests.gd)
@@ -42,6 +43,7 @@ extends Node
 ##   --hold=A:S      hold the button A (e.g. jump) down for S seconds
 ##   --inside        start inside her home
 ##   --meteor        wake the meteor; --crater: show its crater with the stone
+##   --rover=M       her rover, M metres up under its parachute (0: she sits in it)
 ##   --use=WORD      use the nearest-or-any thing whose prompt contains WORD
 ##   --times=N       ...this many times (e.g. to build a sandcastle)
 ##   --fish          start fishing straight away (use with --at=pond --give=rod)
@@ -66,6 +68,8 @@ func _ready() -> void:
 	_args.erase("nosave")
 	var own_save_file := _args.has("save")
 	_args.erase("save")
+	for word in ["second", "full"]:
+		_args.erase(word)  # (the second player's copy of the game, twin.gd: a real play session)
 	if not _args.is_empty():
 		# Any developer flag means this is not a real play session, so never write
 		# over the real save (unless a separate save file was asked for).
@@ -89,7 +93,10 @@ func _run() -> void:
 		return
 	if _args.has("title"):
 		# A picture of the start screen (it only reads the save files).
-		await get_tree().create_timer(float(_args.get("wait", "1.0"))).timeout
+		if _args.has("twininvite") and Twin.role == Twin.Role.ALONE:
+			Twin.invite()
+			await _until(Twin.with_friend, 30.0)
+		await get_tree().create_timer(float(_args.get("wait", "1.0" if Twin.role != Twin.Role.SECOND else "3.0"))).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_args.get("shot", "user://title.png"))
 		get_tree().quit()
@@ -129,6 +136,28 @@ func _run() -> void:
 		world.get_node("Quests")._refresh()
 		await _selftest_flight(world)
 		_report()
+		return
+	if _args.has("twinlook"):
+		# The second copy does what the word says, and the first takes a picture of it.
+		Game.extra["rocket_fixed"] = true
+		if Twin.role == Twin.Role.SECOND:
+			_twin_second(world.space)
+			return
+		Twin.invite()
+		await _until(Twin.is_playing, 40.0)
+		for word in String(_args["twinlook"]).split(",", false):
+			Twin.tell("test", word)
+			await _ticks(90)
+		var friend: Node3D = world.space.get_node("Friend")
+		var up: Vector3 = friend._girl.global_position.normalized()
+		world.player.place((friend._girl.global_position + world.rig.forward(up) * -2.2).normalized(), friend._girl.global_position)
+	if _args.has("twintest"):
+		Game.extra["rocket_fixed"] = true
+		if Twin.role == Twin.Role.SECOND:
+			_twin_second(world.space)
+		else:
+			await _twin_first(world.space)
+			_report()
 		return
 	if _args.has("questtest"):
 		Game.extra["rocket_fixed"] = true
@@ -220,6 +249,14 @@ func _run() -> void:
 		world.space.rig._glide = Vector3.ZERO
 		if _args.has("turn"):
 			boat.heading = world.space.rig.forward(boat.dir)
+	if _args.has("rover"):
+		# Beside her, or with her in it, driving on its own for a moment.
+		var rover: CharacterBody3D = world.space.rover
+		world.space.player.facing = world.space.rig.forward(world.space.player.global_position.normalized())
+		rover.arrive((world.space.player.global_position.normalized() + world.space.player.facing * 0.05).normalized(),
+				world.space.player.facing, float(_args["rover"]))
+		if _args["rover"] == "0":
+			rover.interact(world.space.player)
 	if _args.has("surf"):
 		# On the surfboard of the water planet (--at: where), with --push after that many seconds.
 		var board: Node3D = world.space.here.surfboard
@@ -852,12 +889,7 @@ func _selftest_meteor(world: Node, meteor: Node) -> void:
 			meteor.spawn()
 		player.place(world.night(spot), world.night(Vector2.ZERO))
 		await _ticks(10)
-		var up: Vector3 = player.global_position.normalized()
-		world.rig.look_toward(meteor.global_position)
-		var to: Vector3 = meteor.global_position - world.rig.camera.global_position
-		world.rig.pitch = minf(asin(to.normalized().dot(up)) - 0.2, world.rig.AIM_PITCH)
-		world.rig.global_basis = world.rig.global_basis.rotated(up, 0.12)
-		await _ticks(3)
+		await _aim_near(world.space, meteor)
 		world.space.blaster.fire()
 		await _ticks(60)
 		if meteor.state != meteor.State.FLYING:
@@ -1256,7 +1288,7 @@ func _selftest_flight(world: Node) -> void:
 	rocket.stand_at(home.rocket_home())
 	rocket.climb_in(player)
 	rocket.mode = rocket.Mode.FLYING
-	rocket.global_position = Vector3(0.6, -0.6, 0.5).normalized() * 320.0
+	rocket.global_position = Vector3(-0.2, -0.1, 1.0).normalized() * 320.0  # no planet lies that way
 	rocket.velocity = rocket.global_position.normalized() * 50.0
 	Input.action_press("move_forward")
 	var furthest := 0.0
@@ -1338,13 +1370,52 @@ func _visit(space: Node, number: int) -> void:
 
 
 ## The stories of the other planets, each played from beginning to end by code.
+## Turns the view to about fifteen degrees beside `target`. (More than once,
+## because the camera moves when the view turns.)
+func _aim_near(space: Node, target: Node3D) -> void:
+	for k in 4:
+		var up: Vector3 = space.player.global_position.normalized()
+		space.rig.look_toward(target.global_position)
+		var to: Vector3 = target.global_position - space.rig.camera.global_position
+		space.rig.pitch = minf(asin(to.normalized().dot(up)) - 0.2, space.rig.AIM_PITCH)
+		space.rig.global_basis = space.rig.global_basis.rotated(up, 0.12)
+		await _ticks(3)
+
+
+## Many single shots at the meteor, wherever in its circle it happens to be.
+func _quest_meteor(space: Node) -> void:
+	var world: Node = space.home
+	var meteor: Node = world.get_node("Meteor")
+	Game.add("blaster")
+	Game.bar_index = Game.bar_items().find("blaster")
+	var spots := [Vector2(3.0, 3.0), Vector2(-5.0, 2.0), Vector2(0.0, -4.5)]
+	var hits := 0
+	for k in 24:
+		var spot: Vector2 = spots[k % 3]
+		meteor.state = meteor.State.HIDDEN
+		Game.extra.erase("stone_dropped")
+		meteor.spawn()
+		meteor._angle = TAU * k / 24.0
+		space.player.place(world.night(spot), world.night(Vector2.ZERO))
+		await _ticks(10)
+		await _aim_near(space, meteor)
+		space.blaster.fire()
+		await _ticks(60)
+		if meteor.state != meteor.State.FLYING:
+			hits += 1
+	_check(hits == 24, "one shot brings the meteor down, wherever it is in its circle (%d of 24)" % hits)
+	meteor.state = meteor.State.HIDDEN
+
+
 func _selftest_quests(space: Node) -> void:
 	Game.effects.clear()
 	await _quest_berries(space)
 	await _quest_race(space)
 	await _quest_bubbles(space)
 	await _quest_fawn(space)
+	await _quest_mars(space)
 	await _quest_train(space)
+	await _quest_meteor(space)
 	await _test_secrets(space)
 	await _visit(space, 1)
 
@@ -1667,6 +1738,360 @@ func _quest_fawn(space: Node) -> void:
 	_check(furthest < 24.0, "Momo keeps up with her (%.1f m)" % furthest)
 	await _hear(space, quest._yuki)
 	_check(quest.step() == quest.STEP.DONE and Game.is_wearing("antlers"), "and she gets the glowing antlers")
+
+
+## The rover's wheels, hide and seek, the greenhouse, and a drive in the rover.
+func _quest_mars(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	await _visit(space, 6)
+	var land: Node = space.here
+	var planet: Node3D = land.planet
+	var quest: Node = land.quest
+	var rover: CharacterBody3D = space.rover
+	for word in ["mars", "mars_wheels", "mars_stones", "mars_hides", "whirled"]:
+		Game.extra.erase(word)
+	for item in ["rover_remote", "necklace_mars"]:
+		Game.owned.erase(item)
+	Game.changed.emit()
+	land.greenhouse.set_awake(false, true)
+	await _ticks(30)
+	_check(player.is_on_floor(), "she stands on Mars")
+	# How high one jumps here.
+	var top := 0.0
+	var began := 0
+	Input.action_press("jump")
+	for i in 400:
+		await get_tree().physics_frame
+		Input.action_release("jump")
+		top = maxf(top, player.global_position.length() - planet.height(player.global_position.normalized()))
+		began += 1
+		if i > 10 and player.is_on_floor():
+			break
+	_check(top > 2.2 and top < 5.0, "on Mars she jumps high (%.1f m, %.1f s)" % [top, began / 60.0])
+
+	await _hear(space, quest._bipsu)
+	_check(quest.step() == quest.STEP.WHEELS, "Bipsu asks her to find the wheels")
+	var at_tower: Vector3 = land.village(land.TOWER_AT + Vector2(4.6, 4.6))
+	player.place(at_tower, land.tower_top)
+	await _ticks(30)
+	for k in land.TOWER_STEPS.size():
+		var stone: Array = land.TOWER_STEPS[k]
+		var goal: Vector3 = land.village(land.TOWER_AT + stone[0])
+		for attempt in 4:
+			Input.action_press("jump")
+			await _ticks(2)
+			Input.action_release("jump")
+			for i in 300:
+				var left: float = planet.arc(player.global_position.normalized(), goal)
+				# Over the edge only once she is high enough.
+				var high: float = player.global_position.length() - 40.0
+				if high > float(stone[2]) or left > float(stone[1]) + 0.9:
+					_steer(space, goal, clampf(left, 0.0, 1.0) if left < 1.0 else 1.0)
+				else:
+					_lean(0.0, 0.0)
+				await get_tree().physics_frame
+				if i > 8 and player.is_on_floor():
+					break
+			_lean(0.0, 0.0)
+			await _ticks(6)
+			if absf(player.global_position.length() - 40.0 - float(stone[2])) < 0.5:
+				break
+		_check(absf(player.global_position.length() - 40.0 - float(stone[2])) < 0.5, "she hops onto rock %d of the tower (%.1f m)" % [k + 1, player.global_position.length() - 40.0])
+	await _ticks(10)
+	_check(quest.wheels().has(2), "the wheel on top of the tower")
+	for k in 2:
+		player.place(quest._wheels[k]["at"].normalized(), Vector3.UP)
+		await _ticks(10)
+	_check(quest.wheels().size() == 3, "the wheels in the crater and under the arch (%d)" % quest.wheels().size())
+	for k in quest.HIDING.size():
+		player.place(quest._piip.global_position.normalized(), Vector3.UP)
+		await _ticks(8)
+		_check(quest.hides() == k + 1, "she finds Pikku-Piip, time %d" % (k + 1))
+		for i in 60 * 14:
+			await get_tree().physics_frame
+			if not quest._running:
+				break
+		_check(not quest._running, "and it gets to where it is going")
+	_check(quest.wheels().size() == 4, "Pikku-Piip gives the last wheel back")
+	await _hear(space, quest._bipsu)
+	_check(quest.step() == quest.STEP.VERSO and Game.has("rover_remote"), "she gets the remote control of the rover")
+	_check(rover.out and Game.bar_selected() == "rover_remote", "the rover stands ready and the remote is in her hand")
+
+	# Driving.
+	player.place((rover.global_position + rover.global_basis.x * 2.2).normalized(), rover.global_position)
+	await _ticks(50)
+	_check(rover.reach_distance(player.global_position) < 2.0, "she can reach the rover (%.1f m)" % rover.reach_distance(player.global_position))
+	rover.interact(player)
+	await _ticks(50)
+	_check(rover.is_ridden() and player.riding, "she sits in the rover")
+	var fastest := 0.0
+	var ticks := 0
+	var pool: Vector3 = land.village(land.SPRING_AT)
+	for goal: Vector3 in [land.village(Vector2(9.0, -1.5)), land.village(Vector2(19.5, -3.0)), pool]:  # (round the workshop)
+		for i in 60 * 20:
+			_steer(space, goal)
+			await get_tree().physics_frame
+			fastest = maxf(fastest, rover.speed)
+			ticks += 1
+			if planet.arc(rover.global_position.normalized(), goal) < 2.5:
+				break
+	_lean(0.0, 0.0)
+	_check(planet.arc(rover.global_position.normalized(), pool) < 3.0, "she drives to the spring (%.1f s, %.1f m/s)" % [ticks / 60.0, fastest])
+	await _ticks(60)
+	var sunk: float = planet.WATER_LEVEL - rover.global_position.length()
+	_check(sunk > 0.2 and sunk < 0.8, "and the rover floats (%.2f m deep)" % sunk)
+	rover.interact(player)
+	await _ticks(60)
+	_check(not player.riding and not rover.is_ridden(), "she gets out again")
+
+	await _hear(space, quest._verso)
+	_check(quest.step() == quest.STEP.STONES, "Verso asks her for glowing stones")
+	_check(not land.greenhouse.awake, "the greenhouse is still dark")
+	for k in quest.STONES:
+		# Called up on the spot, then driven down into the crater.
+		var crater: Vector3 = quest._stones[k]["at"].normalized()
+		var side: Vector3 = planet.upright_basis(crater, planet.plaza_dir).x
+		var start := Vector3.ZERO
+		for turn in 12:
+			var spot: Vector3 = (crater + side.rotated(crater, turn * TAU / 12.0) * 13.0 / planet.RADIUS).normalized()
+			if land.is_free(spot, 10.0, 2.0) and planet.water_depth(spot) <= 0.0:
+				start = spot
+				break
+		player.place(start, crater)
+		await _ticks(40)
+		rover.call_here()
+		await _ticks(150)
+		_check(rover.out and rover.global_position.distance_to(player.global_position) < 16.0, "the rover comes when called (%.1f m)" % rover.global_position.distance_to(player.global_position))
+		if not player.riding:
+			rover.interact(player)
+		await _ticks(50)
+		Input.action_press("run")
+		for i in 60 * 12:
+			_steer(space, crater)
+			await get_tree().physics_frame
+			if quest.stones().has(k):
+				break
+		Input.action_release("run")
+		_lean(0.0, 0.0)
+		_check(quest.stones().has(k), "stone %d is picked up by driving past" % (k + 1))
+		await _ticks(50)
+		if player.riding:
+			rover.interact(player)
+		await _ticks(60)
+	var coins := Game.coins
+	await _hear(space, quest._verso)
+	_check(quest.step() == quest.STEP.DONE and Game.has("necklace_mars") and Game.coins == coins + quest.COINS, "she gets the necklace and the coins")
+	await _ticks(150)
+	_check(land.greenhouse.awake, "and the greenhouse wakes up")
+
+	# The whirlwind throws her up, and she comes down again by herself.
+	var devils: Node = land.get_node("DustDevils")
+	player.place(devils._devils[0]["dir"], Vector3.UP)
+	top = 0.0
+	for i in 60 * 8:
+		await get_tree().physics_frame
+		top = maxf(top, player.global_position.length() - 40.0)
+	_check(top > 4.0 and player.is_on_floor(), "the whirlwind lifts her (%.1f m) and she lands" % top)
+
+	# The rover on another planet, in the sea and indoors.
+	await _visit(space, 1)
+	_check(not rover.visible, "the rover stays behind when she flies away")
+	rover.call_here()
+	await _ticks(160)
+	_check(rover.out and rover.is_on_floor(), "and comes when she calls it on the home planet")
+	rover.put_away()
+
+
+# ------------------------------------------------------------ two players
+
+## Waits until `done` gives true, for `seconds` at most. Gives whether it did.
+func _until(done: Callable, seconds: float) -> bool:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if done.call():
+			return true
+		await get_tree().process_frame
+	return done.call()
+
+
+## The first player's copy: it starts the second one, asks it to do things one
+## after the other, and looks at what can be seen of them here.
+func _twin_first(space: Node) -> void:
+	var friend: Node3D = space.get_node("Friend")
+	var player: CharacterBody3D = space.player
+	await _ticks(30)
+	_check(not friend.visible, "alone, there is nobody else")
+	_check(Twin.invite(), "the second copy of the game is started")
+	_check(await _until(Twin.with_friend, 30.0), "it answers")
+	_check(await _until(func() -> bool: return friend.here, 40.0), "the other girl is there, on the same planet")
+	_check(Twin.has_taken(0) and not Twin.has_taken(1), "this copy knows which save slot she plays")
+	await _ticks(40)
+	var place: Vector3 = space.home.planet.ground_point(space.home.village(Vector2(6.0, 9.0)))
+	_check(friend._girl.global_position.distance_to(place) < 0.6, "she stands in the right place (%.2f m off)" % friend._girl.global_position.distance_to(place))
+	Twin.tell("test", "dress")
+	_check(await _until(func() -> bool: return friend._wear.values().has("feelers") and friend._girl._held_id == "rover_remote", 3.0), "she is dressed as in her own game")
+	Twin.tell("test", "walk")
+	var longest := 0.0
+	var way := 0.0
+	var before: Vector3 = friend._girl.global_position
+	var fastest := 0.0
+	for i in 150:
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		var step := before.distance_to(friend._girl.global_position)
+		before = friend._girl.global_position
+		longest = maxf(longest, step)
+		way += step
+		fastest = maxf(fastest, friend._girl.speed)
+	_check(way > 3.0 and fastest > 3.0, "she is seen walking (%.1f m, %.1f m/s)" % [way, fastest])
+	_check(longest < 0.6, "and does not jerk (at most %.2f m at a time)" % longest)
+
+	# The controllers: one for each.
+	Twin._my_pad = 2
+	Twin._their_pad = 3
+	Controls.use_pad(2)
+	await _ticks(30)
+	var low: float = friend._girl.global_position.length()
+	var press := InputEventJoypadButton.new()
+	press.device = 3
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	Input.parse_input_event(press)
+	var mine_high := 0.0
+	var hers_high := 0.0
+	var mine: float = player.global_position.length()
+	for i in 60:
+		await get_tree().physics_frame
+		hers_high = maxf(hers_high, friend._girl.global_position.length() - low)
+		mine_high = maxf(mine_high, player.global_position.length() - mine)
+		if i == 5:
+			press = press.duplicate()
+			press.pressed = false
+			Input.parse_input_event(press)
+	_check(hers_high > 0.5 and mine_high < 0.2, "the second controller makes only the other girl jump (%.1f m and %.1f m)" % [hers_high, mine_high])
+
+	# Changing controllers with the stick pushed: she must not walk on by herself.
+	_push_stick(2, -1.0)
+	await _ticks(3)
+	var pushed := Input.is_action_pressed("move_forward")
+	Twin.swap_pads()
+	await _ticks(3)
+	_check(pushed and not Input.is_action_pressed("move_forward"), "when the controllers are swapped the held stick is let go of")
+	_push_stick(2, 0.0)
+	_push_stick(3, -1.0)
+	await _ticks(3)
+	pushed = Input.is_action_pressed("move_forward")
+	_push_stick(3, 0.0)
+	await _ticks(3)
+	_check(pushed and not Input.is_action_pressed("move_forward"), "and the other one steers this girl now")
+	Twin.swap_pads()
+	await _ticks(40)
+
+	Twin.tell("test", "rover")
+	_check(await _until(func() -> bool: return friend._craft_kind == "rover" and friend._girl._sitting, 8.0), "she is seen sitting in her rover")
+	Twin.tell("test", "out")
+	_check(await _until(func() -> bool: return friend._craft_kind == "", 5.0), "and getting out of it")
+	await _ticks(90)
+
+	# A hug, and a snowball.
+	var up: Vector3 = friend._girl.global_position.normalized()
+	player.place((friend._girl.global_position + friend._girl.global_basis.x * 1.1).normalized(), friend._girl.global_position)
+	await _ticks(30)
+	_check(friend.reach_distance(player.global_position) < 2.0, "she can be reached for a hug")
+	friend.interact(player)
+	_check(await _until(func() -> bool: return Twin.their.get("cheer", false), 3.0), "the hug is seen on the other screen too")
+	await _ticks(70)
+	var start := player.global_position + up * 0.9
+	var aim: Vector3 = (friend._girl.global_position + up * 0.7 - start).normalized()
+	space.blaster._send_off(start, aim * 20.0, null, true, false)
+	Twin.tell("shot", [start, aim * 20.0, true])
+	_twin_heard = ""
+	Twin.told.connect(func(what: String, data: Variant) -> void:
+		if what == "test":
+			_twin_heard = String(data))
+	_check(await _until(func() -> bool: return _twin_heard == "hit", 4.0), "a snowball hits her on both screens (%s)" % _twin_heard)
+
+	# Flying away, and going after her.
+	Twin.tell("test", "fly")
+	_check(await _until(func() -> bool: return friend._rocket != null and friend._rocket.visible and friend._flame.visible, 8.0), "her rocket is seen flying")
+	Twin.tell("test", "mars")
+	_check(await _until(func() -> bool: return Twin.is_playing() and int(Twin.their["planet"]) == 6, 8.0), "she has gone to Mars")
+	await _ticks(20)
+	_check(not friend.visible, "and is not seen here any more")
+	Twin.go_to_friend()
+	_check(space.planet_number() == 1, "before this girl has flown she cannot follow")
+	Game.extra["visited"] = [2]
+	Game.extra["story"] = 11
+	Twin.go_to_friend()
+	await _ticks(40)
+	_check(space.planet_number() == 6 and friend.visible, "after that she can")
+	_check(player.global_position.distance_to(friend._girl.global_position) < 16.0, "and comes near her (%.1f m)" % player.global_position.distance_to(friend._girl.global_position))
+	Twin.tell("test", "quit")
+	_check(await _until(func() -> bool: return Twin.role == Twin.Role.ALONE, 6.0), "when the other copy closes, this one goes on alone")
+	await _ticks(10)
+	_check(not friend.visible and Controls._pad == Controls.ANY_PAD, "and everything is as before")
+	for pad in [0, 3]:
+		_push_stick(pad, -1.0)
+		await _ticks(3)
+		var works := Input.is_action_pressed("move_forward")
+		_push_stick(pad, 0.0)
+		await _ticks(3)
+		_check(works and not Input.is_action_pressed("move_forward"), "controller %d works again" % pad)
+
+
+## Pushes the left stick of controller `pad` up (-1) or lets it go (0).
+func _push_stick(pad: int, how_far: float) -> void:
+	var move := InputEventJoypadMotion.new()
+	move.device = pad
+	move.axis = JOY_AXIS_LEFT_Y
+	move.axis_value = how_far
+	Input.parse_input_event(move)
+
+
+var _twin_heard := ""
+
+
+## The second player's copy does what the first one asks for.
+func _twin_second(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	player.place(space.home.village(Vector2(6.0, 9.0)), Vector3.UP)
+	Game.toast.connect(func(text: String) -> void:
+		if text.begins_with("Osuma"):
+			Twin.tell("test", "hit"))
+	Twin.told.connect(_twin_do.bind(space))
+	Twin.changed.connect(func() -> void:
+		if Twin.role == Twin.Role.ALONE:
+			get_tree().quit())  # (a test must not leave a game running)
+
+
+func _twin_do(what: String, data: Variant, space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	if what != "test":
+		return
+	match data:
+		"dress":
+			Game.add("feelers")
+			Game.add("rover_remote")
+		"walk":
+			Input.action_press("move_forward")
+			await _ticks(110)
+			Input.action_release("move_forward")
+		"rover":
+			space.rover.arrive((player.global_position + player.facing * 2.5).normalized(), player.facing, 0.0)
+			await _ticks(10)
+			space.rover.interact(player)
+		"out":
+			await _ticks(60)  # (she has only just got in)
+			space.rover.interact(player)
+		"fly":
+			space.rocket.climb_in(player)
+		"mars":
+			space.rocket.mode = space.rocket.Mode.PARKED
+			space._change_planet(space.lands[5])
+			space.rocket.stand_at(space.here.rocket_home())
+			player.step_out(space.rocket.beside(), Vector3.UP)
+		"quit":
+			get_tree().quit()
 
 
 ## The bridge railway: up the stairs, into the wagon, round to the other station.

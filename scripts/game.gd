@@ -228,7 +228,8 @@ func take_off(id: String) -> void:
 ## True while the thing chosen in the action bar is for shooting with (the toy
 ## blaster or the snow cannon).
 func holding_tool() -> bool:
-	return Items.ITEMS.get(bar_selected(), {}).get("tool", false)
+	var chosen: Dictionary = Items.ITEMS.get(bar_selected(), {})
+	return chosen.get("tool", false) and not chosen.get("gadget", false)
 
 
 ## The ids in the action bar right now: everything in Items.BAR she has at least one of.

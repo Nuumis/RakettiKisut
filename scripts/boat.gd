@@ -64,6 +64,7 @@ var _near: Array = []  # what _in_the_way() gave on the last step
 func _ready() -> void:
 	process_physics_priority = -1  # it moves before she does, as she sits in it
 	add_to_group("interactable")
+	add_to_group("boat")
 	_build()
 	moor()
 

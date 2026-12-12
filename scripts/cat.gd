@@ -5,10 +5,13 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Critter := preload("res://scripts/critter.gd")
 
 ## [lit, shade] colour pairs; set these before adding the cat to the world.
 var fur: Array = Pal.GINGER
 var belly: Array = Pal.CREAM
+## True for a martian kitty, which has feelers.
+var feelers := false
 ## Who the cat watches (the player).
 var look_target: Node3D
 
@@ -49,6 +52,8 @@ func _ready() -> void:
 		Build.cylinder(ear, 0.0, 0.075, 0.15, coat, Vector3(0.0, 0.065, 0.0), Vector3.ZERO, 8)
 		Build.cylinder(ear, 0.0, 0.045, 0.1, pink, Vector3(0.0, 0.05, -0.028), Vector3.ZERO, 8)
 		_ears.append(ear)
+	if feelers:
+		Critter.feelers(_head, Vector3(0.0, 0.15, -0.04), 0.38, coat, Color("ffe98a"))
 	Build.bake(self)
 
 

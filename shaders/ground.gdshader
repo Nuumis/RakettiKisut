@@ -30,6 +30,15 @@ uniform vec3 path_b[16];
 uniform vec3 path_n[16];
 uniform float path_half_width = 0.8;
 
+// Craters: the middle of each, and as w how far from it the rim is. They have
+// a dark floor and a pale rim.
+uniform int crater_count = 0;
+uniform vec4 craters[8];
+uniform vec4 crater_floor_lit : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+uniform vec4 crater_floor_shade : source_color = vec4(0.4, 0.4, 0.4, 1.0);
+uniform vec4 crater_rim_lit : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+uniform vec4 crater_rim_shade : source_color = vec4(0.6, 0.6, 0.6, 1.0);
+
 varying vec3 v_pos;
 varying vec3 v_lit;
 varying vec3 v_shade;
@@ -66,6 +75,17 @@ void fragment() {
 	if (vnoise(v_pos * 0.22 + 7.3) > 0.56) {
 		lit = clover_lit.rgb;
 		shade = clover_shade.rgb;
+	}
+
+	for (int i = 0; i < crater_count; i++) {
+		float from_middle = length(d - craters[i].xyz) * planet_radius + wobble * 0.7;
+		if (from_middle < craters[i].w * 0.66) {
+			lit = crater_floor_lit.rgb;
+			shade = crater_floor_shade.rgb;
+		} else if (abs(from_middle - craters[i].w) < 0.75) {
+			lit = crater_rim_lit.rgb;
+			shade = crater_rim_shade.rgb;
+		}
 	}
 
 	// The gravel bed of the train track.

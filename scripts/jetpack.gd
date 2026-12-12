@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	_gauge.part = fuel / tank()
 	_gauge.visible = on and not player.riding and not Game.ui_open and (burning or fuel < tank() - 0.02)
 	if on and _flames.is_empty():
-		_light_flames()
+		_flames = flames(player.girl)
 	for i in _flames.size():
 		var flame := _flames[i]
 		flame.visible = burning
@@ -101,14 +101,16 @@ func _process(delta: float) -> void:
 
 
 ## A flame under each tank, in the same place as the tanks in outfit.gd.
-func _light_flames() -> void:
+static func flames(girl: Node3D) -> Array[Node3D]:
+	var both: Array[Node3D] = []
 	for side: float in [-1.0, 1.0]:
-		var flame := Build.pivot(player.girl.parts["body"], Vector3(0.08 * side, 0.275, 0.18))
+		var flame := Build.pivot(girl.parts["body"], Vector3(0.08 * side, 0.275, 0.18))
 		Build.cylinder(flame, 0.045, 0.0, 0.3, Mat.glow(Color("f7a83c")), Vector3(0.0, -0.15, 0.0), Vector3.ZERO, 8)
 		Build.cylinder(flame, 0.028, 0.0, 0.18, Mat.glow(Color("fff3b0")), Vector3(0.0, -0.09, 0.004), Vector3.ZERO, 8)
 		Build.no_shadows(flame)
 		flame.visible = false
-		_flames.append(flame)
+		both.append(flame)
+	return both
 
 
 ## The fuel left, as a small upright bar beside her.

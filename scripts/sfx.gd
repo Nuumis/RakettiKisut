@@ -89,9 +89,14 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	voice.play()
 
 
+## Turns the music on or off without a word.
+func set_music(on: bool) -> void:
+	music_on = on
+	music_changed.emit(on)
+
+
 func toggle_music() -> void:
-	music_on = not music_on
-	music_changed.emit(music_on)
+	set_music(not music_on)
 	Game.toast.emit("Musiikki päällä" if music_on else "Musiikki pois")
 
 

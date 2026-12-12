@@ -47,6 +47,11 @@ const THINGS := {
 	"paper_crane": ["Kosketa", "Paperikurki! Se räpyttää siipiään.", "chirp"],
 	"teapot": ["Kurkista", "Teepannu höyryää. Kukahan sen keitti?", "sizzle"],
 	"daruma": ["Tönäise", "Se keinuu, muttei kaadu!", "plop"],
+	"yarn": ["Tönäise", "Valtava lankakerä! Joku kissa on leikkinyt sillä.", "plop"],
+	"paw_flag": ["Katso", "Lippu, jossa on tassun kuva. Kissat ovat käyneet täällä!", "chirp"],
+	"old_probe": ["Herätä", "Piip... piip... Vanha luotain vilkuttaa sinulle!", "bite"],
+	"helmet": ["Kurkista", "Avaruuskypärä! Sisällä nukkuu pikkuinen hiiri.", "blip"],
+	"paw_stone": ["Kosketa", "Kivessä on ikivanha kissan tassunjälki!", "chime"],
 }
 
 ## Set by the planet before this is added to it.
@@ -191,6 +196,9 @@ func _act(thing: Dictionary) -> void:
 			t.tween_property(arm, "rotation_degrees:z", -14.0, 0.2)
 		t.tween_property(arm, "rotation_degrees:z", 0.0, 0.2)
 	else:
+		if surprise != null:
+			surprise.visible = true  # (the mouse that was asleep, the lamp that comes on)
+			surprise.scale = Vector3.ONE
 		var up := node.global_position.normalized()
 		var rest := node.position
 		t.tween_property(node, "position", rest + up * 0.22, 0.16).set_ease(Tween.EASE_OUT)
@@ -481,4 +489,51 @@ func _model(id: String) -> Node3D:
 				Build.sphere(m, 0.03, eye, Vector3(0.055 * side, 0.25, -0.195), Vector3(1.0, 1.0, 0.5), 8)
 				Build.box(m, Vector3(0.07, 0.018, 0.01), eye, Vector3(0.06 * side, 0.305, -0.18), Vector3(0.0, 0.0, 12.0 * side))
 			Build.box(m, Vector3(0.05, 0.012, 0.01), red, Vector3(0.0, 0.185, -0.205))
+		"yarn":
+			# A ball of yarn with rounds of it lying every way, and a loose end.
+			var yarn := Mat.cel(Color("c08be0"), Color("8f5fb2"))
+			Build.sphere(m, 0.3, yarn, Vector3(0.0, 0.28, 0.0), Vector3.ONE, 14)
+			for k in 9:
+				Build.torus(m, 0.27, 0.315, Mat.cel(Color("d3a8ee"), Color("a377c4")) if k % 2 == 0 else yarn, Vector3(0.0, 0.28, 0.0),
+						Vector3(k * 47.0, k * 71.0, k * 29.0))
+			for k in 6:
+				var a := k * 0.7
+				Critter.stick(m, Vector3(0.25 + k * 0.1, 0.03, sin(a) * 0.12), Vector3(0.35 + k * 0.1, 0.03, sin(a + 0.7) * 0.12), 0.018, 0.018, yarn)
+		"paw_flag":
+			Critter.stick(m, Vector3(0.0, -0.1, 0.0), Vector3(0.0, 1.25, 0.0), 0.025, 0.02, Mat.pair(Pal.GREY))
+			Build.sphere(m, 0.04, gold, Vector3(0.0, 1.27, 0.0), Vector3.ONE, 7)
+			var flag := Build.pivot(m, Vector3(0.0, 1.0, 0.0))
+			flag.name = "Wave"
+			Build.box(flag, Vector3(0.6, 0.4, 0.015), Mat.cel(Color("8fdcb4"), Color("5fae8a")), Vector3(0.32, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(flag, 0.07, white, Vector3(0.32, -0.05, 0.008 * side), Vector3(1.15, 0.9, 0.2), 8)
+				for k in 3:
+					Build.sphere(flag, 0.034, white, Vector3(0.24 + k * 0.08, 0.06 + (0.025 if k == 1 else 0.0), 0.008 * side), Vector3(1.0, 1.15, 0.3), 6)
+		"old_probe":
+			Build.box(m, Vector3(0.5, 0.2, 0.36), cream, Vector3(0.0, 0.34, 0.0), Vector3(0.0, 0.0, 7.0))
+			Build.box(m, Vector3(0.9, 0.025, 0.3), Mat.cel(Color("4a6c98"), Color("33496b")), Vector3(0.0, 0.47, 0.0), Vector3(0.0, 0.0, 7.0))
+			for x: float in [-0.2, 0.2]:
+				for z: float in [-0.2, 0.2]:
+					Build.cylinder(m, 0.1, 0.1, 0.07, dark, Vector3(x, 0.1, z), Vector3(90.0, 0.0, 0.0), 10)
+			Critter.stick(m, Vector3(0.18, 0.45, -0.08), Vector3(0.18, 0.75, -0.08), 0.025, 0.02, Mat.pair(Pal.GREY))
+			Build.box(m, Vector3(0.16, 0.1, 0.1), white, Vector3(0.18, 0.79, -0.1))
+			Build.sphere(m, 0.032, eye, Vector3(0.18, 0.79, -0.155), Vector3(1.0, 1.0, 0.5), 8)
+			var lamp := _surprise(m, Vector3(-0.18, 0.55, 0.0))
+			Build.sphere(lamp, 0.05, Mat.glow(Color("9ff5b8")), Vector3.ZERO, Vector3.ONE, 8)
+		"helmet":
+			Build.sphere(m, 0.26, white, Vector3(0.0, 0.24, 0.0), Vector3.ONE, 14)
+			Build.sphere(m, 0.2, Mat.cel(Color("4a4a66"), Color("35354d")), Vector3(0.0, 0.25, -0.09), Vector3(1.05, 0.85, 1.0), 12)
+			Build.torus(m, 0.17, 0.23, gold, Vector3(0.0, 0.03, 0.0))
+			Build.box(m, Vector3(0.06, 0.05, 0.3), red, Vector3(0.0, 0.5, 0.03))
+			var sleeper := _surprise(m, Vector3(0.0, 0.2, -0.28))
+			Build.sphere(sleeper, 0.07, Mat.pair(Pal.GREY), Vector3.ZERO, Vector3(1.3, 0.85, 1.0), 8)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(sleeper, 0.03, Mat.pair(Pal.PINK), Vector3(0.05 * side + 0.03, 0.06, 0.0), Vector3(1.0, 1.0, 0.4), 7)
+		"paw_stone":
+			Build.sphere(m, 0.42, Mat.cel(Color("d98a63"), Color("a05c42")), Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.6, 0.8), 9)
+			var dent := Mat.cel(Color("8b4a3a"), Color("5f3030"))
+			var flat := Build.pivot(m, Vector3(0.0, 0.335, -0.06), Vector3(-12.0, 0.0, 0.0))
+			Build.sphere(flat, 0.1, dent, Vector3(0.0, 0.0, 0.05), Vector3(1.15, 0.2, 0.9), 9)
+			for k in 4:
+				Build.sphere(flat, 0.042, dent, Vector3(-0.12 + k * 0.08, -0.006, -0.06 - (0.03 if k in [1, 2] else 0.0)), Vector3(1.0, 0.3, 1.2), 7)
 	return m

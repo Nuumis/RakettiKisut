@@ -30,6 +30,8 @@ const MAX_PLAZAS := 4
 const PATH_HALF_WIDTH := 0.8
 ## How wide the slope from an island's beach down to the sea bed is, in metres.
 const SEA_SLOPE := 5.0
+## The bottom of a crater lies this high. (Lower than -WATER_DROP would show the water.)
+const CRATER_FLOOR := -0.2
 
 # ---- Set all of these before adding the planet to the world. ----
 
@@ -46,6 +48,13 @@ var flat_spots: Array = []
 ## Which hills this planet has, and how high the highest are, in metres.
 var hill_seed := 11
 var hill_height := 2.6
+
+## Craters, as [direction, radius of the rim, how high the rim is] each: a round
+## hollow with a raised edge. The bottom stays above the water, so it is dry.
+var craters: Array = []
+## How strongly the planet pulls things down: 1 is as at home, less makes her
+## jump higher and fall slower.
+var pull := 1.0
 
 ## A planet can be all sea except for one round island. Give the island's
 ## middle, how far from it the beach begins to slope into the sea (0 means there
@@ -128,7 +137,7 @@ func splash(point: Vector3) -> void:
 
 ## How far the ground is from the planet's centre in this direction.
 func height(dir: Vector3) -> float:
-	return RADIUS + _hills(dir) - scoop(dir)
+	return RADIUS + _hills(dir) + _craters(dir) - scoop(dir)
 
 
 ## How deep the ground has been scooped out here for a pool or the river, in metres.
@@ -381,6 +390,19 @@ func _hills(dir: Vector3) -> float:
 			return 0.0
 	var n := _noise.get_noise_3dv(dir * 2.4) * 0.5 + 0.5
 	return keep * n * n * hill_height
+
+
+## How much higher (or lower, in the middle) the craters make the ground here.
+func _craters(dir: Vector3) -> float:
+	var lift := 0.0
+	for crater in craters:
+		var rim: float = crater[1]
+		var out: float = (dir - (crater[0] as Vector3)).length() * RADIUS / rim  # 1 is right on the edge
+		if out < 1.0:
+			lift += lerpf(CRATER_FLOOR, float(crater[2]), smoothstep(0.42, 1.0, out))
+		elif out < 1.65:
+			lift += float(crater[2]) * (1.0 - smoothstep(1.0, 1.65, out))
+	return lift
 
 
 ## Gathers the pond, the other pools and the river into the lists the sums use.

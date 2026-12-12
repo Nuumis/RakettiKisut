@@ -58,6 +58,10 @@ static func dress(girl: Node3D, wearing: Dictionary) -> void:
 				_headwear(girl, style, main, trim)
 			"neck":
 				_scarf(girl, main, trim)
+			"necklace":
+				var lace := Build.pivot(parts["body"])
+				_keep(girl, lace)
+				_necklace(lace, style, main, trim, _round_her_neck(wearing.has("jacket")))
 			"feet":
 				_boots(girl, main)
 			"back":
@@ -83,6 +87,13 @@ static func piece(id: String) -> Node3D:
 		"neck":
 			form.parts = {"body": Build.pivot(form, Vector3(0.0, -0.64, 0.0))}
 			_scarf(form, main, trim)
+		"necklace":
+			# Hanging on a hook: a long narrow loop.
+			var loop: Array[Vector3] = []
+			for i in 21:
+				var a := i / 20.0 * TAU
+				loop.append(Vector3(sin(a) * 0.06 * sin(a * 0.5), -0.075 + cos(a) * 0.075, 0.0))
+			_necklace(form, style, main, trim, loop)
 		"dress":
 			Build.cylinder(form, 0.085, 0.215, 0.34, main, Vector3(0.0, -0.175, 0.0))
 			Build.cylinder(form, 0.22, 0.225, 0.035, trim, Vector3(0.0, -0.34, 0.0))
@@ -90,7 +101,7 @@ static func piece(id: String) -> Node3D:
 		"head":
 			# How far each hat has to be moved for its lowest edge to rest on a shelf.
 			var rest: Vector3 = {"bow": Vector3(0.0, 0.1, -0.25), "straw": Vector3(0.0, -0.11, 0.0),
-					"flowers": Vector3(0.0, -0.08, 0.0), "antlers": Vector3(0.0, -0.09, 0.0)}.get(style, Vector3(0.0, 0.1, 0.0))
+					"flowers": Vector3(0.0, -0.08, 0.0), "antlers": Vector3(0.0, -0.09, 0.0), "feelers": Vector3(0.0, -0.09, 0.0)}.get(style, Vector3(0.0, 0.1, 0.0))
 			form.parts = {"head": Build.pivot(form, rest), "fringe": []}
 			_headwear(form, style, main, trim)
 		"feet":
@@ -228,6 +239,10 @@ static func _headwear(girl: Node3D, style: String, main: Material, trim: Materia
 			var horns := Build.pivot(hat, Vector3(0.0, 0.16, 0.03))
 			Critter.antlers(horns, Mat.glow(Critter.ANTLER_LIGHT[0]), 0.42)
 			Critter.halo(horns, Critter.ANTLER_LIGHT[0], Vector3(0.0, 0.2, 0.0), 1.0)
+		"feelers":
+			# A thin band with two feelers like those of a martian kitty.
+			Build.torus(hat, 0.19, 0.212, main, Vector3(0.0, 0.1, 0.03), Vector3(-14.0, 0.0, 0.0))
+			Critter.feelers(hat, Vector3(0.0, 0.17, 0.0), 0.5, main, Color("ffe98a"))
 
 
 static func _scarf(girl: Node3D, main: Material, trim: Material) -> void:
@@ -243,6 +258,85 @@ static func _scarf(girl: Node3D, main: Material, trim: Material) -> void:
 		for drop in [-0.05, -0.13]:
 			Build.box(tail, Vector3(0.08, 0.035, 0.032), trim, Vector3(0.0, drop, 0.0))
 		Build.torus(scarf, 0.118, 0.136, trim, Vector3(0.0, 0.632, 0.0))
+
+
+## The way a necklace runs round her neck and down on her chest, from the back
+## of her neck and round to it again. Over a jacket it has to be a little wider.
+static func _round_her_neck(over_jacket: bool) -> Array[Vector3]:
+	var way: Array[Vector3] = []
+	for i in 29:
+		var a := lerpf(-PI, PI, i / 28.0)
+		# How near the front it is: 0 at the back of her neck, 1 in the middle of her chest.
+		var front := pow(0.5 + 0.5 * cos(a), 2.0)
+		var height := lerpf(0.628, 0.535, front)
+		var wide := maxf(_dress_radius(height) + (0.052 if over_jacket else 0.016), 0.132 if over_jacket else 0.126)
+		way.append(Vector3(sin(a) * wide, height, -cos(a) * wide))
+	return way
+
+
+## A necklace along the points in `way`. What hangs on it hangs from the middle one.
+static func _necklace(parent: Node3D, style: String, main: Material, trim: Material, way: Array[Vector3]) -> void:
+	@warning_ignore("integer_division")
+	var front := way[way.size() / 2]
+	if style == "beads" or style == "candy":
+		# Round beads all the way, the middle ones bigger.
+		var sweets := [main, trim, Mat.pair(Pal.GRASS), Mat.pair(Pal.WHITE), Mat.pair(Pal.DENIM)]
+		for i in range(0, way.size() - 1):
+			var big := 0.013 + 0.009 * clampf(1.0 - way[i].distance_to(front) * 4.0, 0.0, 1.0)
+			Build.sphere(parent, big, sweets[i % sweets.size()] if style == "candy" else main, way[i], Vector3.ONE, 7)
+		Build.bake(parent)
+		return
+	var gold := Mat.cel(Color("f0c75e"), Color("c4953a"))
+	for i in way.size() - 1:
+		Critter.stick(parent, way[i], way[i + 1], 0.0065, 0.0065, gold if style != "crystal" else main)
+	# Bigger than a real one would be, so that it shows from where the camera is.
+	# On her it leans out as her dress does, which gets wider all the way down.
+	var worn := front.z < -0.05
+	var charm := Build.pivot(parent, front + Vector3(0.0, -0.055, -0.04 if worn else -0.016), Vector3(21.0 if worn else 0.0, 0.0, 0.0))
+	charm.scale = Vector3.ONE * 1.5
+	match style:
+		"heart":
+			# A gold heart behind the red one, as a rim: her own dress is red too.
+			for layer in 2:
+				var heart := Build.pivot(charm, Vector3(0.0, -0.002 * (1 - layer), 0.012 * (1 - layer)))
+				heart.scale = Vector3.ONE * (1.32 if layer == 0 else 1.0)
+				for side: float in [-1.0, 1.0]:
+					Build.sphere(heart, 0.024, gold if layer == 0 else main, Vector3(0.018 * side, 0.012, 0.0), Vector3(1.0, 1.0, 0.55), 9)
+					Build.box(heart, Vector3(0.034, 0.053, 0.022), gold if layer == 0 else main, Vector3(0.0105 * side, -0.01, 0.0), Vector3(0.0, 0.0, 41.0 * side))
+		"star":
+			Build.sphere(charm, 0.023, main, Vector3.ZERO, Vector3(1.0, 1.0, 0.6), 8)
+			for k in 5:
+				var a := k * TAU / 5.0
+				Critter.stick(charm, Vector3(sin(a), cos(a), 0.0) * 0.008, Vector3(sin(a), cos(a), 0.0) * 0.053, 0.02, 0.001, main)
+			Build.sphere(charm, 0.01, trim, Vector3(0.0, 0.0, -0.016), Vector3.ONE, 6)
+		"moon":
+			for k in 11:
+				var a := lerpf(0.75, TAU - 0.75, k / 10.0)
+				Build.sphere(charm, 0.004 + 0.013 * sin(k / 10.0 * PI), main, Vector3(cos(a) * 0.034, sin(a) * 0.034, 0.0), Vector3(1.0, 1.0, 0.8), 7)
+			Build.sphere(charm, 0.011, trim, Vector3(0.014, 0.0, 0.0), Vector3.ONE, 7)
+		"flower":
+			for k in 5:
+				var a := k * TAU / 5.0
+				Build.sphere(charm, 0.021, main, Vector3(sin(a), cos(a), 0.0) * 0.026, Vector3(1.0, 1.0, 0.5), 8)
+			Build.sphere(charm, 0.017, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.0, -0.006), Vector3(1.0, 1.0, 0.8), 8)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(parent, 0.016, trim, front + Vector3(0.034 * side, -0.002, -0.008), Vector3(1.4, 0.7, 0.5), 6)
+		"paw":
+			Build.cylinder(charm, 0.045, 0.045, 0.016, main, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), 16)
+			Build.sphere(charm, 0.019, trim, Vector3(0.0, -0.013, -0.008), Vector3(1.15, 0.9, 0.5), 8)
+			for k in 4:
+				var a := (k - 1.5) * 0.52
+				Build.sphere(charm, 0.0085, trim, Vector3(sin(a) * 0.029, -0.012 + cos(a) * 0.033, -0.008), Vector3(0.9, 1.2, 0.6), 6)
+		"crystal":
+			# The glowing Mars stone.
+			var glow := Mat.glow(Color("7ff0d8"))
+			Build.cylinder(charm, 0.023, 0.018, 0.04, glow, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 6)
+			Build.cylinder(charm, 0.0, 0.023, 0.022, glow, Vector3(0.0, 0.031, 0.0), Vector3.ZERO, 6)
+			Build.cylinder(charm, 0.018, 0.0, 0.032, Mat.glow(Color("d6fff4")), Vector3(0.0, -0.036, 0.0), Vector3.ZERO, 6)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(parent, 0.014, trim, front + Vector3(0.03 * side, 0.002, -0.004), Vector3.ONE, 7)
+			Critter.halo(charm, Color("7ff0d8"), Vector3(0.0, 0.0, -0.03), 0.34)
+	Build.bake(parent)
 
 
 static func _boots(girl: Node3D, main: Material) -> void:

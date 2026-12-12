@@ -198,6 +198,7 @@ const FISH_LOOKS := {
 	"herring": [["8fb4c8", "6488a0"], ["f4f6ee", "cfd8d4"], [], ["6488a0", "466a84"], 0.8],
 	"mackerel": [["3f8fa0", "2a6a7c"], ["eef4e8", "c4d4cc"], ["1f5468", "173f50"], ["2a6a7c", "1f5468"], 1.2],
 	"flounder": [["a8885a", "7e6440"], ["e8d8b0", "c4b088"], [], ["8f6f48", "6b5236"], 0.9],
+	"marsfish": [["f08a5c", "c05f3c"], ["ffe0b8", "e0b488"], ["8fdcb4", "5fae8a"], ["8fdcb4", "5fae8a"], 1.1],
 	"salmon": [["b8bcc0", "8a9098"], ["f6d4c8", "dcae9e"], [], ["e88a78", "c0604e"], 1.6],
 }
 
@@ -284,6 +285,14 @@ static func held(id: String) -> Node3D:
 			Build.sphere(h, 0.075, Mat.pair(Pal.WHITE), Vector3(0.0, 0.07, -0.05), Vector3.ONE, 9)
 			Build.cylinder(h, 0.04, 0.065, 0.18, Mat.pair(Pal.WHITE), Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 10)
 			Build.box(h, Vector3(0.05, 0.12, 0.06), Mat.cel(Color("4a8fd0"), Color("2f6aa0")), Vector3(0.0, -0.09, 0.0))
+		"rover_remote":
+			# A little box with a big red button and a feeler.
+			Build.box(h, Vector3(0.1, 0.035, 0.15), Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, -0.05), Vector3(14.0, 0.0, 0.0))
+			Build.cylinder(h, 0.025, 0.025, 0.02, Mat.pair(Pal.RED), Vector3(0.0, -0.008, -0.03), Vector3(14.0, 0.0, 0.0), 10)
+			for side in [-1.0, 1.0]:
+				Build.cylinder(h, 0.011, 0.011, 0.02, Mat.pair(Pal.YELLOW), Vector3(0.025 * side, 0.004, -0.085), Vector3(14.0, 0.0, 0.0), 7)
+			Build.cylinder(h, 0.005, 0.006, 0.13, Mat.pair(Pal.GREY), Vector3(0.035, 0.06, -0.12), Vector3(-10.0, 0.0, 0.0), 5)
+			Build.sphere(h, 0.016, Mat.glow(Color("ffe98a")), Vector3(0.035, 0.13, -0.132), Vector3.ONE, 7)
 		"lollipop":
 			Build.cylinder(h, 0.006, 0.006, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 5)
 			Build.cylinder(h, 0.05, 0.05, 0.02, Mat.pair(Pal.RED), Vector3(0.0, 0.07, 0.0), Vector3(90.0, 0.0, 0.0), 10)

@@ -85,7 +85,7 @@ var _may_walk_off := false
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4  # 4: glass, which the camera sees through (greenhouse.gd)
 	floor_snap_length = 0.35
 	floor_max_angle = deg_to_rad(50.0)
 	# Slide round things even when she bumps into them almost head-on.
@@ -348,7 +348,7 @@ func _physics_process(delta: float) -> void:
 		# makes the engine think she is rising, and then it lets go of the floor.
 		rising = -STICK_SPEED
 	else:
-		rising -= GRAVITY * delta
+		rising -= GRAVITY * (1.0 if indoors else planet.pull) * delta
 		_fall_speed = maxf(0.0, -rising)
 	_thrown = false
 	if grounded and not swimming and not blocked and not fishing.is_active() \
@@ -455,6 +455,14 @@ func _use_things(blocked: bool) -> void:
 	# and the number keys use a slot straight away. This works even with a
 	# shop window open, since that is where she buys things.
 	# (In a shop window L1/R1 belong to the window, for the clothes racks.)
+	var rover := get_tree().get_first_node_in_group("rover")
+	if riding and rover != null and rover.is_ridden():
+		# At the wheel there is only the horn, and the bar is hidden.
+		if not blocked and Input.is_action_just_pressed("eat"):
+			rover.call_here()
+		if not blocked and nearest != null and Input.is_action_just_pressed("interact"):
+			nearest.interact(self)
+		return
 	if not Game.ui_open and Input.is_action_just_pressed("bar_prev"):
 		Game.bar_step(-1)
 		Sfx.play("blip", -10.0)
@@ -488,6 +496,11 @@ func _use_things(blocked: bool) -> void:
 ## to a cat is done with □ at the cat, in wander_cats.gd.)
 func _use_item(id: String) -> void:
 	var item: Dictionary = Items.ITEMS[id]
+	if item.get("gadget", false):
+		# The remote control of the rover (rover.gd).
+		if not Game.ui_open:
+			get_tree().call_group("rover", "call_here")
+		return
 	if item.get("tool", false):
 		_fire()
 		return

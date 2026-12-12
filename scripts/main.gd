@@ -6,6 +6,7 @@ const Space := preload("res://scripts/space.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Title := preload("res://scripts/title.gd")
+const Friend := preload("res://scripts/friend.gd")
 
 ## Roughly how many rows of big pixels the 3D picture has. Lower is chunkier;
 ## set it very high (say 4000) to switch the chunky look off.
@@ -23,16 +24,18 @@ var _picture: TextureRect
 func _ready() -> void:
 	# A person playing gets a window that fills the screen; tests keep a small one.
 	# (When she comes back here to change the save slot, a full screen stays full.)
-	if not Controls.testing and not Controls.in_browser and get_window().mode == Window.MODE_WINDOWED:
+	# When two play, each copy has a place of its own (twin.gd).
+	var placed := Twin.place_window()
+	if not placed and not Controls.testing and not Controls.in_browser and get_window().mode == Window.MODE_WINDOWED:
 		get_window().mode = Window.MODE_MAXIMIZED
 	# Without this the window title ends in "(DEBUG)" when started from the editor program.
-	DisplayServer.window_set_title("RakettiKisut")
+	DisplayServer.window_set_title("RakettiKisut" + (" · Pelaaja 2" if Twin.role == Twin.Role.SECOND else ""))
 	if Game.slot < 0:
 		# Nobody has chosen a save slot yet: show the start screen first.
 		Controls.release()
 		var title := Title.new()
 		title.name = "Title"
-		title.straight_to_slots = OS.get_cmdline_user_args().has("--title=slots")
+		title.straight_to_slots = OS.get_cmdline_user_args().has("--title=slots") or Twin.role == Twin.Role.SECOND
 		add_child(title)
 		title.chosen.connect(func(which: int) -> void:
 			if Controls.in_browser:
@@ -47,6 +50,7 @@ func _ready() -> void:
 ## Builds the world and everything on screen, for the chosen save slot.
 func _start_game() -> void:
 	var started := Time.get_ticks_msec()
+	Twin.say_busy(true)
 	_world_view = SubViewport.new()
 	_world_view.name = "WorldView"
 	_world_view.own_world_3d = true
@@ -67,6 +71,11 @@ func _start_game() -> void:
 	space.name = "Space"
 	_world_view.add_child(space)
 	world = space.home
+	var friend := Friend.new()
+	friend.name = "Friend"
+	friend.space = space
+	space.add_child(friend)
+	space.blaster.friend = friend
 
 	hud = Hud.new()
 	hud.name = "Hud"
@@ -75,6 +84,8 @@ func _start_game() -> void:
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
 	Controls.capture()
+	Twin.space = space
+	Twin.say_busy(false)
 	if Controls.testing:
 		print("built in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 

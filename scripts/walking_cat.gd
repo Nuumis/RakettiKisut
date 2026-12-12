@@ -13,6 +13,7 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Critter := preload("res://scripts/critter.gd")
 
 ## How far the cat walks during one full swing of its legs, in metres.
 const STRIDE := 0.36
@@ -70,6 +71,9 @@ var patches: Array = []
 ## True gives golden eyes that shine in the dark (and show up on dark fur);
 ## false gives plain dark eyes.
 var eyes_shine := false
+## True for a martian kitty: two feelers with glowing tips, in the colour `feeler_glow`.
+var feelers := false
+var feeler_glow := Color("ffe98a")
 
 # ---- Set these while the game runs. ----
 
@@ -91,6 +95,7 @@ var _hind_legs: Array[Node3D] = []
 var _tail: Array[Node3D] = []
 var _eyes: Array[Node3D] = []
 var _ears: Array[Node3D] = []
+var _feelers: Array[Node3D] = []
 var _mouth: Node3D
 var _bubble: Label3D
 var _pop: Tween
@@ -163,6 +168,8 @@ func _ready() -> void:
 		Build.cylinder(ear, 0.0, 0.046, 0.1, ear_fur, Vector3(0.0, 0.04, 0.0), Vector3.ZERO, 8)
 		Build.cylinder(ear, 0.0, 0.028, 0.066, pink, Vector3(0.0, 0.03, -0.018), Vector3.ZERO, 8)
 		_ears.append(ear)
+	if feelers:
+		_feelers = Critter.feelers(_head, Vector3(0.0, 0.105, -0.085), 0.21, coat, feeler_glow)
 
 	# Tail: three pieces in a chain, so that it can curve and sway.
 	var joint := Build.pivot(_hips, Vector3(0.0, 0.06, 0.08))
@@ -345,4 +352,6 @@ func _pose(delta: float) -> void:
 	_mouth.visible = calling > 0.05
 	_mouth.scale = Vector3.ONE * maxf(calling, 0.05)
 
-	_bubble.position = Vector3(0.0, lerpf(0.56, 0.7, sit), lerpf(-0.2, -0.08, sit))
+	for i in _feelers.size():
+		_feelers[i].rotation.x = sin(_time * 2.6 + i * 0.9) * 0.14 + calling * 0.5
+	_bubble.position = Vector3(0.0, lerpf(0.56, 0.7, sit) + (0.12 if feelers else 0.0), lerpf(-0.2, -0.08, sit))

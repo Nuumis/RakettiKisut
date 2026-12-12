@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var girl := player()
 	var here: Vector3 = girl.global_position.normalized()
-	var on_water: bool = girl.boat != null or girl.swimming
+	var on_water := _at_sea()
 	for i in _bubbles.size():
 		var bubble := _bubbles[i]
 		if bubble["back"] >= 0.0:
@@ -230,6 +230,13 @@ func _enter_tree() -> void:
 	add_to_group("pointed_at")
 
 
+## True while she is out on the water: in a boat, on the board, swimming or in the floating rover.
+func _at_sea() -> bool:
+	var girl := player()
+	return girl.boat != null or girl.swimming \
+			or (world.space.rover.is_ridden() and world.planet.water_depth(girl.global_position.normalized()) > 0.45)
+
+
 ## While there are still fish to free: the nearest bubble. Then Nelli.
 func pointer_info() -> Dictionary:
 	if step() != STEP.POP or not on_foot():
@@ -239,7 +246,7 @@ func pointer_info() -> Dictionary:
 			return {}
 		return {"point": _nelli.global_position + _nelli.global_position.normalized() * 1.5, "text": "Nelli", "color": world.SEA[0], "on_ground": true}
 	var girl := player()
-	if girl.boat == null and not girl.swimming:
+	if not _at_sea():
 		# On the island: first to the board.
 		var board: Node3D = world.surfboard
 		return {} if away(board.global_position) < 4.0 else {"point": board.global_position + board.dir * 0.8, "text": "Surffilauta", "color": Pal.YELLOW[0], "on_ground": true}

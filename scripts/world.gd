@@ -2,8 +2,8 @@ extends Node3D
 ## Builds the home planet: ground, water, the day town and scenery. The sky, the
 ## light, the girl, her camera and the rocket belong to space.gd, which holds
 ## all the planets and makes this one. The other planets are made with the same
-## tools: mushroom_planet.gd, ring_planet.gd, water_planet.gd and
-## sakura_planet.gd build on this.
+## tools: mushroom_planet.gd, ring_planet.gd, water_planet.gd,
+## sakura_planet.gd and mars_planet.gd build on this.
 ##
 ## While she is on this planet its centre is at (0, 0, 0). While she is on
 ## another one, all of this is moved far away and stands still.
@@ -157,6 +157,8 @@ var petals := false
 var mote_color := Pal.WHITE[0]
 ## What the planet is called on the arrow that points to it from space.
 var title := "Kotiplaneetta"
+## The same as in "Löysit Sieniplaneetan!". Empty for names that end in -ta: those just get an n.
+var title_found := ""
 var sign_color := Pal.WILLOW
 ## What is said when the rocket has to fly a long way to a landing place.
 var no_landing_here := "Etsitään hyvä laskeutumispaikka…"
