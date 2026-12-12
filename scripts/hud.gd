@@ -12,7 +12,14 @@ const Icon := preload("res://scripts/icon.gd")
 ## keys are listed in the pause menu.
 const GUIDE := [["ps_cross", "hyppää"], ["ps_square", "käytä"], ["ps_circle", "juokse"],
 		["ps_triangle", "syö"], ["ps_l1", ""], ["ps_r1", "valitse"]]
-const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · Rulla zoomaa · Esc tauko"
+## The same while she is flying the rocket.
+const FLIGHT_GUIDE := [["ps_stick_l", "lennä"], ["ps_stick_r", "käänny"], ["ps_cross", "ylös"],
+		["ps_circle", "nopeammin"], ["ps_square", "laskeudu"]]
+## ...while she is sledding, and while she is in a boat.
+const SLED_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_cross", "hyppää"], ["ps_circle", "kovempaa"], ["ps_square", "takaisin maahan"]]
+const BOAT_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_square", "kalasta tai maihin"], ["ps_cross", "hyppää veteen"]]
+const SURF_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_square", "pois laudalta"]]
+const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nRakettireppu: hyppää ja pidä hyppynappi pohjassa"
 ## Which picture stands for each effect in the timers at the top.
 const EFFECT_ICONS := {"jump": "soda", "glow": "lollipop"}
 ## A shop window shows at most this many rows before it starts to scroll.
@@ -25,6 +32,7 @@ var _fish: Label
 var _rod_icon: Control
 var _effects_row: HBoxContainer
 var _effect_clocks := {}  # effect name -> the Label showing its time left
+var _bar_column: VBoxContainer
 var _bar_box: PanelContainer
 var _bar_row: HBoxContainer
 var _bar_name: Label
@@ -42,6 +50,7 @@ var _shop_kind := ""
 var _tab := 0
 var _list: VBoxContainer
 var _rows: VBoxContainer
+var _scroll: ScrollContainer  # the list the rows are in
 var _buttons: Array[Button] = []
 var _music_button: Button
 ## The dialogue box: who is talking, the lines still to come, and what to do after.
@@ -53,6 +62,13 @@ var _talk_done: Callable
 ## The task list in the top right corner.
 var _task_box: PanelContainer
 var _task_list: VBoxContainer
+var _guides := {}  # "rocket", "sled", "boat" or "surf" -> its row of buttons
+var _hint_box: PanelContainer
+## The clock of the sled race (show_race), and big letters in the middle (show_big).
+var _race_box: PanelContainer
+var _race: Label
+var _big: Label
+var _big_tween: Tween
 
 
 func _ready() -> void:
@@ -77,8 +93,12 @@ func _ready() -> void:
 	_toast_box = _banner(true)
 	_toast = _banner_label(_toast_box, 26)
 	_build_hint()
+	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE]]:
+		_guides[pair[0]] = _guide_box(pair[1])
+		_guides[pair[0]].visible = false
 	_build_talk()
 	_build_tasks()
+	_build_race()
 
 	Game.changed.connect(_refresh)
 	Game.effects_changed.connect(_refresh_effects)
@@ -90,7 +110,10 @@ func _ready() -> void:
 	_refresh_effects()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _window_kind == "book" and _scroll != null:
+		# Nothing in the fish book can be chosen, so up and down move the list itself.
+		_scroll.scroll_vertical += roundi(Input.get_axis("ui_up", "ui_down") * 420.0 * delta)
 	for kind in _effect_clocks:
 		var seconds := int(ceilf(Game.effect_left(kind)))
 		var clock: Label = _effect_clocks[kind]
@@ -117,7 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# L1 / R1 move between the clothes racks.
 		var step := -1 if event.is_action_pressed("bar_prev") else 1
 		_tab = posmod(_tab + step, Items.WARDROBE.size())
-		_fill_shop(0)
+		_scroll = null
+		_fill_shop(_tab)
 		Sfx.play("blip")
 		get_viewport().set_input_as_handled()
 
@@ -134,6 +158,50 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_interval(clampf(0.14 * text.length(), 2.6, 9.0))
 	_toast_tween.tween_property(_toast_box, "modulate:a", 0.0, 0.5)
 	_toast_tween.tween_callback(_toast_box.hide)
+
+
+## The clock of the sled race and what she has got so far, at the top of the
+## screen. "" takes it away. It turns red when time is running out.
+func show_race(text: String, hurry := false) -> void:
+	_race_box.visible = text != ""
+	_race.text = text
+	_race.add_theme_color_override("font_color", Pal.SCARLET if hurry else Pal.COFFEE)
+
+
+## Big letters in the middle of the screen for a moment: 3, 2, 1, NYT!
+func show_big(text: String) -> void:
+	_big.text = text
+	_big.visible = true
+	_big.modulate.a = 1.0
+	_big.pivot_offset = _root.size * 0.5
+	_big.scale = Vector2.ONE * 1.5
+	if _big_tween != null:
+		_big_tween.kill()
+	_big_tween = create_tween()
+	_big_tween.tween_property(_big, "scale", Vector2.ONE, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_big_tween.tween_interval(0.45)
+	_big_tween.tween_property(_big, "modulate:a", 0.0, 0.25)
+	_big_tween.tween_callback(_big.hide)
+
+
+func _build_race() -> void:
+	_race_box = _banner(true)
+	_race_box.get_parent().offset_top = 8.0
+	_race_box.get_parent().offset_bottom = 70.0
+	_race_box.add_theme_stylebox_override("panel", _box(Pal.LEMON, Pal.COFFEE, 4, 16, 9))
+	_race = _banner_label(_race_box, 28)
+	_big = Label.new()
+	_big.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_big.offset_bottom = -160.0
+	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_big.add_theme_font_size_override("font_size", 110)
+	_big.add_theme_color_override("font_color", Pal.SCARLET)
+	_big.add_theme_color_override("font_outline_color", Pal.LEMON)
+	_big.add_theme_constant_override("outline_size", 34)
+	_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_big.visible = false
+	_root.add_child(_big)
 
 
 ## Shows a little conversation: `lines` one at a time in a box, with the
@@ -241,7 +309,7 @@ func open_shop(kind: String) -> void:
 	_shop_kind = kind
 	_tab = 0
 	_open_window("shop")
-	_fill_shop(0)
+	_fill_shop(-1)
 	Sfx.play("open")
 
 
@@ -255,11 +323,15 @@ func open_pause() -> void:
 	_heading("Tauko")
 	var resume := _button("Jatka peliä", close_window)
 	_button("Tallenna", func() -> void:
-		Game.save_game()
-		Sfx.play("coin")
-		show_toast("Peli tallennettu!"))
-	_button("Vaihda tallennusta", func() -> void:
-		Game.save_game()
+		if _save_all():
+			Sfx.play("coin")
+			show_toast("Peli tallennettu!")
+		else:
+			Sfx.play("nope"))
+	var change := _button("Vaihda tallennusta", Callable())
+	change.pressed.connect(func() -> void:
+		if not _may_leave(change, "Peli ei tallentunut. Vaihda silti"):
+			return
 		get_tree().paused = false
 		Game.set_ui_open(false)
 		Game.slot = -1
@@ -268,10 +340,13 @@ func open_pause() -> void:
 	_button("Kalakirja", func() -> void:
 		close_window()
 		open_book())
-	_button("Koko näyttö päälle tai pois  (F11)", _toggle_fullscreen)
-	_button("Tallenna ja lopeta", func() -> void:
-		Game.save_game()
-		get_tree().quit())
+	_button("Koko näyttö päälle tai pois  (F11)", Controls.toggle_fullscreen)
+	if not Controls.in_browser:  # (there she just closes the page: everything is saved as it happens)
+		var leave := _button("Tallenna ja lopeta", Callable())
+		leave.pressed.connect(func() -> void:
+			if _may_leave(leave, "Peli ei tallentunut. Lopeta silti"):
+				get_tree().quit())
+	_secrets_line()
 	var help := Label.new()
 	help.text = HINT_TWO_LINES
 	help.add_theme_font_size_override("font_size", 15)
@@ -281,6 +356,45 @@ func open_pause() -> void:
 	_list.add_child(help)
 	resume.grab_focus()
 	Sfx.play("open")
+
+
+## Saves from the pause menu. The stars of a sled ride that is still going
+## become coins first, so they are not lost.
+func _save_all() -> bool:
+	var space := get_tree().root.find_child("Space", true, false)
+	if space != null and space.get("sled") != null:
+		space.get("sled").call("_cash_stars")
+	return Game.save_game()
+
+
+## Saves before she leaves. If that fails, the button says so and she stays in
+## the menu; a second press tries once more and then leaves anyway.
+func _may_leave(button: Button, anyway: String) -> bool:
+	if _save_all() or button.text == anyway:
+		return true
+	button.text = anyway
+	Sfx.play("nope")
+	return false
+
+
+## How many of the hidden things (secrets.gd) she has found, on this planet and in all.
+func _secrets_line() -> void:
+	var space := get_tree().root.find_child("Space", true, false)
+	if space == null:
+		return
+	var here := Vector2i.ZERO
+	var everywhere := Vector2i.ZERO
+	for land in space.lands:
+		if land.secrets != null:
+			var score: Vector2i = land.secrets.score()
+			everywhere += score
+			if land == space.here:
+				here = score
+	var line := Label.new()
+	line.text = "Löydetyt piilot: täällä %d/%d · kaikkiaan %d/%d" % [here.x, here.y, everywhere.x, everywhere.y]
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_size_override("font_size", 18)
+	_list.add_child(line)
 
 
 ## The fish book: every kind of fish, how many she has caught and where it
@@ -316,6 +430,7 @@ func close_window() -> void:
 	_window = null
 	_list = null
 	_rows = null
+	_scroll = null
 	_music_button = null
 	_buttons.clear()
 	if _window_kind == "pause" or _window_kind == "book":
@@ -371,19 +486,13 @@ func _on_music_changed(_on: bool) -> void:
 		_music_button.text = _music_label()
 
 
-func _toggle_fullscreen() -> void:
-	var window := get_window()
-	if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
-		window.mode = Window.MODE_MAXIMIZED
-	else:
-		window.mode = Window.MODE_FULLSCREEN
-
-
 ## Rebuilds the shop window from scratch (after every purchase, so numbers are
 ## always right) and puts the keyboard focus back on button number `focus_index`.
 func _fill_shop(focus_index: int) -> void:
 	if _window == null or _list == null:
 		return
+	# How far the list was scrolled, so that it does not jump after a purchase.
+	var scrolled := _scroll.scroll_vertical if _scroll != null else 0
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -421,13 +530,18 @@ func _fill_shop(focus_index: int) -> void:
 	var index := clampi(focus_index, 0, _buttons.size() - 1)
 	if _buttons[index].disabled:
 		index = _buttons.size() - 1
-		if focus_index == 0:
+		if focus_index < 0:
 			# Just opened: start on the first thing that can be pressed.
 			for i in _buttons.size():
 				if not _buttons[i].disabled:
 					index = i
 					break
 	_buttons[index].grab_focus()
+	if scrolled > 0:
+		# The new list is not laid out yet, so its bar has no length. Give it plenty;
+		# the list sets the right length itself this same frame and keeps the place.
+		_scroll.get_v_scroll_bar().max_value = 100000.0
+		_scroll.scroll_vertical = scrolled
 
 
 ## A row of controller buttons along the bottom of a shop window.
@@ -532,30 +646,28 @@ func _fill_clothes(owned_only: bool) -> void:
 	var part: String = Items.WARDROBE[_tab][1]
 	var ids: Array = []
 	for id in Items.clothes_for(part):
-		if not owned_only or Game.has(id):
+		if Game.has(id) or not (owned_only or Items.ITEMS[id].get("gift", false)):
 			ids.append(id)
 	_start_rows(maxi(ids.size(), 1))
 	if ids.is_empty():
 		var none := Label.new()
-		none.text = "Ei vielä vaatteita. Vaatekaupasta saa!"
+		none.text = "Ei vielä reppua. Sieniplaneetalta saa rakettirepun!" if part == "back" else "Ei vielä vaatteita. Vaatekaupasta saa!"
 		none.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_rows.add_child(none)
 
 	for id in ids:
 		var item: Dictionary = Items.ITEMS[id]
-		var colors: Array = Pal.pair_named(item.get("color", "RED"))
-		var tint: Color = colors[0]
 		var index := _buttons.size()
 		var button: Button
 		if not Game.has(id):
-			button = _row(part, item["name"], "", str(Game.price(id)), "Osta", tint)
+			button = _row(id, item["name"], "", str(Game.price(id)), "Osta")
 			button.pressed.connect(_buy.bind(id, index))
 		elif Game.is_wearing(id):
-			button = _row(part, item["name"], "Tämä on päälläsi.", "", "Riisu", tint)
+			button = _row(id, item["name"], "Tämä on päälläsi.", "", "Riisu")
 			button.pressed.connect(_take_off.bind(id, index))
 		else:
-			button = _row(part, item["name"], "Tämä on sinun.", "", "Pue", tint)
+			button = _row(id, item["name"], "Tämä on sinun.", "", "Pue")
 			button.pressed.connect(_put_on.bind(id, index))
 		_buttons.append(button)
 
@@ -568,6 +680,7 @@ func _start_rows(count: int) -> void:
 	scroll.follow_focus = true
 	scroll.custom_minimum_size = Vector2(0.0, mini(count, ROWS_SHOWN) * ROW_HEIGHT)
 	_list.add_child(scroll)
+	_scroll = scroll
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 6)
@@ -576,8 +689,7 @@ func _start_rows(count: int) -> void:
 
 ## One line of a shop: picture, name and a short line under it, price, and a
 ## button. Leave `detail` or `price` empty to leave that bit out.
-func _row(icon_kind: String, title: String, detail: String, price: String, action: String,
-		tint := Color.WHITE) -> Button:
+func _row(icon_kind: String, title: String, detail: String, price: String, action: String) -> Button:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _box(Pal.WHITE[0], Color(Pal.COFFEE, 0.45), 2, 12, 8))
 	box.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 6.0)
@@ -585,9 +697,7 @@ func _row(icon_kind: String, title: String, detail: String, price: String, actio
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	var picture := _icon(row, icon_kind, 46.0)
-	if tint != Color.WHITE:
-		picture.set("tint", tint)
+	_icon(row, icon_kind, 52.0)
 
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -623,6 +733,7 @@ func _row(icon_kind: String, title: String, detail: String, price: String, actio
 
 func _show_rack(index: int) -> void:
 	_tab = index
+	_scroll = null  # another rack starts from the top
 	_fill_shop(index)
 	Sfx.play("blip")
 
@@ -635,7 +746,7 @@ func _buy(id: String, index: int) -> void:
 	if Game.buy(id):
 		Sfx.play("buy")
 		show_toast(item.get("gifted", item["bought"]) if gift else item["bought"])
-	elif Game.count("fish") + Game.count("cooked_fish") > 0:
+	elif Game.fish_total() + Game.count("cooked_fish") > 0:
 		Sfx.play("nope")
 		show_toast("Kolikot eivät riitä. Myy kaloja kioskille!")
 	else:
@@ -650,8 +761,10 @@ func _sell(id: String, amount: int, index: int) -> void:
 	var gain := Game.sell(id, amount)
 	if gain > 0:
 		Sfx.play("coin")
-		show_toast("Sait %d kolikkoa!" % gain)
-	_fill_shop(index)
+		show_toast("Sait yhden kolikon!" if gain == 1 else "Sait %d kolikkoa!" % gain)
+	# When the last one is sold its row goes away: then on to "Sulje", so that
+	# the next tap does not sell something else.
+	_fill_shop(index if Game.count(id) > 0 else 999)
 
 
 func _put_on(id: String, index: int) -> void:
@@ -699,6 +812,7 @@ func _build_status() -> void:
 ## ends move the choice; the name of the chosen thing shows above it.
 func _build_bar() -> void:
 	var column := VBoxContainer.new()
+	_bar_column = column
 	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	column.offset_left = 18.0
@@ -767,8 +881,27 @@ func _banner_label(box: PanelContainer, font_size: int) -> Label:
 	return label
 
 
-## The list of keys along the bottom, which fades away after a while.
+## Shows or hides the buttons for flying the rocket, in place of the usual ones.
+func show_guide(kind: String) -> void:
+	for which in _guides:
+		_guides[which].visible = which == kind
+	if _hint_box != null:
+		_hint_box.visible = kind == "" and _hint_box.modulate.a > 0.0
+	# In the rocket and on the sled she cannot eat or shoot, so the bar goes away.
+	_bar_column.visible = kind == "" or kind == "boat" or kind == "surf"
+
+
+## The list of buttons along the bottom, which fades away after a while.
 func _build_hint() -> void:
+	_hint_box = _guide_box(GUIDE)
+	var fade := create_tween()
+	fade.tween_interval(40.0)
+	fade.tween_property(_hint_box, "modulate:a", 0.0, 2.0)
+	fade.tween_callback(_hint_box.hide)
+
+
+## A strip along the bottom of the screen: pictures of buttons and what they do.
+func _guide_box(guide: Array) -> PanelContainer:
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -782,17 +915,14 @@ func _build_hint() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
-	for pair in GUIDE:
+	for pair in guide:
 		_icon(row, pair[0], 28.0)
 		if pair[1] != "":
 			var label := Label.new()
 			label.text = pair[1] + "    "
 			label.add_theme_font_size_override("font_size", 17)
 			row.add_child(label)
-	var fade := create_tween()
-	fade.tween_interval(40.0)
-	fade.tween_property(box, "modulate:a", 0.0, 2.0)
-	fade.tween_callback(box.hide)
+	return box
 
 
 ## Shows the "press a button" line. Text that starts with "[E]" gets the

@@ -51,6 +51,14 @@ func _ready() -> void:
 			[340.0, 220.0, 0.26, 0.1, 0.3]])
 	_sounds["sparkle"] = _tones([[1319.0, 1319.0, 0.0, 0.08, 0.22], [1568.0, 1568.0, 0.07, 0.08, 0.22],
 			[2093.0, 2093.0, 0.14, 0.22, 0.22]])
+	_sounds["chirp"] = _tones([[1500.0, 2000.0, 0.0, 0.07, 0.22], [1700.0, 2300.0, 0.1, 0.09, 0.22]])
+	_sounds["bark"] = _tones([[420.0, 300.0, 0.0, 0.11, 0.4], [460.0, 310.0, 0.17, 0.13, 0.4]])
+	_sounds["bleat"] = _tones([[760.0, 700.0, 0.0, 0.09, 0.24], [820.0, 700.0, 0.1, 0.09, 0.24], [780.0, 620.0, 0.2, 0.16, 0.24]])
+	_sounds["pop"] = _tones([[260.0, 980.0, 0.0, 0.09, 0.5], [1320.0, 1760.0, 0.07, 0.12, 0.16]])
+	_sounds["chime"] = _tones([[1047.0, 1047.0, 0.0, 0.5, 0.2], [1568.0, 1568.0, 0.1, 0.6, 0.18], [2093.0, 2093.0, 0.2, 0.7, 0.12]])
+	_sounds["whoosh"] = _noise(0.55, 0.22, 0.12, 0.0)
+	_sounds["snow"] = _noise(0.14, 0.4, 0.22, 60.0)
+	_sounds["go"] = _tones([[784.0, 784.0, 0.0, 0.1, 0.35], [1175.0, 1175.0, 0.12, 0.4, 0.4]])
 	_sounds["meow"] = _meow(0.0)
 	_sounds["meow2"] = _meow(1.0)
 	_sounds["whistle"] = _whistle()
@@ -148,6 +156,41 @@ func _noise(seconds: float, loudness: float, brightness: float, thump_pitch: flo
 		var envelope := minf(1.0, float(i) / (0.003 * RATE)) * pow(1.0 - t, 2.0)
 		buffer[i] = (hiss + sin(phase) * 0.6) * envelope * loudness
 	return _wav(buffer)
+
+
+## A steady rumble that can be repeated for ever without a seam: the meteor,
+## and the rocket's engine. It has some middle tones as well as low ones, so
+## that small laptop speakers can play it too.
+func rumble() -> AudioStreamWAV:
+	var seconds := 2.0
+	var length := int(seconds * RATE)
+	var blend := int(0.25 * RATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var hiss := PackedFloat32Array()
+	hiss.resize(length + blend)
+	var deep := 0.0
+	var mid := 0.0
+	for i in length + blend:
+		var raw := rng.randf_range(-1.0, 1.0)
+		deep = lerpf(deep, raw, 0.02)
+		mid = lerpf(mid, raw, 0.09)
+		hiss[i] = deep * 3.2 + mid * 1.1
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	for i in length:
+		var t := float(i) / RATE
+		var rough := hiss[i]
+		if i < blend:
+			# The end of the sound melts into its beginning.
+			rough = lerpf(hiss[length + i], hiss[i], float(i) / blend)
+		# Every tone fits a whole number of times into the sound.
+		var tones := sin(TAU * 55.0 * t) * 0.5 + sin(TAU * 82.5 * t) * 0.35 + sin(TAU * 110.0 * t) * 0.25
+		buffer[i] = (rough + tones) * (0.8 + 0.2 * sin(TAU * 3.0 * t)) * 0.42
+	var wav := _wav(buffer)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = length
+	return wav
 
 
 ## A cat's meow: the pitch climbs quickly and then falls away. `shape` 0 to 1

@@ -1,15 +1,43 @@
 extends Node3D
-## A coat rack (naulakko) she can use: it opens the window for changing clothes.
-## Add this as a child of the rack model.
+## The coat rack (naulakko), in the clothes shop and in her home. Everything
+## she owns but is not wearing can be seen on it: jackets on the upper rail,
+## dresses and scarves on the lower one, hats on the shelf on top and boots on
+## the board at the bottom. When she takes something off it appears here, and
+## when she puts it on only an empty hanger is left.
+##
+## □ opens the window for changing clothes. It stands on this node's position
+## and its front is toward -Z.
+
+const Pal := preload("res://scripts/pal.gd")
+const Mat := preload("res://scripts/mat.gd")
+const Build := preload("res://scripts/build.gd")
+const Decor := preload("res://scripts/decor.gd")
+const Items := preload("res://scripts/items.gd")
+const Outfit := preload("res://scripts/outfit.gd")
+
+const WIDTH := 2.5
+const SHELF_HEIGHT := 1.42
+const UPPER_RAIL := 1.26
+const LOWER_RAIL := 0.74
+const BOARD_HEIGHT := 0.14
+
+var _clothes: Node3D
+## What was on the rack last time, so it is only filled again when that changes.
+var _shown := ""
+
 
 func _ready() -> void:
 	add_to_group("interactable")
+	_build()
+	_clothes = Build.pivot(self)
+	Game.changed.connect(_refresh)
+	_refresh()
 
 
 ## A little further than the true distance, so that a shop counter next to the
 ## rack wins when she stands between the two.
 func reach_distance(from: Vector3) -> float:
-	return from.distance_to(global_position) + 0.5
+	return from.distance_to(global_transform * Vector3(0.0, 0.0, -0.3)) + 0.5
 
 
 func prompt() -> String:
@@ -18,3 +46,80 @@ func prompt() -> String:
 
 func interact(_player: Node) -> void:
 	Game.shop_requested.emit("wardrobe")
+
+
+## The ids of everything hanging on the rack now.
+func hanging() -> Array:
+	var ids := []
+	for rack in Items.WARDROBE:
+		for id in Items.clothes_for(rack[1]):
+			if Game.has(id) and not Game.is_wearing(id):
+				ids.append(id)
+	return ids
+
+
+# ------------------------------------------------------------ what is on it
+
+func _refresh() -> void:
+	var now := ""
+	for rack in Items.WARDROBE:
+		for id in Items.clothes_for(rack[1]):
+			if Game.has(id):
+				now += id + ("- " if Game.is_wearing(id) else "+ ")
+	if now == _shown:
+		return
+	_shown = now
+	for child in _clothes.get_children():
+		_clothes.remove_child(child)
+		child.queue_free()
+	# Every piece has its own place, so nothing moves about when one is taken.
+	_fill("jacket", UPPER_RAIL, -1.06, 1.06, true)
+	_fill("dress", LOWER_RAIL, -1.0, 0.2, true)
+	_fill("neck", LOWER_RAIL, 0.55, 1.08, true)
+	_fill("head", SHELF_HEIGHT + 0.02, -1.0, 1.0, false)
+	_fill("feet", BOARD_HEIGHT + 0.02, -1.1, 0.1, false)
+	_fill("back", BOARD_HEIGHT + 0.02, 0.3, 0.75, false)
+
+
+## Puts her clothes for one part of the body side by side from `left` to `right`.
+func _fill(part: String, height: float, left: float, right: float, hangs: bool) -> void:
+	var ids: Array = Items.clothes_for(part)
+	for i in ids.size():
+		if not Game.has(ids[i]):
+			continue
+		var x := lerpf(left, right, (i + 0.5) / ids.size())
+		if hangs:
+			_hanger(Vector3(x, height, 0.0))
+		if Game.is_wearing(ids[i]):
+			continue
+		var piece := Outfit.piece(ids[i])
+		piece.position = Vector3(x, height - (0.08 if hangs else 0.0), 0.0)
+		# Turned a little, as clothes on a rail are, so that nine jackets fit.
+		piece.rotation_degrees.y = 38.0 if part == "jacket" else 0.0
+		_clothes.add_child(piece)
+
+
+func _hanger(at: Vector3) -> void:
+	var hanger := Build.pivot(_clothes, at, Vector3(0.0, 38.0, 0.0))
+	var wood := Mat.pair(Pal.SAND)
+	Build.cylinder(hanger, 0.008, 0.008, 0.07, Mat.pair(Pal.DARK), Vector3(0.0, -0.025, 0.0), Vector3.ZERO, 5)
+	for side in [-1.0, 1.0]:
+		Build.box(hanger, Vector3(0.15, 0.022, 0.022), wood, Vector3(0.065 * side, -0.08, 0.0), Vector3(0.0, 0.0, -22.0 * side))
+	Build.no_shadows(hanger)
+
+
+# ------------------------------------------------------------ the rack itself
+
+func _build() -> void:
+	var dark := Mat.pair(Pal.DARK)
+	var wood := Mat.pair(Pal.WOOD)
+	var half := WIDTH * 0.5
+	for side in [-1.0, 1.0]:
+		Build.cylinder(self, 0.035, 0.035, SHELF_HEIGHT + 0.1, dark, Vector3(half * side, (SHELF_HEIGHT - 0.1) * 0.5, 0.0), Vector3.ZERO, 8)
+		Build.box(self, Vector3(0.07, 0.07, 0.52), dark, Vector3(half * side, 0.035, 0.0))
+		Build.sphere(self, 0.055, Mat.pair(Pal.RED), Vector3(half * side, SHELF_HEIGHT + 0.06, 0.0), Vector3.ONE, 8)
+	for height in [UPPER_RAIL, LOWER_RAIL]:
+		Build.cylinder(self, 0.018, 0.018, WIDTH, dark, Vector3(0.0, height, 0.0), Vector3(0.0, 0.0, 90.0), 6)
+	Build.box(self, Vector3(WIDTH - 0.06, 0.035, 0.42), wood, Vector3(0.0, SHELF_HEIGHT, 0.0))
+	Build.box(self, Vector3(WIDTH - 0.06, 0.035, 0.42), wood, Vector3(0.0, BOARD_HEIGHT, 0.0))
+	Decor.solid_box(self, Vector3(WIDTH + 0.1, 1.7, 0.4), Vector3(0.0, 0.65, 0.0))

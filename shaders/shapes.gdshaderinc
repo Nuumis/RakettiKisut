@@ -13,6 +13,12 @@ uniform float pool_radius[10];
 uniform float pool_bank[10];
 uniform float pool_depth[10];
 
+// A planet that is all sea but for one round island (radius 0 means no sea).
+uniform vec3 island_dir = vec3(0.0, 1.0, 0.0);
+uniform float island_radius = 0.0;
+uniform float sea_slope = 5.0;
+uniform float sea_depth = 2.6;
+
 // The river: straight pieces from a to b; n is the arrow at right angles to both.
 uniform int river_count = 0;
 uniform vec3 river_a[24];
@@ -47,9 +53,13 @@ float river_distance(vec3 d) {
 	return best;
 }
 
-// Distance in metres to the nearest pool's bank top (negative inside the pool).
+// Distance in metres to the nearest pool's bank top or to the sea (negative
+// inside the pool and out at sea).
 float pool_distance(vec3 d) {
 	float best = 1000.0;
+	if (island_radius > 0.0) {
+		best = island_radius - length(d - island_dir) * planet_radius;
+	}
 	for (int i = 0; i < pool_count; i++) {
 		best = min(best, length(d - pool_dir[i]) * planet_radius - pool_radius[i]);
 	}
@@ -59,6 +69,9 @@ float pool_distance(vec3 d) {
 // How far the ground has been scooped out at d, in metres.
 float scoop(vec3 d) {
 	float deepest = 0.0;
+	if (island_radius > 0.0) {
+		deepest = sea_depth * smoothstep(island_radius, island_radius + sea_slope, length(d - island_dir) * planet_radius);
+	}
 	for (int i = 0; i < pool_count; i++) {
 		float from_middle = length(d - pool_dir[i]) * planet_radius;
 		float s = 1.0 - smoothstep(pool_radius[i] - pool_bank[i], pool_radius[i], from_middle);

@@ -38,3 +38,17 @@ static func glow(color: Color) -> StandardMaterial3D:
 	m.albedo_color = color
 	_glow[key] = m
 	return m
+
+
+## The flat colour something two-toned has while it shines by itself (the
+## lollipop). White keeps its own sunlit colour, any other `tint` colours it.
+static func shine(of: ShaderMaterial, tint: Color) -> Material:
+	var lit = of.get_shader_parameter("lit_color")
+	if of.shader != CEL_SHADER or typeof(lit) != TYPE_COLOR:
+		return of
+	if tint == Color.WHITE:
+		return glow(lit)
+	var own: Color = lit.srgb_to_linear()
+	var light := tint.srgb_to_linear()
+	var mixed := Color(own.r * light.r + light.r * 0.25, own.g * light.g + light.g * 0.25, own.b * light.b + light.b * 0.25)
+	return glow(mixed.linear_to_srgb().clamp())

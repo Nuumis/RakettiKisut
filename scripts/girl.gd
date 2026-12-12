@@ -221,6 +221,7 @@ func celebrate() -> void:
 ## Dresses her in exactly these clothes: part of her -> item id (see items.gd).
 func set_outfit(wearing: Dictionary) -> void:
 	Outfit.dress(self, wearing)
+	_rod_back.position.z = 0.26 if wearing.has("back") else 0.135
 	_spread_glow(self)
 
 
@@ -234,8 +235,13 @@ func set_glow(amount: float, tint := Color.WHITE) -> void:
 
 func _spread_glow(node: Node) -> void:
 	if node is GeometryInstance3D:
-		node.set_instance_shader_parameter(&"glow", _glow)
-		node.set_instance_shader_parameter(&"glow_tint", _glow_tint)
+		# While she shines, her things wear a plain bright colour instead of their own material.
+		if node.has_meta("plain"):
+			node.material_override = node.get_meta("plain")
+			node.remove_meta("plain")
+		if _glow > 0.5 and node.material_override is ShaderMaterial:
+			node.set_meta("plain", node.material_override)
+			node.material_override = Mat.shine(node.material_override, _glow_tint)
 	for child in node.get_children():
 		_spread_glow(child)
 

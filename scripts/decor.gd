@@ -195,6 +195,10 @@ const FISH_LOOKS := {
 	"pike": [["5f8f4a", "3f6a32"], ["d9d8a0", "b0ae78"], ["2e5a2a", "1f4220"], ["8f7034", "6b5226"], 1.8],
 	"glowfish": [["7fe0d0", "4fb8a8"], ["e0fff8", "b8e8e0"], [], ["b47fe0", "8a5cb8"], 1.0],
 	"goldfish": [["f2b33d", "cf8e26"], ["fff0a0", "f0d070"], [], ["ee8a3c", "c86a26"], 0.95],
+	"herring": [["8fb4c8", "6488a0"], ["f4f6ee", "cfd8d4"], [], ["6488a0", "466a84"], 0.8],
+	"mackerel": [["3f8fa0", "2a6a7c"], ["eef4e8", "c4d4cc"], ["1f5468", "173f50"], ["2a6a7c", "1f5468"], 1.2],
+	"flounder": [["a8885a", "7e6440"], ["e8d8b0", "c4b088"], [], ["8f6f48", "6b5236"], 0.9],
+	"salmon": [["b8bcc0", "8a9098"], ["f6d4c8", "dcae9e"], [], ["e88a78", "c0604e"], 1.6],
 }
 
 
@@ -221,6 +225,8 @@ static func fish(id := "fish") -> Node3D:
 	for side in [-1.0, 1.0]:
 		Build.sphere(f, 0.017, Mat.glow(Pal.COFFEE), Vector3(0.06 * side, 0.025, -0.115), Vector3.ONE, 6)
 	f.scale = Vector3(1.0, 1.0, float(look[4])) * (0.85 + 0.15 * float(look[4]))
+	if id == "flounder":
+		f.scale *= Vector3(0.5, 1.7, 1.15)  # flat and broad
 	Build.no_shadows(f)
 	return f
 
@@ -271,6 +277,13 @@ static func held(id: String) -> Node3D:
 			Build.box(h, Vector3(0.08, 0.1, 0.26), blue, Vector3(0.0, -0.02, -0.08))
 			Build.cylinder(h, 0.035, 0.035, 0.16, orange, Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 8)
 			Build.box(h, Vector3(0.05, 0.12, 0.06), orange, Vector3(0.0, -0.09, 0.0))
+		"snow_cannon":
+			# Like the blaster, but ice blue, with a wide white mouth.
+			var ice := Mat.cel(Color("8fd3ea"), Color("5f9fc0"))
+			Build.box(h, Vector3(0.09, 0.11, 0.26), ice, Vector3(0.0, -0.02, -0.08))
+			Build.sphere(h, 0.075, Mat.pair(Pal.WHITE), Vector3(0.0, 0.07, -0.05), Vector3.ONE, 9)
+			Build.cylinder(h, 0.04, 0.065, 0.18, Mat.pair(Pal.WHITE), Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 10)
+			Build.box(h, Vector3(0.05, 0.12, 0.06), Mat.cel(Color("4a8fd0"), Color("2f6aa0")), Vector3(0.0, -0.09, 0.0))
 		"lollipop":
 			Build.cylinder(h, 0.006, 0.006, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 5)
 			Build.cylinder(h, 0.05, 0.05, 0.02, Mat.pair(Pal.RED), Vector3(0.0, 0.07, 0.0), Vector3(90.0, 0.0, 0.0), 10)

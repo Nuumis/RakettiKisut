@@ -4,7 +4,8 @@ extends StaticBody3D
 ##
 ## A place on the planet is described by a direction: an arrow of length 1
 ## pointing from the planet's centre out to that place. The centre of the
-## planet is the centre of the world (0, 0, 0).
+## planet she is on is the centre of everything (0, 0, 0); see space.gd for how
+## the other planets wait their turn.
 ##
 ## The shape of the ground is one sum, height(): a smooth ball, plus rolling
 ## hills away from the towns, minus whatever has been scooped out for the pond,
@@ -27,6 +28,8 @@ const MAX_RIVER := 24
 const MAX_POOLS := 10
 const MAX_PLAZAS := 4
 const PATH_HALF_WIDTH := 0.8
+## How wide the slope from an island's beach down to the sea bed is, in metres.
+const SEA_SLOPE := 5.0
 
 # ---- Set all of these before adding the planet to the world. ----
 
@@ -40,7 +43,19 @@ var plaza_south := Vector3.BACK
 ## Everywhere else there are rolling hills.
 var flat_spots: Array = []
 
-## The fishing pond: where, how far from its middle to the top of its bank, and how deep.
+## Which hills this planet has, and how high the highest are, in metres.
+var hill_seed := 11
+var hill_height := 2.6
+
+## A planet can be all sea except for one round island. Give the island's
+## middle, how far from it the beach begins to slope into the sea (0 means there
+## is no sea), and how deep the sea is.
+var island_dir := Vector3.UP
+var island_radius := 0.0
+var sea_depth := 2.6
+
+## The fishing pond: where, how far from its middle to the top of its bank, and
+## how deep. Radius 0 means there is no pond.
 var pond_dir := Vector3.UP
 var pond_radius := 5.6
 var pond_depth := 1.5
@@ -61,6 +76,9 @@ var river_depth := 1.1
 ## Leave it at zero for no track. `track_start` is the place on it where angle 0 is.
 var track_axis := Vector3.ZERO
 var track_start := Vector3.UP
+## The same for a second line that runs high above the ground (bridge_train.gd).
+var high_axis := Vector3.ZERO
+var high_start := Vector3.UP
 ## Half the width of the flat strip the track runs on.
 var track_half_width := 2.4
 
@@ -76,12 +94,14 @@ var _wet_reach := -1.0         # as a cosine; -1 means "anywhere"
 var _paths: Array = []    # [a, b, n]
 var _plazas: Array = []   # [direction, radius]
 var _ripple_age := 100.0
+## The waves on the sea, if there are any (waves.gd).
+var waves: Node3D
 
 
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
-	_noise.seed = 11
+	_noise.seed = hill_seed
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
 	_noise.fractal_octaves = 2
@@ -116,6 +136,8 @@ func scoop(dir: Vector3) -> float:
 	if dir.dot(_wet_centre) < _wet_reach:
 		return 0.0
 	var deepest := 0.0
+	if island_radius > 0.0:
+		deepest = sea_depth * smoothstep(island_radius, island_radius + SEA_SLOPE, (dir - island_dir).length() * RADIUS)
 	for pool in _pools:
 		var centre: Vector3 = pool[0]
 		var radius: float = pool[1]
@@ -141,6 +163,8 @@ func water_kind(dir: Vector3) -> String:
 		var radius: float = pool[1]
 		if (dir - pool[0]).length() * RADIUS < radius:
 			return pool[4]
+	if island_radius > 0.0:
+		return "sea"
 	var best := 1000.0
 	var kind := ""
 	for i in _river.size():
@@ -155,6 +179,11 @@ func water_kind(dir: Vector3) -> String:
 ## How deep the water is here, in metres. Zero means dry land.
 func water_depth(dir: Vector3) -> float:
 	return maxf(0.0, scoop(dir) - WATER_DROP)
+
+
+## How high the waves lift the water above its usual level at `dir`, in metres.
+func swell(dir: Vector3) -> float:
+	return waves.swell(dir) if waves != null else 0.0
 
 
 func is_water(dir: Vector3) -> bool:
@@ -175,6 +204,8 @@ func bank_distance(dir: Vector3) -> float:
 	var best := 1000.0
 	if dir.dot(_wet_centre) < _wet_reach:
 		return best
+	if island_radius > 0.0:
+		best = island_radius - (dir - island_dir).length() * RADIUS
 	for pool in _pools:
 		var radius: float = pool[1]
 		best = minf(best, (dir - pool[0]).length() * RADIUS - radius)
@@ -188,6 +219,11 @@ func track_distance(dir: Vector3) -> float:
 	if track_axis == Vector3.ZERO:
 		return 1000.0
 	return absf(dir.dot(track_axis)) * RADIUS
+
+
+## Distance in metres to the place right under the high line (1000 if there is none).
+func high_distance(dir: Vector3) -> float:
+	return absf(dir.dot(high_axis)) * RADIUS if high_axis != Vector3.ZERO else 1000.0
 
 
 ## The place on the track at `angle` radians along it from track_start, going east.
@@ -329,6 +365,12 @@ func _hills(dir: Vector3) -> float:
 		keep = minf(keep, smoothstep(track_half_width, track_half_width + 7.0, track_distance(dir)))
 		if keep <= 0.0:
 			return 0.0
+	if high_axis != Vector3.ZERO:
+		keep = minf(keep, lerpf(0.35, 1.0, smoothstep(1.0, 9.0, high_distance(dir))))  # only low hills under the bridge
+	if island_radius > 0.0:
+		keep = minf(keep, 1.0 - smoothstep(island_radius - 8.0, island_radius, (dir - island_dir).length() * RADIUS))
+		if keep <= 0.0:
+			return 0.0
 	if dir.dot(_wet_centre) >= _wet_reach:
 		for pool in _pools:
 			var radius: float = pool[1]
@@ -338,13 +380,14 @@ func _hills(dir: Vector3) -> float:
 		if keep <= 0.0:
 			return 0.0
 	var n := _noise.get_noise_3dv(dir * 2.4) * 0.5 + 0.5
-	return keep * n * n * 2.6
+	return keep * n * n * hill_height
 
 
 ## Gathers the pond, the other pools and the river into the lists the sums use.
 func _prepare_water() -> void:
 	_pools.clear()
-	_pools.append([pond_dir, pond_radius, minf(3.0, pond_radius * 0.55), pond_depth, "pond"])
+	if pond_radius > 0.0:
+		_pools.append([pond_dir, pond_radius, minf(3.0, pond_radius * 0.55), pond_depth, "pond"])
 	for pool in extra_pools:
 		if _pools.size() >= MAX_POOLS:
 			push_warning("Too many pools; only the first %d exist." % MAX_POOLS)
@@ -382,6 +425,8 @@ func _prepare_water() -> void:
 	for place in all_water:
 		widest = maxf(widest, _wet_centre.angle_to(place))
 	_wet_reach = cos(minf(PI, widest + 20.0 / RADIUS))
+	if island_radius > 0.0:
+		_wet_reach = -1.0
 
 
 func _build_ground() -> void:
@@ -532,6 +577,10 @@ func _share_shapes(material: ShaderMaterial) -> void:
 		n_list.append(Vector3.RIGHT)
 	material.set_shader_parameter("planet_radius", RADIUS)
 	material.set_shader_parameter("water_drop", WATER_DROP)
+	material.set_shader_parameter("island_dir", island_dir)
+	material.set_shader_parameter("island_radius", island_radius)
+	material.set_shader_parameter("sea_slope", SEA_SLOPE)
+	material.set_shader_parameter("sea_depth", sea_depth)
 	material.set_shader_parameter("pool_count", _pools.size())
 	material.set_shader_parameter("pool_dir", pool_dirs)
 	material.set_shader_parameter("pool_radius", pool_radii)

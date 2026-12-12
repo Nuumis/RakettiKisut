@@ -108,6 +108,8 @@ func _add_leaf(spot: Vector3, size: float, rng: RandomNumberGenerator, by_night:
 			Build.sphere(leaf, 0.11, petal, at + Vector3(cos(a) * 0.1, 0.04, sin(a) * 0.1), Vector3(1.0, 0.5, 0.6), 6)
 		Build.sphere(leaf, 0.07, Mat.pair(Pal.YELLOW), at + Vector3(0.0, 0.08, 0.0), Vector3.ONE, 6)
 
+	Build.bake(leaf)
+
 	var body := StaticBody3D.new()
 	body.add_to_group("trampoline")
 	body.set_meta("bounce", BOUNCE)

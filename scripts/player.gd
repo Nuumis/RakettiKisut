@@ -9,6 +9,7 @@ const Fishing := preload("res://scripts/fishing.gd")
 const Girl := preload("res://scripts/girl.gd")
 const Items := preload("res://scripts/items.gd")
 const Clone := preload("res://scripts/clone.gd")
+const Jetpack := preload("res://scripts/jetpack.gd")
 
 ## How many copies of her (or of a cat) a magic banana makes.
 const COPIES := 3
@@ -47,14 +48,20 @@ var planet: Planet
 var rig: CameraRig
 var fishing: Fishing
 var girl: Girl
+var jetpack: Jetpack
 ## The way she is facing, as an arrow along the ground.
 var facing := Vector3.FORWARD
 
 ## True while she is sitting on something that carries her (the train).
 var riding := false
+## The boat she is sitting in, if any (boat.gd). She can fish from it.
+var boat: Node3D
+## True until her next step after launch(). While she rides, the engine still
+## remembers the floor she stood on before, and that must not stop the launch.
+var _thrown := false
 ## True while she is floating in deep water.
 var swimming := false
-## True while she is inside her home (a room deep under the ground, see home.gd).
+## True while she is inside her home (a room high above the house, see home.gd).
 var indoors := false
 ## 1 where it is day and 0 where it is night, set by world.gd. Her lollipop
 ## glow is turned down by day, when it would only wash the ground out.
@@ -65,10 +72,14 @@ var _wobble_time := 0.0
 var _fall_speed := 0.0
 var _push := Vector3.ZERO
 
+## The rocket, while she is inside flying it (rocket.gd).
+var _craft: Node3D
 var _seat: Node3D
 var _air_time := 0.0
 var _since_step := 0.0
 var _home := Transform3D.IDENTITY
+var _under := 0.0           # how long she has been stuck under the ground
+var _lift := 2.5            # how high above the ground she is put then
 var _may_walk_off := false
 
 
@@ -100,6 +111,11 @@ func _ready() -> void:
 	_glow_light.visible = false
 	add_child(_glow_light)
 
+	jetpack = Jetpack.new()
+	jetpack.name = "Jetpack"
+	jetpack.player = self
+	add_child(jetpack)
+
 	Game.changed.connect(_refresh_outfit)
 	Game.effects_changed.connect(_refresh_effects)
 	_refresh_outfit()
@@ -114,6 +130,11 @@ func place(dir: Vector3, toward: Vector3) -> void:
 	_home = global_transform
 	facing = -global_basis.z
 	velocity = Vector3.ZERO
+	if _seat != null:
+		_seat = null
+		boat = null
+		riding = false
+		girl.sit(false)
 	girl.global_basis = global_basis
 	if fishing.is_active():
 		fishing.stop()
@@ -127,7 +148,10 @@ func board(seat: Node3D) -> void:
 	if fishing.is_active():
 		fishing.stop()
 	_seat = seat
+	boat = null
 	riding = true
+	swimming = false  # she may climb into a boat from the water
+	girl.swim(false)
 	velocity = Vector3.ZERO
 	girl.sit(true)
 
@@ -136,9 +160,11 @@ func board(seat: Node3D) -> void:
 ## swing letting go, the end of a slide). She lands wherever that takes her.
 func launch(speed: Vector3) -> void:
 	_seat = null
+	boat = null
 	riding = false
 	girl.sit(false)
 	velocity = speed
+	_thrown = true
 	_air_time = COYOTE_TIME
 	var up := global_position.normalized()
 	var ahead := speed - up * speed.dot(up)
@@ -166,9 +192,30 @@ func _bounciness() -> float:
 	return 0.0
 
 
+## She climbs into the rocket or the sled and steers it herself: from now on
+## `craft` moves her, until it calls step_out().
+func pilot(craft: Node3D, seat: Node3D) -> void:
+	board(seat)
+	_craft = craft
+	swimming = false
+	jetpack.burning = false  # lift() is not asked again before she steps out
+	girl.visible = false
+
+
+## She climbs out of the rocket or the sled onto the ground at `dir`, facing the place
+## `toward`. Unlike place(), this leaves the camera to glide over to her.
+func step_out(dir: Vector3, toward: Vector3) -> void:
+	_craft = null
+	leave(dir, toward)
+	girl.visible = true
+	girl.celebrate()
+	_home = global_transform
+
+
 ## Gets her up again and stands her on the ground at `dir`, facing the place `toward`.
 func leave(dir: Vector3, toward: Vector3) -> void:
 	_seat = null
+	boat = null
 	riding = false
 	girl.sit(false)
 	var up := dir.normalized()
@@ -186,6 +233,7 @@ func _ride(delta: float) -> void:
 		return
 	global_transform = _seat.global_transform.orthonormalized()
 	facing = -global_basis.z
+	jetpack.lift(delta, 0.0, false, false)
 	girl.global_basis = global_basis
 	girl.speed = 0.0
 	girl.on_floor = true
@@ -204,6 +252,9 @@ func face_toward(dir: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _craft != null:
+		_craft.call("fly", delta)
+		return
 	if riding:
 		_ride(delta)
 		return
@@ -246,8 +297,13 @@ func _physics_process(delta: float) -> void:
 	var depth := planet.water_depth(up)
 	var feet := global_position.length()
 	var float_feet := Planet.WATER_LEVEL - FLOAT_DEPTH
+	if depth > FLOAT_DEPTH:
+		float_feet += planet.swell(up)
 	var was_swimming := swimming
-	swimming = depth > FLOAT_DEPTH and feet < float_feet + 0.35
+	# A burning jetpack lifts her out of the water.
+	swimming = depth > FLOAT_DEPTH and feet < float_feet + 0.35 and not jetpack.burning
+	if was_swimming and not swimming and jetpack.burning:
+		_air_time = COYOTE_TIME  # she is in the air from now on, or the jetpack would stop at once
 	var wading := not swimming and depth > 0.05 and feet < Planet.WATER_LEVEL
 	if swimming and fishing.is_active():
 		fishing.stop()
@@ -274,7 +330,7 @@ func _physics_process(delta: float) -> void:
 			planet.splash(global_position)
 		rising = clampf((float_feet - feet) * 6.0, -2.5, 2.5)
 		_air_time = 0.0
-	elif is_on_floor() and _on_trampoline():
+	elif not _thrown and is_on_floor() and _on_trampoline():
 		# Boing! The harder she lands, the higher she goes; pressing jump as she
 		# lands sends her higher still.
 		var springy := _bounciness()
@@ -287,13 +343,14 @@ func _physics_process(delta: float) -> void:
 		grounded = false
 		girl.jump()
 		Sfx.play("jump", -6.0, 1.35)
-	elif is_on_floor():
+	elif not _thrown and is_on_floor():
 		# A gentle push into the ground. With exactly zero, rounding sometimes
 		# makes the engine think she is rising, and then it lets go of the floor.
 		rising = -STICK_SPEED
 	else:
 		rising -= GRAVITY * delta
 		_fall_speed = maxf(0.0, -rising)
+	_thrown = false
 	if grounded and not swimming and not blocked and not fishing.is_active() \
 			and Input.is_action_just_pressed("jump"):
 		# Soda makes her jump higher for a while.
@@ -301,6 +358,8 @@ func _physics_process(delta: float) -> void:
 		_air_time = COYOTE_TIME
 		girl.jump()
 		Sfx.play("jump", -4.0)
+	rising = jetpack.lift(delta, rising, not grounded or swimming, not blocked and not fishing.is_active()
+			and Input.is_action_pressed("jump"))
 	velocity = along + up * rising
 	if _push != Vector3.ZERO:
 		# Something shoved her (the train): she keeps that speed and slows down
@@ -349,6 +408,21 @@ func _physics_process(delta: float) -> void:
 		global_transform = _home
 		velocity = Vector3.ZERO
 		rig.snap_to(self)
+	elif not indoors:
+		# Squeezed under the ground, by a rock for example: put her on top of it.
+		var ground := planet.height(global_position.normalized())
+		if from_centre > ground - 0.9:
+			_under = 0.0
+			if from_centre > ground - 0.1 and is_on_floor():
+				_lift = 2.5
+		else:
+			_under += delta
+			if _under > 0.3:
+				_under = 0.0
+				global_position = global_position.normalized() * (ground + _lift)
+				_lift = minf(_lift + 1.5, 10.0)
+				velocity = Vector3.ZERO
+				rig.snap_to(self)
 
 	rig.follow(delta)
 	# When a wall pushes the camera right up to her, hide her so the view is not full of hair.
@@ -363,6 +437,8 @@ func _use_things(blocked: bool) -> void:
 	var nearest: Node = null
 	var nearest_distance := REACH
 	for thing in get_tree().get_nodes_in_group("interactable"):
+		if not thing.can_process():
+			continue  # it is on another planet, which is standing still
 		var distance: float = thing.reach_distance(global_position)
 		if distance < nearest_distance:
 			nearest_distance = distance
@@ -389,6 +465,7 @@ func _use_things(blocked: bool) -> void:
 	for i in mini(carrying.size(), Controls.SLOT_KEYS.size()):
 		if Input.is_action_just_pressed("slot_%d" % (i + 1)):
 			Game.bar_index = i
+			Game.changed.emit()  # the bar and her hand show the new choice
 			_use_item(carrying[i])
 	if Input.is_action_just_pressed("eat"):
 		var chosen := Game.bar_selected()
@@ -414,6 +491,11 @@ func _use_item(id: String) -> void:
 	if item.get("tool", false):
 		_fire()
 		return
+	if indoors and item.get("use", "") == "clones":
+		# The copies need a planet to run about on.
+		Sfx.play("nope")
+		Game.toast.emit("Syö taikabanaani ulkona!")
+		return
 	var kind := Game.consume(id)
 	match kind:
 		"":
@@ -434,7 +516,7 @@ func _use_item(id: String) -> void:
 	Game.toast.emit(item["used"])
 
 
-## Shoots the foam blaster, if there is one in the world to do the shooting.
+## Shoots the toy blaster, if there is one in the world to do the shooting.
 func _fire() -> void:
 	for blaster in get_tree().get_nodes_in_group("blaster"):
 		blaster.call("fire")

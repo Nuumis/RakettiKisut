@@ -43,11 +43,13 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		Build.sphere(_head, 0.06, pale, Vector3(0.045 * side, -0.05, -0.16), Vector3(1.0, 0.8, 0.7), 8)
 		var eye := Build.sphere(_head, 0.027, dark, Vector3(0.075 * side, 0.03, -0.172), Vector3(1.0, 1.2, 0.5), 8)
+		eye.set_meta("keep", true)  # it blinks
 		_eyes.append(eye)
 		var ear := Build.pivot(_head, Vector3(0.1 * side, 0.14, 0.0), Vector3(0.0, 0.0, -18.0 * side))
 		Build.cylinder(ear, 0.0, 0.075, 0.15, coat, Vector3(0.0, 0.065, 0.0), Vector3.ZERO, 8)
 		Build.cylinder(ear, 0.0, 0.045, 0.1, pink, Vector3(0.0, 0.05, -0.028), Vector3.ZERO, 8)
 		_ears.append(ear)
+	Build.bake(self)
 
 
 func _process(delta: float) -> void:

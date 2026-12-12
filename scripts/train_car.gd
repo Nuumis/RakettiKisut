@@ -44,6 +44,9 @@ const PLANKS := [Color("b5835a"), Color("875a3c")]
 
 ## ENGINE or WAGON.
 var kind := ENGINE
+## The main colour, and the driver's fur and belly.
+var paint: Array = Pal.RED
+var driver_coat := [Pal.GREY, Pal.WHITE]
 ## Who the engine's driver (a cat) watches when they come near: the girl.
 var watch: Node3D
 ## Wagon only: the spot on the bench where she sits. Its -Z is the way she faces.
@@ -116,7 +119,7 @@ func set_solid(on: bool) -> void:
 # ------------------------------------------------------------ the engine
 
 func _build_engine() -> void:
-	var red := Mat.pair(Pal.RED)
+	var red := Mat.pair(paint)
 	var cream := Mat.pair(Pal.CREAM)
 	var dark := Mat.pair(Pal.DARK)
 	var brass := Mat.pair(BRASS)
@@ -158,8 +161,8 @@ func _build_engine() -> void:
 
 	# The driver: a cat, who turns to look at her when she is near.
 	var driver := Cat.new()
-	driver.fur = Pal.GREY
-	driver.belly = Pal.WHITE
+	driver.fur = driver_coat[0]
+	driver.belly = driver_coat[1]
 	driver.look_target = watch
 	driver.position = Vector3(0.0, 0.93, 0.8)
 	_body.add_child(driver)
@@ -206,6 +209,7 @@ func _make_smoke() -> CPUParticles3D:
 	smoke.amount = 9
 	smoke.lifetime = 1.9
 	smoke.local_coords = false
+	smoke.add_to_group("loose_smoke")
 	smoke.emitting = false
 	smoke.direction = Vector3.UP
 	smoke.spread = 14.0
@@ -224,7 +228,7 @@ func _make_smoke() -> CPUParticles3D:
 # ------------------------------------------------------------ the wagon
 
 func _build_wagon() -> void:
-	var red := Mat.pair(Pal.RED)
+	var red := Mat.pair(paint)
 	var cream := Mat.pair(Pal.CREAM)
 	var dark := Mat.pair(Pal.DARK)
 	var brass := Mat.pair(BRASS)
@@ -291,7 +295,7 @@ func _add_wheel(at: Vector3, radius: float) -> void:
 	# The red middle, and two pale bars across it so that you can see the wheel
 	# turning. The dark rim already casts the wheel's whole shadow.
 	for part: MeshInstance3D in [
-		Build.cylinder(hub, radius * 0.78, radius * 0.78, 0.11, Mat.pair(Pal.RED), Vector3.ZERO, across, 12),
+		Build.cylinder(hub, radius * 0.78, radius * 0.78, 0.11, Mat.pair(paint), Vector3.ZERO, across, 12),
 		Build.box(hub, Vector3(0.125, radius * 1.5, 0.05), Mat.pair(Pal.CREAM)),
 		Build.box(hub, Vector3(0.125, 0.05, radius * 1.5), Mat.pair(Pal.CREAM)),
 	]:

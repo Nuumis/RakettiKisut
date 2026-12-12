@@ -2,15 +2,17 @@ extends Control
 ## The root of the game. It draws the 3D world small and scales it up with
 ## hard-edged pixels (the chunky look), while menus and text on top stay sharp.
 
+const Space := preload("res://scripts/space.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Title := preload("res://scripts/title.gd")
-const WorldTwo := preload("res://scripts/world_two.gd")
 
 ## Roughly how many rows of big pixels the 3D picture has. Lower is chunkier;
 ## set it very high (say 4000) to switch the chunky look off.
 const TARGET_ROWS := 400
 
+## All the planets and everything on them, and the first planet.
+var space: Space
 var world: World
 var hud: Hud
 
@@ -20,7 +22,8 @@ var _picture: TextureRect
 
 func _ready() -> void:
 	# A person playing gets a window that fills the screen; tests keep a small one.
-	if not Controls.testing:
+	# (When she comes back here to change the save slot, a full screen stays full.)
+	if not Controls.testing and not Controls.in_browser and get_window().mode == Window.MODE_WINDOWED:
 		get_window().mode = Window.MODE_MAXIMIZED
 	# Without this the window title ends in "(DEBUG)" when started from the editor program.
 	DisplayServer.window_set_title("RakettiKisut")
@@ -29,8 +32,11 @@ func _ready() -> void:
 		Controls.release()
 		var title := Title.new()
 		title.name = "Title"
+		title.straight_to_slots = OS.get_cmdline_user_args().has("--title=slots")
 		add_child(title)
 		title.chosen.connect(func(which: int) -> void:
+			if Controls.in_browser:
+				Controls.capture()  # a browser only gives the mouse right after a click
 			title.queue_free()
 			Game.choose_slot(which)
 			_start_game())
@@ -40,6 +46,7 @@ func _ready() -> void:
 
 ## Builds the world and everything on screen, for the chosen save slot.
 func _start_game() -> void:
+	var started := Time.get_ticks_msec()
 	_world_view = SubViewport.new()
 	_world_view.name = "WorldView"
 	_world_view.own_world_3d = true
@@ -56,10 +63,10 @@ func _start_game() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
 
-	# Planet 2 is where the fixed rocket flies to (see flight.gd).
-	world = WorldTwo.new() if int(Game.extra.get("planet", 1)) == 2 else World.new()
-	world.name = "World"
-	_world_view.add_child(world)
+	space = Space.new()
+	space.name = "Space"
+	_world_view.add_child(space)
+	world = space.home
 
 	hud = Hud.new()
 	hud.name = "Hud"
@@ -68,6 +75,8 @@ func _start_game() -> void:
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
 	Controls.capture()
+	if Controls.testing:
+		print("built in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 
 
 ## Sizes the small 3D picture so that every one of its pixels covers a whole

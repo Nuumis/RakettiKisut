@@ -20,6 +20,8 @@ const MOST := 999999
 const SLOTS := 3
 ## The one save file of the very first version, which becomes slot 1.
 const OLD_SAVE := "user://save.json"
+const OLD_SAVE_MOVED := "user://save_moved.txt"
+const SAVE_FAILED := "Tallennus ei onnistunut. Levy voi olla täynnä."
 
 ## Which slot is being played (0, 1 or 2), or -1 before one has been chosen on
 ## the start screen.
@@ -28,6 +30,9 @@ var slot := -1
 var save_path := "user://slot1.json"
 ## The start of every slot's file name. Tests use a different one.
 var slot_prefix := "user://slot"
+## Fingerprint of the save file as this window last read or wrote it: "" = not
+## watched (tests), "none" = there was no file. See _claim().
+var _known := ""
 
 var coins := START_COINS
 var counts := {}   # item id -> how many, for things that stack (fish, candy)
@@ -39,7 +44,12 @@ var extra := {}
 ## What is working on her right now: "jump" (soda) or "glow" (lollipop) -> seconds left.
 var effects := {}
 ## Which slot of the action bar is chosen (an index into the items she carries).
-var bar_index := 0
+var bar_index := 0:
+	set(value):
+		bar_index = value
+		_bar_id = ""  # a new choice: bar_selected() looks up what is there
+## What is in the chosen slot, so that the choice stays on it when other things come and go.
+var _bar_id := ""
 
 ## True while a shop window or the pause menu is open.
 var ui_open := false
@@ -56,7 +66,7 @@ func _ready() -> void:
 		var word: String = arg
 		if word == "--nosave":
 			save_enabled = false
-			if not OS.get_cmdline_user_args().has("--title"):
+			if not "\n".join(OS.get_cmdline_user_args()).contains("--title"):
 				slot = 0
 		elif word.begins_with("--planet="):
 			extra["planet"] = int(word.substr(9))
@@ -75,6 +85,7 @@ func choose_slot(which: int) -> void:
 	save_path = slot_path(which)
 	_start_fresh()
 	load_game()
+	_claim()
 	changed.emit()
 	effects_changed.emit()
 
@@ -88,13 +99,15 @@ func slot_path(which: int) -> String:
 func slot_summary(which: int) -> Dictionary:
 	var data = _read(slot_path(which))
 	if data == null:
+		data = _read(slot_path(which) + ".tmp")
+	if data == null:
 		data = _read(slot_path(which) + ".bak")
 	return data if data != null else {}
 
 
 ## Empties a save slot for good (with its backup).
 func delete_slot(which: int) -> void:
-	for ending in ["", ".bak", ".tmp", ".broken"]:
+	for ending in ["", ".bak", ".tmp", ".broken", ".open"]:
 		var path: String = slot_path(which) + ending
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -112,9 +125,21 @@ func _start_fresh() -> void:
 
 ## The first version kept one save.json; a copy of it becomes slot 1, so
 ## nothing is lost. The original stays, so the old version still finds it.
+## This is done only once: if she empties slot 1 later, it stays empty.
 func _move_old_save() -> void:
-	if FileAccess.file_exists(OLD_SAVE) and not FileAccess.file_exists(slot_path(0)):
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(OLD_SAVE), ProjectSettings.globalize_path(slot_path(0)))
+	if not FileAccess.file_exists(OLD_SAVE) or FileAccess.file_exists(OLD_SAVE_MOVED):
+		return
+	if not FileAccess.file_exists(slot_path(0)) and not FileAccess.file_exists(slot_path(0) + ".bak"):
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(OLD_SAVE), ProjectSettings.globalize_path(slot_path(0))) != OK:
+			return  # try again at the next start
+	var mark := FileAccess.open(OLD_SAVE_MOVED, FileAccess.WRITE)
+	if mark != null:
+		mark.store_string("save.json was copied to slot 1")
+
+
+## "1 kolikko", "5 kolikkoa".
+func coins_text(amount: int) -> String:
+	return "1 kolikko" if amount == 1 else "%d kolikkoa" % amount
 
 
 func count(id: String) -> int:
@@ -200,6 +225,12 @@ func take_off(id: String) -> void:
 	_touch()
 
 
+## True while the thing chosen in the action bar is for shooting with (the toy
+## blaster or the snow cannon).
+func holding_tool() -> bool:
+	return Items.ITEMS.get(bar_selected(), {}).get("tool", false)
+
+
 ## The ids in the action bar right now: everything in Items.BAR she has at least one of.
 func bar_items() -> Array:
 	var list := []
@@ -215,8 +246,12 @@ func bar_selected() -> String:
 	var list := bar_items()
 	if list.is_empty():
 		return ""
-	bar_index = posmod(bar_index, list.size())
-	return list[bar_index]
+	var at := list.find(_bar_id)
+	if at < 0:
+		at = posmod(bar_index, list.size())
+	bar_index = at
+	_bar_id = list[at]  # (after bar_index, whose setter empties it)
+	return _bar_id
 
 
 ## Moves the choice in the action bar one step left (-1) or right (+1).
@@ -224,6 +259,7 @@ func bar_step(by: int) -> void:
 	var list := bar_items()
 	if list.is_empty():
 		return
+	bar_selected()  # brings bar_index up to date with what she carries now
 	bar_index = posmod(bar_index + by, list.size())
 	changed.emit()
 
@@ -384,15 +420,23 @@ func _touch() -> void:
 	save_game()
 
 
-func save_game() -> void:
+## Saves. If that does not work it says why on the screen, and gives false.
+func save_game() -> bool:
 	if not save_enabled:
-		return
+		return true
+	# (A message about saving comes after whatever the game itself has just said,
+	# so that it is the one that stays on the screen.)
+	if _open_elsewhere():
+		# The game has been started twice, and the other window is the newer one.
+		toast.emit.call_deferred("Tätä peliä on pelattu toisessa ikkunassa. Sulje tämä ikkuna.")
+		return false
 	# Write a fresh file beside the save, then swap it in and keep the old save
 	# as a backup. A power cut in the middle can then never leave her with nothing.
 	var fresh := save_path + ".tmp"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null:
-		return
+		toast.emit.call_deferred(SAVE_FAILED)
+		return false
 	file.store_string(JSON.stringify({
 		"version": SAVE_VERSION,
 		"coins": coins,
@@ -403,9 +447,37 @@ func save_game() -> void:
 		"saved_at": _today(),
 	}))
 	file.close()
-	if FileAccess.file_exists(save_path):
-		_move(save_path, save_path + ".bak")
-	_move(fresh, save_path)
+	# On a full disk the file is cut short without a word: read it back before
+	# it takes the place of the good one.
+	if _read(fresh) == null:
+		toast.emit.call_deferred(SAVE_FAILED)
+		return false
+	var stamp := FileAccess.get_md5(fresh)
+	# If the old save cannot be moved aside it must stay where it is.
+	if FileAccess.file_exists(save_path) and not _move(save_path, save_path + ".bak"):
+		toast.emit.call_deferred(SAVE_FAILED)
+		return false
+	if not _move(fresh, save_path):
+		toast.emit.call_deferred(SAVE_FAILED)  # the new save waits in .tmp, and load_game() finds it there
+		return false
+	if _known != "":
+		_known = stamp
+	return true
+
+
+## Remembers what the save holds now. If it later holds something else, another
+## window has played this slot, and this one stops saving old things over it.
+func _claim() -> void:
+	_known = ""
+	if save_enabled:
+		_known = FileAccess.get_md5(save_path) if FileAccess.file_exists(save_path) else "none"
+
+
+func _open_elsewhere() -> bool:
+	if _known == "" or not FileAccess.file_exists(save_path):
+		return false
+	var now := FileAccess.get_md5(save_path)
+	return now != "" and now != _known
 
 
 ## The date and time now, the Finnish way: "29.11.2026 klo 16.40".
@@ -423,7 +495,9 @@ func load_game() -> void:
 		# at rather than overwritten, and the backup is used instead.
 		if FileAccess.file_exists(save_path):
 			_move(save_path, save_path + ".broken")
-		data = _read(save_path + ".bak")
+		data = _read(save_path + ".tmp")
+		if data == null:
+			data = _read(save_path + ".bak")
 	if data == null:
 		return
 	coins = _whole(data.get("coins"), START_COINS)
@@ -470,9 +544,17 @@ func _whole(value: Variant, fallback: int) -> int:
 	return int(clampf(float(value), 0.0, float(MOST)))
 
 
-## Renames a file, replacing whatever was at the new name.
-func _move(from: String, to: String) -> void:
+## Renames a file, replacing whatever was at the new name. A virus scanner may
+## hold a fresh file for a moment, so it tries a few times. False if it did not work.
+func _move(from: String, to: String) -> bool:
+	var source := ProjectSettings.globalize_path(from)
 	var target := ProjectSettings.globalize_path(to)
-	if FileAccess.file_exists(to):
-		DirAccess.remove_absolute(target)
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(from), target)
+	for attempt in 10:
+		if attempt > 0:
+			OS.delay_msec(20)
+		if FileAccess.file_exists(to):
+			DirAccess.remove_absolute(target)
+		if DirAccess.rename_absolute(source, target) == OK:
+			return true
+	return false
+

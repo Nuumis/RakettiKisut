@@ -22,18 +22,19 @@ extends RefCounted
 ##   cooks_into  what it turns into on the campfire
 ##
 ## Clothes also have:
-##   wear    which part of her it goes on: "jacket", "head", "neck", "dress" or "feet"
+##   wear    which part of her it goes on: "jacket", "head", "neck", "dress", "feet" or "back"
+##   gift    true = not sold in the clothes shop: she gets it on some planet
 ##   style   which shape outfit.gd builds for it
 ##   color, trim   names of colour pairs in pal.gd
 
 ## Everything that can go in the action bar, in order. The bar shows the ones
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
 ## the chosen one, and the number keys use slot 1, 2, 3 ... straight away.
-const BAR := ["blaster", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
+const BAR := ["blaster", "snow_cannon", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
 		"cooked_false_chanterelle", "magic_mushroom", "soda", "lollipop", "banana"]
 
 ## The racks of the clothes shop: [heading, part of her it goes on].
-const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Mekot", "dress"], ["Kengät", "feet"]]
+const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Mekot", "dress"], ["Kengät", "feet"], ["Reput", "back"]]
 
 const ITEMS := {
 	"candy": {
@@ -73,15 +74,24 @@ const ITEMS := {
 		"use": "clones",
 		"seconds": 30.0,
 	},
-	# The foam blaster: chosen in the action bar, △ (or R2, or a mouse click) shoots.
+	# The toy blaster: chosen in the action bar, △ (or R2, or a mouse click) shoots.
 	"blaster": {
-		"name": "Vaahtopyssy",
-		"desc": "Ampuu pehmeitä vaahtonuolia.",
-		"bought": "Ostit vaahtopyssyn! Valitse se ja ammu △:lla.",
+		"name": "Lelupyssy",
+		"desc": "Ampuu pehmeitä nuolia.",
+		"bought": "Ostit lelupyssyn! Valitse se ja ammu △:lla.",
 		"price": 25,
 		"stack": false,
 		"tool": true,
 	},
+	# The prize of the sled race (race_quest.gd): it is used just like the toy blaster.
+	"snow_cannon": {
+		"name": "Lumitykki",
+		"desc": "Ampuu lumipalloja.",
+		"stack": false,
+		"tool": true,
+	},
+	# From the seal on the water planet (bubble_quest.gd). □ while swimming gets it out.
+	"surfboard": {"name": "Surffilauta", "desc": "Aalloille!", "stack": false, "story": true},
 	# Story things: kept until they are put where they belong.
 	"rocket_engine": {"name": "Raketin moottori", "desc": "Raketin osa.", "stack": false, "story": true},
 	"rocket_window": {"name": "Raketin ikkuna", "desc": "Raketin osa.", "stack": false, "story": true},
@@ -175,7 +185,7 @@ const ITEMS := {
 		"bought": "Ostit lusikkauistimen!",
 		"price": 12,
 		"stack": false,
-		"lure": {"pike": 3.0, "trout": 2.0, "bream": 2.0},
+		"lure": {"pike": 3.0, "trout": 2.0, "bream": 2.0, "salmon": 3.0, "mackerel": 1.5},
 	},
 	"lure_fly": {
 		"name": "Perho",
@@ -183,7 +193,7 @@ const ITEMS := {
 		"bought": "Ostit perhon!",
 		"price": 12,
 		"stack": false,
-		"lure": {"trout": 3.0, "roach": 2.0},
+		"lure": {"trout": 3.0, "roach": 2.0, "herring": 1.5},
 	},
 	"lure_glow": {
 		"name": "Hohtouistin",
@@ -202,6 +212,11 @@ const ITEMS := {
 	"pike": {"name": "Hauki", "desc": "Iso ja vahva. Harvinainen!", "sell": 18, "stack": true, "cooks_into": "cooked_fish"},
 	"glowfish": {"name": "Hohtokala", "desc": "Hohtaa yön vesissä.", "sell": 14, "stack": true, "cooks_into": "cooked_fish"},
 	"goldfish": {"name": "Kultakala", "desc": "Hyvin harvinainen!", "sell": 30, "stack": true, "cooks_into": "cooked_fish"},
+	# Fish of the sea, round the island of the water planet.
+	"herring": {"name": "Silakka", "desc": "Pieni hopeinen merikala.", "sell": 5, "stack": true, "cooks_into": "cooked_fish"},
+	"mackerel": {"name": "Makrilli", "desc": "Nopea raidallinen merikala.", "sell": 9, "stack": true, "cooks_into": "cooked_fish"},
+	"flounder": {"name": "Kampela", "desc": "Litteä pohjakala.", "sell": 11, "stack": true, "cooks_into": "cooked_fish"},
+	"salmon": {"name": "Lohi", "desc": "Suuri ja vahva. Harvinainen!", "sell": 22, "stack": true, "cooks_into": "cooked_fish"},
 	"cooked_fish": {
 		"name": "Paistettu kala",
 		"desc": "Nuotiolla paistettu. Nam!",
@@ -271,6 +286,22 @@ const ITEMS := {
 		"stack": false, "wear": "head", "style": "flowers", "color": "LEAF", "trim": "ROSE",
 	},
 
+	# From the deer of the sakura planet (fawn_quest.gd).
+	"antlers": {
+		"name": "Hohtavat sarvet", "desc": "Lahja sakurametsän peuroilta.",
+		"stack": false, "wear": "head", "style": "antlers", "color": "PINK", "trim": "CREAM", "gift": true,
+	},
+
+	# ---- Things for her back ----
+	# Sold on the mushroom planet. Hold "jump" in the air to fly (jetpack.gd).
+	"jetpack": {
+		"name": "Rakettireppu", "desc": "Pidä hyppynappia pohjassa, niin lennät!",
+		"bought": "Ostit rakettirepun! Hyppää ja pidä hyppynappi pohjassa.",
+		"gifted": "Sait rakettirepun lahjaksi! Hyppää ja pidä hyppynappi pohjassa.",
+		"price": 12, "stack": false, "gift_if_stuck": true,
+		"wear": "back", "style": "jetpack", "color": "CREAM", "trim": "WATER", "gift": true,
+	},
+
 	# ---- Scarves ----
 	"scarf_red": {
 		"name": "Punainen huivi", "bought": "Ostit punaisen huivin!", "price": 8,
@@ -326,25 +357,33 @@ const FISH := {
 	"pike": {"waters": {"lake": 1.5, "river": 0.5}, "pull": 2.6, "escape": true},
 	"glowfish": {"waters": {"night": 6.0}, "pull": 1.8, "escape": false},
 	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3}, "pull": 3.0, "escape": true},
+	"herring": {"waters": {"sea": 6.0}, "pull": 1.0, "escape": false},
+	"mackerel": {"waters": {"sea": 4.0}, "pull": 1.6, "escape": false},
+	"flounder": {"waters": {"sea": 3.0}, "pull": 1.4, "escape": false},
+	"salmon": {"waters": {"sea": 1.2}, "pull": 2.6, "escape": true},
 }
 
 ## What the water kinds are called, for the fish book.
-const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet"}
+const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet", "sea": "meri"}
 
 const SHOPS := {
 	"kiosk": {
 		"title": "Kioski",
 		"greeting": "Hei! Ostan kalasi ja myyn herkkuja.",
 		"sells": ["candy", "soda", "lollipop", "banana"],
-		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "cooked_fish",
-				"chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
+				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
+				"magic_mushroom"],
 	},
 	"night": {
 		"title": "Yökioski",
 		"greeting": "Hyvää iltaa! Täältä saa limsaa ja tikkareita.",
 		"sells": ["blaster", "soda", "lollipop", "candy", "banana"],
-		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "cooked_fish",
-				"chanterelle", "cooked_chanterelle", "false_chanterelle", "magic_mushroom"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
+				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
+				"magic_mushroom"],
 	},
 	"goods": {
 		"title": "Tavarakauppa",
@@ -352,6 +391,16 @@ const SHOPS := {
 		"sells": ["rod", "rod_good", "rod_best", "lure_spoon", "lure_fly", "lure_glow",
 				"furn_rug", "furn_lamp", "furn_plant", "furn_chair"],
 		"buys": [],
+	},
+	# On the mushroom planet.
+	"shroom": {
+		"title": "Sienikioski",
+		"greeting": "Hei! Katso, mitä hienoa minulla on.",
+		"sells": ["jetpack", "soda", "candy"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
+				"herring", "mackerel", "flounder", "salmon", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
+				"magic_mushroom"],
 	},
 	# The clothes shop and the coat rack list every item that has "wear",
 	# sorted onto the racks in WARDROBE. The rack shows only what she owns.

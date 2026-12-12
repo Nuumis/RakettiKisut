@@ -291,6 +291,10 @@ class PlayRocket extends Node3D:
 			Build.cylinder(self, 0.04, 0.04, at.y, dark, Vector3(0.0, at.y * 0.5, at.z), Vector3.ZERO, 6)
 		Decor.solid_cylinder(self, 0.95, 4.2)
 		_seat = Build.pivot(self, DOOR)
+		# The slide is not solid, so tell space.gd that nothing may land on it.
+		var chute := Build.pivot(self, Vector3(middle.x, 0.0, middle.z))
+		chute.set_meta("radius", along.length() * 0.5 + 0.6)
+		chute.add_to_group("keep_clear")
 
 	func reach_distance(from: Vector3) -> float:
 		if _time >= 0.0:

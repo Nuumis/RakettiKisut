@@ -1,6 +1,6 @@
 extends Node3D
 ## A market stall with a cat behind the counter.
-## `kind` is "kiosk", "goods", "clothes" or "night" (one of the shops in
+## `kind` is "kiosk", "goods", "clothes", "night" or "shroom" (one of the shops in
 ## items.gd) and must be set before the stall is added to the world.
 ## Customers stand at the front, which is toward -Z.
 
@@ -11,6 +11,7 @@ const Decor := preload("res://scripts/decor.gd")
 const Cat := preload("res://scripts/cat.gd")
 const Items := preload("res://scripts/items.gd")
 const Rack := preload("res://scripts/rack.gd")
+const Outfit := preload("res://scripts/outfit.gd")
 
 ## The stall roof ends here; the name board stands on top of it.
 const BOARD_BOTTOM := 2.67
@@ -77,6 +78,12 @@ func _build() -> void:
 			wall_colors = Pal.SAND
 			fur = Pal.GREY
 			board_text = "YÖKIOSKI"
+		"shroom":
+			roof_colors = [Color("ef476f"), Color("b83a68")]
+			wall_colors = Pal.WHITE
+			fur = Pal.PLUM
+			belly = Pal.PINK
+			board_text = "SIENI-\nKIOSKI"
 	var roof_mat := Mat.pair(roof_colors)
 	var two_lines := board_text.contains("\n")
 	var board_height := 1.36 if two_lines else 0.92
@@ -145,6 +152,14 @@ func _build() -> void:
 		"night":
 			_icon = Decor.lollipop()
 			_drinks_on_counter()
+		"shroom":
+			# The jetpack it sells, so that she can see where to get one.
+			_icon = Node3D.new()
+			var pack := Outfit.piece("jetpack")
+			pack.scale = Vector3.ONE * 2.8
+			pack.position.y = -0.45
+			_icon.add_child(pack)
+			_drinks_on_counter()
 		_:
 			_icon = Decor.candy()
 			_sweets_on_counter()
@@ -152,6 +167,7 @@ func _build() -> void:
 	add_child(_icon)
 
 	Decor.solid_box(self, Vector3(3.5, 3.2, 2.7), Vector3(0.0, 1.4, 0.0))
+	Build.bake(self, true)
 
 
 func _sweets_on_counter() -> void:
@@ -222,15 +238,7 @@ func _clothes_on_counter() -> void:
 	var cloths := [Mat.pair(Pal.RED), Mat.pair(Pal.GRASS), Mat.pair(Pal.ROSE)]
 	for i in 3:
 		Build.box(self, Vector3(0.44 - i * 0.03, 0.07, 0.3 - i * 0.02), cloths[i], Vector3(-0.8, 1.1 + i * 0.075, -1.0))
-	# A coat rack (naulakko) standing beside the stall with a scarf on it.
-	var rack := Build.pivot(self, Vector3(2.35, 0.0, -0.7))
-	Build.cylinder(rack, 0.04, 0.05, 1.8, dark, Vector3(0.0, 0.9, 0.0), Vector3.ZERO, 8)
-	Build.cylinder(rack, 0.22, 0.26, 0.08, dark, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 10)
-	for i in 4:
-		var hook := Build.pivot(rack, Vector3(0.0, 1.7, 0.0), Vector3(0.0, i * 90.0 + 45.0, 0.0))
-		Build.box(hook, Vector3(0.04, 0.04, 0.26), dark, Vector3(0.0, 0.03, -0.13), Vector3(25.0, 0.0, 0.0))
-	Build.box(rack, Vector3(0.16, 0.7, 0.05), Mat.pair(Pal.RED), Vector3(0.14, 1.36, -0.14), Vector3(0.0, 45.0, 4.0))
-	Build.box(rack, Vector3(0.16, 0.5, 0.05), Mat.pair(Pal.CREAM), Vector3(-0.14, 1.45, 0.14), Vector3(0.0, 45.0, -4.0))
-	Decor.solid_cylinder(rack, 0.2, 1.8)
-	# The rack is where she changes into clothes she already owns.
-	rack.add_child(Rack.new())
+	# The coat rack beside the stall is where she changes into clothes she already owns.
+	var rack := Rack.new()
+	rack.position = Vector3(-3.25, 0.0, -0.7)
+	add_child(rack)

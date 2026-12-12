@@ -7,3 +7,6 @@ tools/
 # Finished builds go to GitHub Releases, not into the code
 build/
 *.exe
+
+# Settings of the tools used for making the game
+.claude/

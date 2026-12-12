@@ -12,6 +12,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Items := preload("res://scripts/items.gd")
+const Critter := preload("res://scripts/critter.gd")
 
 
 ## Takes off everything put on last time, then puts on exactly what `wearing`
@@ -59,6 +60,50 @@ static func dress(girl: Node3D, wearing: Dictionary) -> void:
 				_scarf(girl, main, trim)
 			"feet":
 				_boots(girl, main)
+			"back":
+				_jetpack(girl, main, trim)
+
+
+## One piece of clothing by itself, as it hangs on the coat rack (rack.gd):
+## the very same shapes she wears. A jacket, dress or scarf hangs down from
+## this node's position; a hat or a pair of boots stands on it. It faces -Z.
+static func piece(id: String) -> Node3D:
+	var look: Dictionary = Items.ITEMS[id]
+	var main := Mat.pair(Pal.pair_named(look.get("color", "RED")))
+	var trim := Mat.pair(Pal.pair_named(look.get("trim", "CREAM")))
+	var style: String = look.get("style", "")
+	# A stand-in for the girl, with only the parts this garment needs.
+	var form := Form.new()
+	match look["wear"]:
+		"jacket":
+			var body := Build.pivot(form, Vector3(0.0, -0.645, 0.0))
+			form.parts = {"body": body, "arm_l": Build.pivot(body, Vector3(-0.125, 0.575, 0.0), Vector3(0.0, 0.0, -10.0)),
+					"arm_r": Build.pivot(body, Vector3(0.125, 0.575, 0.0), Vector3(0.0, 0.0, 10.0))}
+			_jacket(form, style, main, trim)
+		"neck":
+			form.parts = {"body": Build.pivot(form, Vector3(0.0, -0.64, 0.0))}
+			_scarf(form, main, trim)
+		"dress":
+			Build.cylinder(form, 0.085, 0.215, 0.34, main, Vector3(0.0, -0.175, 0.0))
+			Build.cylinder(form, 0.22, 0.225, 0.035, trim, Vector3(0.0, -0.34, 0.0))
+			Build.cylinder(form, 0.1, 0.115, 0.04, trim, Vector3(0.0, -0.01, 0.0))
+		"head":
+			# How far each hat has to be moved for its lowest edge to rest on a shelf.
+			var rest: Vector3 = {"bow": Vector3(0.0, 0.1, -0.25), "straw": Vector3(0.0, -0.11, 0.0),
+					"flowers": Vector3(0.0, -0.08, 0.0), "antlers": Vector3(0.0, -0.09, 0.0)}.get(style, Vector3(0.0, 0.1, 0.0))
+			form.parts = {"head": Build.pivot(form, rest), "fringe": []}
+			_headwear(form, style, main, trim)
+		"feet":
+			for side in [-1.0, 1.0]:
+				var leg := Build.pivot(form, Vector3(0.075 * side, 0.31, 0.0))
+				form.parts["leg_l" if side < 0.0 else "leg_r"] = leg
+				Build.sphere(leg, 0.058, main, Vector3(0.0, -0.26, 0.0), Vector3.ONE, 10)
+			_boots(form, main)
+		"back":
+			form.parts = {"body": Build.pivot(form, Vector3(0.0, -0.3, -0.16))}
+			_jetpack(form, main, trim)
+	Build.no_shadows(form)
+	return form
 
 
 ## Hides the hair on her forehead, for hats that sit low over it.
@@ -173,6 +218,18 @@ static func _headwear(girl: Node3D, style: String, main: Material, trim: Materia
 				Build.sphere(ring, 0.036, petals[i % 3], Vector3(cos(a) * 0.19, 0.012, sin(a) * 0.19), Vector3.ONE, 6)
 
 
+		"antlers":
+			# The deer's gift: a thin band with a pair of small glowing antlers,
+			# just outside her own ears.
+			Build.torus(hat, 0.19, 0.212, main, Vector3(0.0, 0.1, 0.03), Vector3(-14.0, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(hat, 0.034, Mat.pair(Pal.WHITE), Vector3(0.175 * side, 0.12, -0.01), Vector3.ONE, 7)
+				Build.sphere(hat, 0.024, main, Vector3(0.155 * side, 0.145, -0.05), Vector3.ONE, 6)
+			var horns := Build.pivot(hat, Vector3(0.0, 0.16, 0.03))
+			Critter.antlers(horns, Mat.glow(Critter.ANTLER_LIGHT[0]), 0.42)
+			Critter.halo(horns, Critter.ANTLER_LIGHT[0], Vector3(0.0, 0.2, 0.0), 1.0)
+
+
 static func _scarf(girl: Node3D, main: Material, trim: Material) -> void:
 	var parts: Dictionary = girl.parts
 	var scarf := Build.pivot(parts["body"])
@@ -194,3 +251,26 @@ static func _boots(girl: Node3D, main: Material) -> void:
 	for leg_name in ["leg_l", "leg_r"]:
 		var leg: Node3D = parts[leg_name]
 		_keep(girl, Build.cylinder(leg, 0.056, 0.059, 0.13, main, Vector3(0.0, -0.195, 0.0), Vector3.ZERO, 8))
+
+
+## Two little rocket tanks on her back, with straps over her shoulders. The
+## flames are made by jetpack.gd.
+static func _jetpack(girl: Node3D, main: Material, trim: Material) -> void:
+	var pack := Build.pivot(girl.parts["body"], Vector3(0.0, 0.46, 0.18))
+	_keep(girl, pack)
+	var dark := Mat.pair(Pal.DARK)
+	for side: float in [-1.0, 1.0]:
+		var x := 0.08 * side
+		Build.cylinder(pack, 0.07, 0.07, 0.24, main, Vector3(x, 0.0, 0.0), Vector3.ZERO, 10)
+		Build.cylinder(pack, 0.0, 0.07, 0.11, trim, Vector3(x, 0.175, 0.0), Vector3.ZERO, 10)
+		Build.cylinder(pack, 0.073, 0.073, 0.03, trim, Vector3(x, -0.04, 0.0), Vector3.ZERO, 10)
+		Build.cylinder(pack, 0.035, 0.06, 0.07, dark, Vector3(x, -0.155, 0.0), Vector3.ZERO, 8)
+		Build.box(pack, Vector3(0.03, 0.15, 0.02), dark, Vector3(0.075 * side, 0.09, -0.245), Vector3(-12.0, 0.0, 0.0))
+		Build.box(pack, Vector3(0.03, 0.02, 0.22), dark, Vector3(0.075 * side, 0.165, -0.13))
+	Build.sphere(pack, 0.03, Mat.glow(Color("ffd76a")), Vector3(0.0, 0.05, 0.055), Vector3.ONE, 8)
+
+
+## Holds a garment that nobody is wearing (see piece()).
+class Form extends Node3D:
+	var parts := {}
+	var outfit_pieces: Array = []

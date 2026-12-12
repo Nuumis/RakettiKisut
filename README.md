@@ -6,8 +6,12 @@ All in-game text is in Finnish.
 
 ## Pelaa / Play
 
-Download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
-Windows only. Windows may warn about an unknown app: choose *More info → Run anyway*.
+**In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
+keyboard and mouse or a controller. Nothing to install; about 40 MB is downloaded the first time.
+Saved games stay in that browser.
+
+**On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
+Windows may warn about an unknown app: choose *More info → Run anyway*.
 
 | | Ohjain (PlayStation) | Näppäimistö |
 |---|---|---|
@@ -18,26 +22,73 @@ Windows only. Windows may warn about an unknown app: choose *More info → Run a
 | Juokse | ○ | Shift |
 | Syö valittu | △ | F |
 | Valitse | L1 / R1 | Q / R |
-| Ammu (vaahtopyssy) | R2 tai △ | hiiri tai F |
+| Ammu (lelupyssy, lumitykki) | R2 tai △ | hiiri tai F |
+| Lennä rakettirepulla | hyppää ja pidä ✕ pohjassa | hyppää ja pidä välilyönti pohjassa |
 | Tauko | Options | Esc |
 
-## What's on the planet
+Raketin lentäminen / Flying the rocket:
+
+| | Ohjain (PlayStation) | Näppäimistö |
+|---|---|---|
+| Lennä | vasen tikku | W A S D |
+| Käänny | oikea tikku | hiiri |
+| Ylös | ✕ | välilyönti |
+| Nopeammin | ○ | Shift |
+| Laskeudu | □ | E |
+
+The rocket cannot crash: near the ground it turns bottom down by itself, slows down and lands softly.
+
+Kelkka, veneet ja surffilauta / The sled, the boats and the surfboard:
+
+| | Ohjain (PlayStation) | Näppäimistö |
+|---|---|---|
+| Ohjaa | vasen tikku | W A S D |
+| Hyppää (veneestä: veteen) | ✕ | välilyönti |
+| Nopeammin | ○ | Shift |
+| Kelkka: takaisin maahan. Vene: kalasta tai nouse maihin. Lauta: pois laudalta | □ | E |
+
+## What's on the planets
 
 A story: the old rocket is broken, and three cat friends (Mirri, Nöpö and Unikki) help fix it,
-with fish, mushrooms and a magic stone from a meteor shot down with a foam blaster.
-Then the rocket flies to a second planet.
+with fish, mushrooms and a magic stone from a meteor shot down with a toy blaster.
+Then she can fly the rocket herself, round the planet or through space to four others. On each of them somebody needs help,
+and helping them gives her something new:
 
-Fishing in any water (ponds, a lake, rivers, night waters) with eight kinds of fish, a fish book,
+- **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
+  on the other, huge glowing mushrooms, low ones to bounce on, and its own ponds. Helmi the snail
+  needs the berries that grow on top of the hugest mushrooms, so she buys a **jetpack**.
+- **Rengasplaneetta**, the red planet: its ring is a sledding hill that never ends, with stars to
+  collect, snow cats to crash into, and ramps that throw her through shining hoops. Winning Lumi's
+  timed race gives a **snow cannon**, and with it she cools the overheated machine of the penguins'
+  sled factory.
+- **Vesiplaneetta**, the water planet: one small island in a sea that goes all the way round, with
+  waves, boats to sail, sea fish, and cats out fishing in boats of their own. Nelli the seal gives
+  her a **surfboard** for popping the big bubbles that fish have got caught in.
+- **Sakuraplaneetta**, the sakura planet: a magic forest where it is always twilight, with pink
+  petals in the wind, red-brown gates, stone lanterns, and white and brown deer with glowing
+  antlers. Momo the fawn is lost; taking him home gives her **glowing antlers** of her own.
+
+On every planet there are wild animals to pet and five small hidden things to find.
+
+Her house stands on every planet, and it is the same home behind every door.
+
+Fishing in any water (ponds, a lake, rivers, night waters, the sea) with twelve kinds of fish, a fish book,
 rods and lures; a river to swim in and lily leaves to bounce on; mushrooms to pick (careful,
 one kind gives a tummy ache); campfires for cooking; a kiosk, a goods shop and a clothes shop
 with lots of jackets; her own home with a bed, a coat rack and furniture; a park with a swing,
 trampoline, sandpit and play rocket; wandering cats that meow; a magic banana; a little steam
-train to the night town on the far side of the planet; and three save slots.
+train to the night town on the far side of the planet, and a second railway on a long wooden bridge
+high above it; and three save slots.
 
 ## For developers
 
 Everything is built from code at start-up: there are no art or sound files.
-Open the folder in Godot 4.7.2. `scripts/world.gd` builds the world; `scripts/items.gd` lists
+Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
+planets: the one she is on is always at the origin, and halfway through a flight everything is
+moved so that the next one is. `scripts/world.gd` builds the home planet, and
+`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd` and `sakura_planet.gd` the others. The
+stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd` and
+`fawn_quest.gd`; animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. Run the self-test with:
 
 ```
@@ -45,3 +96,13 @@ godot --headless --path . --fixed-fps 60 -- --nosave --selftest
 ```
 
 Other developer flags are described at the top of `scripts/dev.gd`.
+
+The browser version is the export preset "Web", with `web/page.html` as its start page:
+
+```
+godot --headless --path . --export-release "Web" build/web/index.html
+```
+
+Its files are on the branch `gh-pages`. A browser draws with Godot's simpler renderer, so every shader
+hands its colours through `shaders/colors.gdshaderinc` to look the same there, and `Controls.light`
+leaves out small things that are far away.

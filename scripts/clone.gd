@@ -2,7 +2,7 @@ extends Node3D
 ## A magic copy made by the magic banana: a copy of the girl, or of a cat. It
 ## pops out with a sparkle, runs about near where it appeared for a while,
 ## and then pops away again. Copies are not solid and cannot be used for
-## anything; they are just for fun.
+## anything; they are just for fun. Made out at sea, they swim.
 ##
 ## Make one with Clone.new(), set `planet`, `model` (a girl from girl.gd or a
 ## cat from walking_cat.gd, not yet added anywhere), `home` and `life`, and
@@ -16,6 +16,8 @@ const ROAM := 6.0
 const GIRL_SPEED := 3.2
 const CAT_SPEED := 1.8
 const TURN_SPEED := 6.0
+## Where the water is deeper than this a copy floats, its feet this far under. As in player.gd.
+const FLOAT_DEPTH := 0.5
 
 var planet: Planet
 var model: Node3D
@@ -25,6 +27,7 @@ var home := Vector3.UP
 var life := 30.0
 
 var _is_cat := false
+var _at_sea := false
 var _place := Vector3.UP
 var _goal := Vector3.UP
 var _facing := Vector3.FORWARD
@@ -35,6 +38,7 @@ var _leaving := false
 
 func _ready() -> void:
 	_is_cat = "pace" in model
+	_at_sea = planet.is_water(home)
 	add_child(model)
 	_place = _near_home()
 	_goal = _place
@@ -71,7 +75,7 @@ func _process(delta: float) -> void:
 			_speed = move_toward(_speed, top, delta * 6.0)
 	if _speed > 0.01:
 		var next := (_place + _facing * (_speed * delta / Planet.RADIUS)).normalized()
-		if planet.is_water(next) or planet.arc(home, next) > ROAM:
+		if (planet.is_water(next) and not _at_sea) or planet.arc(home, next) > ROAM:
 			_goal = _near_home()
 			_speed = 0.0
 		else:
@@ -86,15 +90,19 @@ func _process(delta: float) -> void:
 
 
 func _show() -> void:
-	transform = Transform3D(Basis.looking_at(_facing, _place).scaled(scale), planet.ground_point(_place))
+	var floats := planet.water_depth(_place) > FLOAT_DEPTH
+	var height := Planet.WATER_LEVEL - FLOAT_DEPTH + planet.swell(_place) if floats else planet.height(_place)
+	transform = Transform3D(Basis.looking_at(_facing, _place).scaled(scale), _place * height)
+	if not _is_cat:
+		model.call("swim", floats)
 
 
-## A random dry place near home.
+## A random dry place near home (any place, if home is out at sea).
 func _near_home() -> Vector3:
 	for i in 12:
 		var aside := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).cross(home).normalized()
 		var spot := (home + aside * (randf_range(0.5, ROAM) / Planet.RADIUS)).normalized()
-		if not planet.is_water(spot):
+		if _at_sea or not planet.is_water(spot):
 			return spot
 	return home
 

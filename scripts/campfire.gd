@@ -16,6 +16,8 @@ const FLAME_COLORS := [Color("f08a3c"), Color("f0c75e"), Color("fff3c4")]
 ## it then also lights the ground around it. By day that would only wash the
 ## ground out, so day fires leave it off.
 var gives_light := false
+## Set to true for the fire in her fireplace: no ring of stones and no logs to sit by.
+var in_fireplace := false
 
 var _flames: Array[MeshInstance3D] = []
 var _light: OmniLight3D
@@ -41,7 +43,7 @@ func prompt() -> String:
 	var raw := Game.first_cookable()
 	if raw != "":
 		return "[E]  Paista: " + String(Game.Items.ITEMS[raw]["name"]).to_lower()
-	return "Nuotio. Täällä voi paistaa kalaa ja sieniä."
+	return "%s. Täällä voi paistaa kalaa ja sieniä." % ("Takka" if in_fireplace else "Nuotio")
 
 
 func interact(_player: Node) -> void:
@@ -80,7 +82,7 @@ func _build() -> void:
 	var dark := Mat.pair(Pal.DARK)
 
 	# A ring of stones.
-	for i in 9:
+	for i in 0 if in_fireplace else 9:
 		var a := i * TAU / 9.0
 		Build.sphere(self, 0.15, stone, Vector3(cos(a) * 0.55, 0.05, sin(a) * 0.55),
 				Vector3(1.2, 0.7, 1.0), 7).rotation.y = a
@@ -115,6 +117,8 @@ func _build() -> void:
 	_spit.visible = false
 
 	# Two logs to sit by.
+	if in_fireplace:
+		return
 	for side in [-1.0, 1.0]:
 		Build.cylinder(self, 0.16, 0.16, 1.1, wood, Vector3(1.25 * side, 0.14, 0.35), Vector3(90.0, 25.0 * side, 0.0), 8)
 	Decor.solid_cylinder(self, 0.5, 0.6)

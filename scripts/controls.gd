@@ -25,9 +25,15 @@ var mouse_sensitivity := 0.0024
 var capture_allowed := true
 ## True when the game was started by a test rather than by a person.
 var testing := false
+## True when the game is played on a web page.
+var in_browser := OS.has_feature("web")
+## True when the drawing should be light work: a browser draws many times more
+## slowly than the Windows game. (--light does the same in a test.)
+var light := in_browser
 
 var _look := Vector2.ZERO
 var _zoom := 0
+var _held := false  # in a browser: the game has the mouse, and nobody has asked it to let go
 
 
 func _ready() -> void:
@@ -37,6 +43,8 @@ func _ready() -> void:
 		if text.begins_with("--shot") or text == "--selftest" or text == "--walktest" or text == "--perf":
 			capture_allowed = false
 			testing = true
+		if text == "--light":
+			light = true
 		if text == "--offscreen":
 			# For test pictures: keep the window where nobody sees it and never
 			# let it take the keyboard away from whatever the person is doing.
@@ -55,7 +63,7 @@ func _ready() -> void:
 	_action("look_down", [KEY_DOWN], [], [[JOY_AXIS_RIGHT_Y, 1.0]])
 	_action("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_action("run", [KEY_SHIFT], [JOY_BUTTON_B])
-	# Shooting the foam blaster (△ shoots too, when the blaster is chosen).
+	# Shooting the toy blaster (△ shoots too, when the blaster is chosen).
 	_action("fire", [], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], [MOUSE_BUTTON_LEFT])
 	_action("interact", [KEY_E], [JOY_BUTTON_X])
 	_action("eat", [KEY_F], [JOY_BUTTON_Y])
@@ -95,6 +103,22 @@ func _action(action: StringName, keys: Array, buttons: Array = [], axes: Array =
 		InputMap.action_add_event(action, event)
 
 
+## In a browser Esc always sets the mouse free, and the browser does not tell the
+## game that Esc was pressed. So when the mouse has got away, that means a pause.
+func _process(_delta: float) -> void:
+	if not in_browser:
+		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_held = true
+	elif _held:
+		_held = false
+		if Game.slot >= 0 and not Game.ui_open:
+			var pause := InputEventAction.new()
+			pause.action = "pause"
+			pause.pressed = true
+			Input.parse_input_event(pause)
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -105,15 +129,12 @@ func _input(event: InputEvent) -> void:
 				_zoom += 1
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				_zoom -= 1
-		# Clicking the game window grabs the mouse again after it was let go.
-		if event.pressed and not Game.ui_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		# Clicking the game window grabs the mouse again after it was let go
+		# (but not on the start screen, where it is for pressing buttons).
+		if event.pressed and Game.slot >= 0 and not Game.ui_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			capture()
 	elif event.is_action_pressed("fullscreen"):
-		var window := get_window()
-		if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
-			window.mode = Window.MODE_MAXIMIZED
-		else:
-			window.mode = Window.MODE_FULLSCREEN
+		toggle_fullscreen()
 	elif event.is_action_pressed("music"):
 		Sfx.toggle_music()
 
@@ -133,6 +154,14 @@ func take_zoom() -> int:
 	return out
 
 
+func toggle_fullscreen() -> void:
+	var window := get_window()
+	if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		window.mode = Window.MODE_WINDOWED if in_browser else Window.MODE_MAXIMIZED
+	else:
+		window.mode = Window.MODE_FULLSCREEN
+
+
 ## Hides the mouse pointer and uses the mouse for looking around.
 func capture() -> void:
 	if capture_allowed:
@@ -141,4 +170,5 @@ func capture() -> void:
 
 ## Shows the mouse pointer again, for menus.
 func release() -> void:
+	_held = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -1,7 +1,12 @@
 extends Node3D
-## Builds the whole little planet: ground, water, the day town, scenery, sky
-## and the girl. Also turns day into dusk into night as she walks round to the
-## far side.
+## Builds the home planet: ground, water, the day town and scenery. The sky, the
+## light, the girl, her camera and the rocket belong to space.gd, which holds
+## all the planets and makes this one. The other planets are made with the same
+## tools: mushroom_planet.gd, ring_planet.gd, water_planet.gd and
+## sakura_planet.gd build on this.
+##
+## While she is on this planet its centre is at (0, 0, 0). While she is on
+## another one, all of this is moved far away and stands still.
 ##
 ## Bigger additions live in their own scripts, listed in PARTS below. Each part
 ## is a Node3D script with a `world` variable; this script creates it, sets
@@ -20,19 +25,22 @@ const Shop := preload("res://scripts/shop.gd")
 const Pond := preload("res://scripts/pond.gd")
 const Fishing := preload("res://scripts/fishing.gd")
 const Campfire := preload("res://scripts/campfire.gd")
-const SKY_SHADER := preload("res://shaders/sky.gdshader")
+const House := preload("res://scripts/house.gd")
+const StoryCat := preload("res://scripts/story_cat.gd")
+const Wildlife := preload("res://scripts/wildlife.gd")
+const Secrets := preload("res://scripts/secrets.gd")
+const BridgeTrain := preload("res://scripts/bridge_train.gd")
 
 ## Extra parts of the world. A script that does not exist yet is simply skipped.
 const PARTS := [
 	"res://scripts/night_town.gd",
 	"res://scripts/train.gd",
+	"res://scripts/bridge_train.gd",
 	"res://scripts/wander_cats.gd",
 	"res://scripts/park.gd",
 	"res://scripts/mushrooms.gd",
 	"res://scripts/lily_pads.gd",
-	"res://scripts/blaster.gd",
 	"res://scripts/meteor.gd",
-	"res://scripts/home.gd",
 	"res://scripts/quests.gd",
 ]
 
@@ -60,6 +68,21 @@ const DAY_WATERS := [
 	[Vector2(38.0, -16.0), 9.0, 2.2, "lake"],
 	[Vector2(-36.0, 0.0), 4.0, 1.4, "pond"],
 	[Vector2(4.0, -36.0), 4.5, 1.4, "pond"],
+	[Vector2(22.0, 54.0), 6.5, 1.9, "lake"],
+]
+## More rivers, each a chain of places in day-town metres. Together with the
+## main one they go all the way round the town, from lake to pond to pond.
+const NORTH_RIVER := [
+	Vector2(35.0, -20.0), Vector2(27.0, -32.0), Vector2(15.0, -38.0), Vector2(4.0, -36.0), Vector2(-9.0, -37.0),
+	Vector2(-21.0, -31.0), Vector2(-30.0, -20.0), Vector2(-35.0, -9.0), Vector2(-36.0, 0.0),
+]
+const SOUTH_RIVER := [
+	Vector2(-36.0, 0.0), Vector2(-33.0, 18.0), Vector2(-25.0, 25.5), Vector2(-11.0, 30.5), Vector2(5.0, 33.0), Vector2(21.5, 29.0),
+]
+const LAKE_RIVER := [Vector2(21.5, 29.0), Vector2(22.0, 54.0)]
+## Footbridges over them: [river, which piece, how far along it].
+const FOOTBRIDGES := [
+	["north", 1, 0.5], ["north", 4, 0.55], ["north", 6, 0.5], ["south", 1, 0.5], ["south", 3, 0.5], ["lake", 0, 0.36],
 ]
 ## ...and night-town metres for these.
 const NIGHT_WATERS := [
@@ -72,10 +95,11 @@ const NIGHT_RIVER := [
 
 ## The footbridge crosses the river here, a little upstream of the pond.
 const BRIDGE_AT := Vector2(20.8, -1.6)
-## Where the meteor crashes (meteor.gd), in night-town metres.
+## An open spot outside the night town, in its metres: where the meteor lies if
+## there is no room for it to fall straight down (meteor.gd).
 const METEOR_CRASH_AT := Vector2(-14.0, -15.0)
-## Her home (home.gd), north-west of the plaza.
-const HOME_AT := Vector2(-10.0, -13.0)
+## Her house (house.gd), north-west of the plaza.
+const HOME_AT := Vector2(-11.0, -14.5)
 ## The playground (park.gd), west of the plaza, and how far round it is kept clear.
 const PARK_AT := Vector2(-19.0, -2.0)
 const PARK_SIZE := 8.5
@@ -97,62 +121,153 @@ const NIGHT_TOWN_SIZE := 20.0
 ## circle that runs through both (east-west past each station).
 const STATION_AT := Vector2(0.0, 14.0)
 
-## How everything is coloured by day, at the sunset line, and at night.
-const DAY_TINT := Vector3(1.0, 1.0, 1.0)
-const DUSK_TINT := Vector3(1.0, 0.84, 0.72)
-const NIGHT_TINT := Vector3(0.46, 0.42, 0.6)
+## The second railway runs on a high bridge at right angles to this arrow. The
+## line keeps well clear of both towns, and crosses the first one twice.
+const HIGH_LINE_AXIS := Vector3(0.21131, 0.86603, -0.45315)
 
 ## Which way the sun is. It never moves, so one side of the planet is always
 ## day and the far side is always night.
-var sun_dir := Vector3(0.4, 0.67, 0.62).normalized()
+const SUN_DIR := Vector3(0.4, 0.67, 0.62)
+
+## The sky's colours here: straight ahead and straight up, by day, at the
+## sunset line and at night, and the clouds. space.gd hands them to the sky.
+## By day it is pale, nearly white, so the cream clouds show against it.
+var sky := {
+	"day_horizon": Color("fdfbee"), "day_zenith": Color("faf5de"),
+	"dusk_horizon": Color("f29a62"), "dusk_zenith": Color("7c4a5c"),
+	"night_horizon": Color("4a2f3d"), "night_zenith": Color("21161f"),
+	"cloud_day": Pal.LEMON, "cloud_day_under": Pal.CREAM[1],
+	"cloud_dusk": Color("fac299"), "cloud_night": Color("5c4257"),
+	"sun_color": Pal.WHITE[0], "star_color": Pal.LEMON,
+	"space_edge": Color("6b80bd"),
+}
+## How everything is tinted by day, at the sunset line and at night.
+var day_tint := Vector3(1.0, 1.0, 1.0)
+var dusk_tint := Vector3(1.0, 0.84, 0.72)
+var night_tint := Vector3(0.46, 0.42, 0.6)
+## The most daylight there is anywhere on this planet: 1 is full day, 0.5 an
+## everlasting sunset.
+var most_day := 1.0
+## Above 0 means that it is always this time of day, wherever she walks: 0.5
+## is an everlasting twilight. The sun then hangs low in the sky all the time.
+var always := -1.0
+## True for petals that float by on the wind.
+var petals := false
+## The colour of the specks drifting in the air.
+var mote_color := Pal.WHITE[0]
+## What the planet is called on the arrow that points to it from space.
+var title := "Kotiplaneetta"
+var sign_color := Pal.WILLOW
+## What is said when the rocket has to fly a long way to a landing place.
+var no_landing_here := "Etsitään hyvä laskeutumispaikka…"
+
+## Where her house is on this planet, and what its front is turned toward, in
+## metres from the plaza.
+var house_at := HOME_AT
+var house_faces := Vector2.ZERO
+
+## Everything the planets share (space.gd). Set before this is added to it.
+var space
+var sun_dir := SUN_DIR.normalized()
 ## 1 on the sunny side, 0.5 at the sunset line, 0 on the night side (where she is now).
 var day := 1.0
 
 var planet: Planet
 var player: Player
 var rig: CameraRig
+var house: House
 var pond: Pond
 var fishing: Fishing
 var shops := {}
 
-var _sky: ShaderMaterial
-var _sky_dome: MeshInstance3D
-var _motes: CPUParticles3D
+## The story of this planet (planet_quest.gd), its wild animals and its hidden
+## things, if it has them.
+var quest: Node3D
+var wildlife: Node3D
+var secrets: Node3D
+
 var _trees: Array[Vector3] = []
+## Every tree, bush and stone, so that animals and hidden things do not stand in them.
+var _things: Array[Vector3] = []
 
 
 func _ready() -> void:
 	_build_planet()
-	_build_light_and_sky()
+	_build_house()
 	_build_village()
 	_build_nature()
-	_build_player()
-	_build_motes()
+	for shop in shops.values():
+		shop.keeper.look_target = player
+	player.planet = planet
+	fishing.planet = planet
+	player.place(village(SPAWN), village(GOODS_AT))
 	_build_parts()
-	_say_hello.call_deferred()
+	_add_life()
 
 
-## A first message that says what to do, once everything is on screen.
-func _say_hello() -> void:
-	await get_tree().create_timer(1.2).timeout
+## Animals in the meadows, by the water and in the woods, and the hidden things.
+func _add_life() -> void:
+	var life := Wildlife.new()
+	for at in [Vector2(-8.0, 21.5), Vector2(25.0, 8.0), Vector2(-24.0, -14.0), Vector2(8.0, -24.0), Vector2(-46.0, 30.0)]:
+		life.add_herd("rabbit", 3, [0, 1, 2], village(at), 4.0)
+	life.add_herd("fox", 2, [0], village(Vector2(-27.0, 33.5)), 5.0)
+	life.add_herd("fox", 2, [0], village(Vector2(48.0, 10.0)), 6.0)
+	life.add_herd("fox", 2, [0], night(Vector2(-25.0, 14.0)), 5.0)
+	life.add_herd("doe", 3, [0, 1], village(Vector2(-18.0, -48.0)), 6.0)
+	life.add_herd("doe", 3, [1, 0], village(Vector2(6.0, 54.0)), 6.0)
+	for at in [Vector2(12.0, -20.0), Vector2(-28.0, 8.0), Vector2(34.0, 40.0)]:
+		life.add_herd("hedgehog", 2, [0], village(at), 4.0)
+	life.add_herd("hedgehog", 3, [0], night(Vector2(17.0, 24.0)), 5.0)
+	life.add_herd("frog", 3, [0, 1], village(Vector2(9.2, 1.6)), 2.0)
+	life.add_herd("frog", 3, [1, 0], village(Vector2(-2.0, -33.0)), 2.5)
+	life.add_herd("frog", 3, [0, 2], village(Vector2(16.0, 25.5)), 2.5)
+	life.add_herd("duck", 3, [0, 1], village(POND_AT), 3.0)
+	life.add_herd("duck", 4, [1, 0, 0], village(DAY_WATERS[0][0]), 5.0)
+	life.add_herd("duck", 3, [0, 1], village(DAY_WATERS[3][0]), 3.5)
+	life.add_herd("bird", 4, [0, 1, 2], village(Vector2(2.0, 4.0)), 6.0)
+	life.add_herd("bird", 4, [2, 0, 1], village(Vector2(-16.0, 14.0)), 6.0)
+	life.add_herd("bird", 4, [1, 2, 0], village(Vector2(-3.0, -20.0)), 6.0)
+	life.add_herd("butterfly", 8, [0, 1, 2, 3], village(Vector2(-4.0, 2.0)), 12.0)
+	life.add_herd("butterfly", 12, [0, 1, 2, 3])
+	life.add_herd("ladybug", 6, [0, 1])
+	wildlife = add_part(life, "Wildlife")
+	var hidden := Secrets.new()
+	hidden.number = 1
+	hidden.hide_thing("gnome", village(Vector2(-17.5, -19.5)))
+	hidden.hide_thing("bottle", village(Vector2(29.8, 55.0)))
+	hidden.hide_thing("chest", night(Vector2(24.0, -22.0)))
+	hidden.hide_thing("music_box", village(Vector2(-27.0, 40.5)))
+	hidden.hide_thing("mouse")
+	secrets = add_part(hidden, "Secrets")
+
+
+## Where the rocket stands when it has never been flown anywhere.
+func rocket_home() -> Vector3:
+	return village(ROCKET_AT)
+
+
+## False where the rocket must not land although the ground is open.
+func may_land(_dir: Vector3) -> bool:
+	return true
+
+
+## Where to look for a landing place when the rocket is above `dir`: right
+## there, except on a planet that is mostly water.
+func nearest_land(dir: Vector3) -> Vector3:
+	return dir
+
+
+## If something big is in the rocket's way at `at`, how far to move the rocket
+## so that it is beside it. Otherwise zero.
+func push_out(_at: Vector3) -> Vector3:
+	return Vector3.ZERO
+
+
+## What is said when the game starts here.
+func hello() -> String:
 	if Game.best_rod() != "":
-		Game.toast.emit("Tervetuloa takaisin!")
-	else:
-		Game.toast.emit("Tervetuloa! Osta onki tavarakaupasta.")
-
-
-func _process(_delta: float) -> void:
-	var up := player.global_position.normalized()
-	day = smoothstep(-0.3, 0.25, up.dot(sun_dir))
-	var tint := DUSK_TINT.lerp(DAY_TINT, (day - 0.5) * 2.0)
-	if day < 0.5:
-		tint = NIGHT_TINT.lerp(DUSK_TINT, day * 2.0)
-	RenderingServer.global_shader_parameter_set(&"world_tint", tint)
-	player.daylight = day
-	_sky.set_shader_parameter("up_dir", up)
-	_sky.set_shader_parameter("day", day)
-	_sky_dome.global_position = rig.camera.global_position
-	_motes.global_transform = Transform3D(rig.global_basis, player.global_position + up * 1.6)
+		return "Tervetuloa takaisin!"
+	return "Tervetuloa! Osta onki tavarakaupasta."
 
 
 # ------------------------------------------------------------ for parts to use
@@ -171,6 +286,8 @@ func night(at: Vector2) -> Vector3:
 ## the place `toward`, and adds it to the world.
 func stand(node: Node3D, dir: Vector3, toward: Vector3) -> void:
 	node.transform = Transform3D(planet.upright_basis(dir, toward), planet.ground_point(dir))
+	if node.get_script() == null:
+		Build.bake(node, true)
 	add_child(node)
 
 
@@ -178,7 +295,49 @@ func stand(node: Node3D, dir: Vector3, toward: Vector3) -> void:
 func scatter(node: Node3D, dir: Vector3, turn: float, size := 1.0) -> void:
 	var frame := planet.upright_basis(dir, planet.plaza_dir).rotated(dir, turn).scaled(Vector3.ONE * size)
 	node.transform = Transform3D(frame, planet.ground_point(dir))
+	if node.get_script() == null:
+		Build.bake(node, true)
 	add_child(node)
+
+
+## Puts a cat with a name at `dir`. It sits there and watches her, and tells her
+## `lines` when she talks to it.
+func add_cat(cat_name: String, dir: Vector3, coat: Dictionary, lines: Array) -> StoryCat:
+	var cat := StoryCat.new()
+	cat.cat_name = cat_name
+	cat.coat = coat
+	cat.player = player
+	cat.talk = func() -> void:
+		var hud := get_tree().root.find_child("Hud", true, false)
+		if hud != null:
+			hud.say(cat_name, lines)
+	stand(cat, dir, planet.plaza_dir)
+	return cat
+
+
+## Adds the planet's story, animals or hidden things: anything with a `world`.
+func add_part(part: Node3D, part_name: String) -> Node3D:
+	part.set("world", self)
+	part.name = part_name
+	add_child(part)
+	return part
+
+
+## True if an animal may walk at `dir`.
+func may_walk(dir: Vector3) -> bool:
+	if planet.bank_distance(dir) < 0.5 or planet.track_distance(dir) < 2.6:
+		return false
+	if planet.arc(dir, village(house_at)) < House.SIZE:
+		return false
+	if planet.high_distance(dir) < 1.8:
+		return false  # the legs of the high bridge stand there
+	for shop in shops.values():
+		if planet.arc(dir, shop.position.normalized()) < 2.3:
+			return false
+	for thing in _things:
+		if dir.dot(thing) > 0.99965:  # about a metre
+			return false
+	return true
 
 
 ## True if a big thing (tree, bush, rock) may stand at `dir`: not in a town,
@@ -190,13 +349,21 @@ func is_free(dir: Vector3, from_day_plaza: float, from_path: float) -> bool:
 		return false
 	if planet.bank_distance(dir) < 1.2:
 		return false
-	if planet.track_distance(dir) < 3.4:
+	if planet.track_distance(dir) < 3.4 or planet.high_distance(dir) < 3.3:
 		return false
+	for which in 2:
+		# Nothing in front of the stations of the high line.
+		var station := planet.high_start * (1.0 - 2.0 * which)
+		if planet.arc(dir, station) < 7.5 or planet.arc(dir, BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, which)) < 4.5:
+			return false
+	for entry in FOOTBRIDGES:
+		if planet.arc(dir, _footbridge_frame(entry).origin.normalized()) < 5.0:
+			return false
 	if planet.arc(dir, village(STATION_AT)) < 8.0 or planet.arc(dir, night(STATION_AT)) < 8.0:
 		return false
 	if planet.arc(dir, village(PARK_AT)) < PARK_SIZE:
 		return false
-	if planet.arc(dir, village(HOME_AT)) < 5.5:
+	if planet.arc(dir, village(HOME_AT)) < House.SIZE + 1.5:
 		return false
 	if planet.arc(dir, night(METEOR_CRASH_AT)) < 5.0:
 		return false
@@ -232,6 +399,11 @@ func _build_planet() -> void:
 	for at in NIGHT_RIVER:
 		night_course.append(night(at))
 	planet.more_rivers = [[night_course, "night"]]
+	for river in [NORTH_RIVER, SOUTH_RIVER, LAKE_RIVER]:
+		var flow: Array[Vector3] = []
+		for at in river:
+			flow.append(planet.plaza_to_dir(at))
+		planet.more_rivers.append([flow, "river"])
 	var course: Array[Vector3] = []
 	for at in RIVER_COURSE:
 		course.append(planet.plaza_to_dir(at))
@@ -239,6 +411,9 @@ func _build_planet() -> void:
 	# The track: the circle through both stations, running east-west past each.
 	planet.track_start = planet.plaza_to_dir(STATION_AT)
 	planet.track_axis = planet.track_start.cross(planet.plaza_east).normalized()
+	# The high line, with one station at its place nearest to the day town and one opposite.
+	planet.high_axis = HIGH_LINE_AXIS.normalized()
+	planet.high_start = (planet.plaza_dir - planet.high_axis * planet.plaza_dir.dot(planet.high_axis)).normalized()
 	add_child(planet)
 
 	# Sandy paths from each plaza to the things around it.
@@ -251,7 +426,7 @@ func _build_planet() -> void:
 		ROCKET_AT - ROCKET_AT.normalized() * 2.6,
 		STATION_AT - STATION_AT.normalized() * 2.2,
 		PARK_AT - PARK_AT.normalized() * 6.0,
-		HOME_AT - HOME_AT.normalized() * 3.6,
+		HOME_AT - HOME_AT.normalized() * 5.0,
 	]
 	var night_paths := [
 		NIGHT_KIOSK_AT - NIGHT_KIOSK_AT.normalized() * 2.2,
@@ -262,82 +437,31 @@ func _build_planet() -> void:
 		pieces.append([village(hub), village(end)])
 	for end in night_paths:
 		pieces.append([night(hub), night(end)])
+	# From both old stations to the stairs of the new ones. The one by day goes over a footbridge.
+	var over := _footbridge_frame(FOOTBRIDGES[4])
+	var side := over.basis.z if over.basis.z.dot(planet.plaza_dir) > 0.0 else -over.basis.z
+	var up := over.origin.normalized()
+	pieces.append([village(STATION_AT + Vector2(-0.6, 2.6)), (up + side * 3.9 / Planet.RADIUS).normalized()])
+	pieces.append([(up - side * 3.9 / Planet.RADIUS).normalized(), BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, 0)])
+	pieces.append([night(STATION_AT + Vector2(0.6, 2.6)), BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, 1)])
 	planet.set_paths(pieces, [[village(hub), PLAZA_RADIUS], [night(hub), NIGHT_PLAZA_RADIUS]])
 
 
-func _build_light_and_sky() -> void:
-	# No ambient light: the two-tone materials decide their own shade colour.
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Pal.LEMON
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.BLACK
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.basis = Basis.looking_at(-sun_dir, Vector3.RIGHT)
-	sun.light_color = Color.WHITE
-	sun.light_energy = 1.0
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 70.0
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 1.2
-	add_child(sun)
-
-	# A gentle moon straight opposite the sun, so the night side still has form.
-	var moon := DirectionalLight3D.new()
-	moon.name = "Moon"
-	moon.basis = Basis.looking_at(sun_dir, Vector3.RIGHT)
-	moon.light_color = Color(0.82, 0.84, 1.0)
-	moon.light_energy = 0.6
-	moon.shadow_enabled = false
-	add_child(moon)
-
-	_sky = ShaderMaterial.new()
-	_sky.shader = SKY_SHADER
-	_sky.set_shader_parameter("sun_dir", sun_dir)
-	# A pale, nearly white day sky, so the cream clouds show against it.
-	_sky.set_shader_parameter("day_horizon", Color("fdfbee"))
-	_sky.set_shader_parameter("day_zenith", Color("faf5de"))
-	_sky.set_shader_parameter("cloud_day", Pal.LEMON)
-	_sky.set_shader_parameter("cloud_day_under", Pal.CREAM[1])
-	_sky.set_shader_parameter("dusk_horizon", Color("f29a62"))
-	_sky.set_shader_parameter("dusk_zenith", Color("7c4a5c"))
-	_sky.set_shader_parameter("night_horizon", Color("4a2f3d"))
-	_sky.set_shader_parameter("night_zenith", Color("21161f"))
-	_sky.set_shader_parameter("sun_color", Pal.WHITE[0])
-	_sky.set_shader_parameter("star_color", Pal.LEMON)
-	var ball := SphereMesh.new()
-	ball.radius = 1500.0
-	ball.height = 3000.0
-	ball.radial_segments = 32
-	ball.rings = 16
-	_sky_dome = MeshInstance3D.new()
-	_sky_dome.name = "Sky"
-	_sky_dome.mesh = ball
-	_sky_dome.material_override = _sky
-	_sky_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_sky_dome)
-
-	# Other planets hanging in the sky: one day the rocket will fly to them.
-	_sky_planet(Vector3(0.3, 0.17, -0.94), 560.0, 58.0, Pal.RED, true)
-	_sky_planet(Vector3(-0.78, 0.3, -0.4), 640.0, 34.0, Pal.LEAF, false)
-	_sky_planet(-sun_dir + Vector3(0.12, 0.3, 0.0), 600.0, 44.0, Pal.CREAM, false)
+## Where one of FOOTBRIDGES stands: in the middle of the river, its Z axis across it.
+func _footbridge_frame(entry: Array) -> Transform3D:
+	var river: Array = {"north": NORTH_RIVER, "south": SOUTH_RIVER, "lake": LAKE_RIVER}[entry[0]]
+	var a := village(river[entry[1]])
+	var b := village(river[entry[1] + 1])
+	var dir := a.slerp(b, entry[2]).normalized()
+	var across := a.cross(b).normalized()
+	return Transform3D(planet.upright_basis(dir, (dir + across * 0.1).normalized()), dir * Planet.RADIUS)
 
 
-func _sky_planet(toward: Vector3, distance: float, radius: float, colors: Array, ring: bool) -> void:
-	var body := Node3D.new()
-	body.position = toward.normalized() * distance
-	Build.sphere(body, radius, Mat.pair(colors, false), Vector3.ZERO, Vector3.ONE, 24)
-	if ring:
-		Build.torus(body, radius * 1.45, radius * 1.9, Mat.pair(Pal.CREAM, false), Vector3.ZERO,
-				Vector3(24.0, 0.0, 12.0), Vector3(1.0, 0.06, 1.0))
-	Build.no_shadows(body)
-	add_child(body)
+func _build_house() -> void:
+	house = House.new()
+	house.name = "House"
+	house.space = space
+	stand(house, village(house_at), village(house_faces))
 
 
 func _build_village() -> void:
@@ -355,6 +479,8 @@ func _build_village() -> void:
 	add_child(pond)
 
 	stand(Decor.planter(rng), planet.plaza_dir, village(Vector2(0.0, -5.0)))
+	for k in 6:
+		_things.append(village(Vector2.from_angle(k * TAU / 6.0) * 0.5))  # animals go round the planter
 
 	# The footbridge lies square across the river. It sits at the height of the
 	# smooth ground, not down on the river bed.
@@ -364,7 +490,13 @@ func _build_village() -> void:
 	var bridge := Decor.bridge(7.0)
 	bridge.transform = Transform3D(planet.upright_basis(bridge_dir, village(BRIDGE_AT + across * 6.0)),
 			bridge_dir * Planet.RADIUS)
+	Build.bake(bridge, true)
 	add_child(bridge)
+	for entry in FOOTBRIDGES:
+		var other := Decor.bridge(7.0)
+		other.transform = _footbridge_frame(entry)
+		Build.bake(other, true)
+		add_child(other)
 
 	stand(Campfire.new(), village(DAY_CAMPFIRE_AT), pond.dir)
 
@@ -390,6 +522,7 @@ func _build_nature() -> void:
 		if not is_free(dir, 0.0, 1.5):
 			continue
 		_trees.append(dir)
+		_things.append(dir)
 		var tree := Decor.pine(rng) if rng.randf() < 0.4 else Decor.tree(rng)
 		scatter(tree, dir, rng.randf() * TAU)
 
@@ -445,6 +578,7 @@ func _sprinkle(count: int, rng: RandomNumberGenerator, make: Callable, from_day_
 		if crowded:
 			continue
 		placed.append(dir)
+		_things.append(dir)
 		if is_tree:
 			_trees.append(dir)
 		scatter(make.call(), dir, rng.randf() * TAU, rng.randf_range(0.85, 1.2))
@@ -490,6 +624,10 @@ func _carpet(mesh: Mesh, mat: Material, spots: Array, lift: float) -> void:
 
 ## A tuft of grass at every spot: three thin blades leaning apart, all drawn in one batch.
 func _tufts(spots: Array) -> void:
+	_tufts_in(spots, Mat.cel(Pal.GRASS[1], Pal.LEAF[1]))
+
+
+func _tufts_in(spots: Array, mat: Material) -> void:
 	var blade := CylinderMesh.new()
 	blade.top_radius = 0.0
 	blade.bottom_radius = 0.034
@@ -511,65 +649,9 @@ func _tufts(spots: Array) -> void:
 			batch.set_instance_transform(i * 3 + b, clump * Transform3D(lean, lean * Vector3(0.0, 0.11, 0.0)))
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = batch
-	instance.material_override = Mat.cel(Pal.GRASS[1], Pal.LEAF[1])
+	instance.material_override = mat
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-
-
-func _build_player() -> void:
-	player = Player.new()
-	player.name = "Player"
-	rig = CameraRig.new()
-	rig.name = "CameraRig"
-	fishing = Fishing.new()
-	fishing.name = "Fishing"
-
-	player.planet = planet
-	player.rig = rig
-	player.fishing = fishing
-	fishing.player = player
-	fishing.planet = planet
-
-	add_child(player)
-	add_child(rig)
-	add_child(fishing)
-	for shop in shops.values():
-		shop.keeper.look_target = player
-	if Game.extra.get("just_flew", false):
-		# Back from the other planet: she steps out beside the rocket.
-		Game.extra.erase("just_flew")
-		player.place(village(ROCKET_AT + Vector2(3.0, -2.0)), village(Vector2.ZERO))
-	else:
-		player.place(village(SPAWN), village(GOODS_AT))
-
-
-## Slow drifting specks around her: pollen by day, fireflies by night.
-func _build_motes() -> void:
-	var speck := SphereMesh.new()
-	speck.radius = 0.026
-	speck.height = 0.052
-	speck.radial_segments = 6
-	speck.rings = 3
-
-	_motes = CPUParticles3D.new()
-	_motes.name = "Motes"
-	_motes.mesh = speck
-	_motes.material_override = Mat.glow(Pal.WHITE[0])
-	_motes.amount = 40
-	_motes.lifetime = 7.0
-	_motes.preprocess = 7.0
-	_motes.local_coords = false
-	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_motes.emission_box_extents = Vector3(11.0, 2.0, 11.0)
-	_motes.direction = Vector3.UP
-	_motes.spread = 180.0
-	_motes.gravity = Vector3.ZERO
-	_motes.initial_velocity_min = 0.08
-	_motes.initial_velocity_max = 0.3
-	_motes.scale_amount_min = 0.6
-	_motes.scale_amount_max = 1.3
-	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_motes)
 
 
 ## Loads the extra parts listed in PARTS.

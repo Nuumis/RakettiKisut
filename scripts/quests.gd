@@ -9,24 +9,25 @@ extends Node3D
 ##      (a valevahvero will not do). She gives the rocket's window, and tells
 ##      of someone in the night town who needs help.
 ##   4. Unikki in the night town cannot sleep because of a noisy meteor. Once
-##      she has said so, the meteor appears. The night kiosk sells a foam
-##      blaster; five darts bring the meteor down, and in its crater lies the
+##      she has said so, the meteor appears. The night kiosk sells a toy
+##      blaster; one dart brings the meteor down, and in its crater lies the
 ##      magic stone.
-##   5. With both parts and the stone fitted, the rocket flies.
+##   5. With both parts and the stone fitted she can fly the rocket herself
+##      (rocket.gd), and finds the other planets, in whatever order she likes.
+##      Each has a little story of its own (planet_quest.gd).
 ##
 ## Where she is in the story is one number, Game.extra["story"] (see STEP).
 ## Each story cat shows "!" when it has something new to say and "?" while it
 ## waits for something. world.gd makes this part, sets `world` and adds it.
+## The rocket itself is in rocket.gd; this only decides what it is ready for.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
-const Decor := preload("res://scripts/decor.gd")
-const WalkingCat := preload("res://scripts/walking_cat.gd")
-const Flight := preload("res://scripts/flight.gd")
+const StoryCat := preload("res://scripts/story_cat.gd")
 
 ## The steps of the story, in order.
-enum STEP { START, MEET_MIRRI, FISH, ENGINE, MEET_NOPO, MUSHROOMS, WINDOW, NIGHT_NEWS, MEET_UNIKKI, METEOR, FLY }
+enum STEP { START, MEET_MIRRI, FISH, ENGINE, MEET_NOPO, MUSHROOMS, WINDOW, NIGHT_NEWS, MEET_UNIKKI, METEOR, FLY, LANDED }
 
 ## What Mirri and Nöpö want: item id -> how many.
 const MIRRI_WANTS := {"trout": 1, "fish": 1, "roach": 1}
@@ -43,16 +44,23 @@ var world
 var _mirri: StoryCat
 var _nopo: StoryCat
 var _unikki: StoryCat
-var _rocket: BrokenRocket
+var _rocket: Node3D
+var _hud_node: Node  # found once, as looking through four planets takes time
 
 
 func _ready() -> void:
 	_mirri = _cat("Mirri", world.village(MIRRI_AT), {"fur": Pal.GINGER, "belly": Pal.CREAM, "socks": Pal.WHITE}, _talk_mirri)
 	_nopo = _cat("Nöpö", world.village(NOPO_AT), {"fur": Pal.GREY, "belly": Pal.WHITE, "ears": Pal.DARK}, _talk_nopo)
 	_unikki = _cat("Unikki", world.night(UNIKKI_AT), {"fur": Pal.DARK, "belly": Pal.CREAM, "eyes_shine": true}, _talk_unikki)
-	_rocket = BrokenRocket.new()
+	_rocket = world.space.rocket
 	_rocket.quests = self
-	world.stand(_rocket, world.village(world.ROCKET_AT), world.planet.plaza_dir)
+	# Saves from before the rocket could be flown by hand: she is already there.
+	if int(Game.extra.get("planet", 1)) == 2 and step() == STEP.FLY:
+		Game.extra["story"] = STEP.LANDED
+	# ...and from before there were more planets to find than one.
+	if step() == STEP.LANDED and visited().is_empty():
+		Game.extra["visited"] = [2]
+	_mend_half_done()
 	Game.changed.connect(_refresh)
 	# Put the meteor back as it was when the game was saved.
 	var meteor: Node = world.get_node_or_null("Meteor")
@@ -64,8 +72,32 @@ func _ready() -> void:
 	_refresh.call_deferred()
 
 
+## Older versions could save in the middle of a trade: she has got the part, but
+## the cat would still ask for everything again.
+func _mend_half_done() -> void:
+	if step() == STEP.FISH and Game.has("rocket_engine"):
+		Game.extra["story"] = STEP.ENGINE
+	elif step() == STEP.MUSHROOMS and Game.has("rocket_window"):
+		Game.extra["story"] = STEP.WINDOW
+
+
 func step() -> int:
 	return int(Game.extra.get("story", STEP.START))
+
+
+## The numbers of the planets she has landed on, besides home.
+func visited() -> Array[int]:
+	var found: Array[int] = []
+	var saved = Game.extra.get("visited", [])
+	if typeof(saved) == TYPE_ARRAY:
+		for number in saved:
+			if (typeof(number) == TYPE_INT or typeof(number) == TYPE_FLOAT) and not found.has(int(number)):
+				found.append(int(number))
+	return found
+
+
+func _all_found() -> bool:
+	return visited().size() >= world.space.lands.size() - 1
 
 
 func _go_to(next: int) -> void:
@@ -80,7 +112,9 @@ func _part_fitted(part: String) -> bool:
 
 
 func _hud() -> Node:
-	return get_tree().root.find_child("Hud", true, false)
+	if not is_instance_valid(_hud_node):
+		_hud_node = get_tree().root.find_child("Hud", true, false)
+	return _hud_node
 
 
 # ------------------------------------------------------------ talking
@@ -96,6 +130,8 @@ func _talk_mirri() -> void:
 		STEP.FISH:
 			var missing := _missing(MIRRI_WANTS)
 			if missing.is_empty():
+				# The story moves on at once, so that it is saved together with the part.
+				Game.extra["story"] = STEP.ENGINE
 				for id in MIRRI_WANTS:
 					Game.counts[id] = Game.count(id) - MIRRI_WANTS[id]
 				Game.add("rocket_engine")
@@ -103,6 +139,15 @@ func _talk_mirri() -> void:
 						func() -> void: _go_to(STEP.ENGINE))
 			else:
 				_say("Mirri", ["Vielä puuttuu: " + ", ".join(missing) + ".", "Taimenia on joessa, ahvenia ja särkiä lammessa."])
+		STEP.FLY:
+			_say("Mirri", ["Miau! Raketti on korjattu!", "Lennä toiselle planeetalle ja kerro, millaista siellä on!"])
+		STEP.LANDED:
+			if _all_found():
+				_say("Mirri", ["Miau! Olet käynyt jokaisella planeetalla!", "Olet oikea avaruuden tutkija!"])
+			else:
+				_say("Mirri", ["Miau! Sinä lensit raketilla!", "Punaisen planeetan renkaalla voi laskea mäkeä,",
+						"sinisellä planeetalla pääsee merelle, ja sieniplaneetalla on valtavia sieniä!",
+						"Sakuraplaneetalla on kuulemma hohtavia peuroja.", "Joka planeetalla joku kaipaa apuasi!"])
 		_:
 			_say("Mirri", ["Miau! Toivottavasti raketti lentää pian!"])
 
@@ -116,6 +161,7 @@ func _talk_nopo() -> void:
 		STEP.MUSHROOMS:
 			var missing := _missing(NOPO_WANTS)
 			if missing.is_empty():
+				Game.extra["story"] = STEP.WINDOW
 				for id in NOPO_WANTS:
 					Game.counts[id] = Game.count(id) - NOPO_WANTS[id]
 				Game.add("rocket_window")
@@ -136,7 +182,7 @@ func _talk_unikki() -> void:
 	match step():
 		STEP.MEET_UNIKKI:
 			_say("Unikki", ["Haukotus... En saa nukuttua.", "Joka yö meteori jyrisee taivaalla. Se pitää niin kovaa ääntä!",
-					"Yökioskista saa vaahtopyssyn.", "Jos ammut meteorin alas, saan vihdoin nukkua."],
+					"Yökioskista saa lelupyssyn.", "Jos ammut meteorin alas, saan vihdoin nukkua."],
 					func() -> void:
 						var meteor: Node = world.get_node_or_null("Meteor")
 						if meteor != null:
@@ -145,8 +191,10 @@ func _talk_unikki() -> void:
 		STEP.METEOR:
 			if Game.has("magic_stone") or _part_fitted("stone"):
 				_say("Unikki", ["Ihanan hiljaista! Kiitos. Nyt nukun...", "Zzz..."])
+			elif Game.extra.get("stone_dropped", false):
+				_say("Unikki", ["Osuit! Nyt on ihanan hiljaista. Kiitos!", "Meteorin luona hohtaa jotain. Käy katsomassa!"])
 			else:
-				_say("Unikki", ["Kuuletko? Meteori jyrisee taas.", "Vaahtopyssyn saa yökioskista."])
+				_say("Unikki", ["Kuuletko? Meteori jyrisee taas.", "Lelupyssyn saa yökioskista."])
 		_:
 			_say("Unikki", ["Zzz... miau... zzz..."])
 
@@ -180,10 +228,33 @@ func use_rocket() -> void:
 		if Game.has(pair[0]) and not _part_fitted(pair[1]):
 			_fit(pair[0], pair[1])
 			return
-	if step() == STEP.FLY:
-		Flight.launch(world, _rocket, 2)
+	if can_fly():
+		_rocket.climb_in(world.player)
 		return
 	_say("Raketti", ["Vielä puuttuu: " + ", ".join(_rocket_missing()) + "."])
+
+
+func can_fly() -> bool:
+	return step() >= STEP.FLY
+
+
+## The rocket has landed on the planet with this number (1 is home) with her inside.
+func has_landed(number: int) -> void:
+	var found := visited()
+	if number > 1 and not found.has(number):
+		found.append(number)
+		Game.extra["visited"] = found
+		var title: String = world.space.lands[number - 1].title
+		Sfx.play("catch")
+		if _all_found():
+			Game.toast.emit("Perillä! Nyt olet löytänyt kaikki planeetat!")
+		else:
+			# "Sieniplaneetta" -> "Sieniplaneetan"
+			Game.toast.emit("Perillä! Löysit %san!" % title.trim_suffix("ta"))
+		_go_to(maxi(step(), STEP.LANDED))
+	else:
+		Game.toast.emit("Pehmeä lasku!")
+		_refresh()
 
 
 func _fit(item: String, part: String) -> void:
@@ -223,7 +294,7 @@ func _rocket_missing() -> Array:
 
 func _refresh() -> void:
 	var s := step()
-	_mirri.set_mark("!" if s in [STEP.START, STEP.MEET_MIRRI] and s != STEP.START else ("?" if s == STEP.FISH else ""))
+	_mirri.set_mark("!" if s == STEP.MEET_MIRRI else ("?" if s == STEP.FISH else ""))
 	_nopo.set_mark("!" if s in [STEP.MEET_NOPO, STEP.NIGHT_NEWS] else ("?" if s == STEP.MUSHROOMS else ""))
 	_unikki.set_mark("!" if s == STEP.MEET_UNIKKI else ("?" if s == STEP.METEOR and not Game.has("magic_stone") and not _part_fitted("stone") else ""))
 	var rocket_wants := s == STEP.START or s == STEP.FLY or Game.has("rocket_engine") or Game.has("rocket_window") or Game.has("magic_stone")
@@ -232,6 +303,13 @@ func _refresh() -> void:
 	var hud := _hud()
 	if hud == null:
 		return
+	var here = world.space.here
+	if here != world:
+		# On another planet: what there is to do there.
+		var tasks: Array = here.quest.tasks() if here.quest != null else []
+		if not tasks.is_empty():
+			hud.set_tasks(tasks[0], tasks[1])
+			return
 	match s:
 		STEP.START:
 			hud.set_tasks("Tehtävä", [["Katso vanhaa rakettia", false]])
@@ -255,11 +333,17 @@ func _refresh() -> void:
 			hud.set_tasks("Yökylä", [["Mene junalla yökylään", world.day < 0.3], ["Etsi Unikki", false]])
 		STEP.METEOR:
 			var got_stone := Game.has("magic_stone") or _part_fitted("stone")
-			hud.set_tasks("Meteori", [["Osta vaahtopyssy yökioskista", Game.has("blaster")],
-					["Ammu meteori alas", Game.extra.get("stone_dropped", false) or got_stone],
+			hud.set_tasks("Meteori", [["Osta lelupyssy yökioskista", Game.has("blaster")],
+					["Ammu meteori alas yökylän yltä", Game.extra.get("stone_dropped", false) or got_stone],
 					["Poimi taikakivi", got_stone], ["Vie taikakivi raketille", false]])
 		STEP.FLY:
-			hud.set_tasks("Raketti on korjattu!", [["Lennä raketilla", false]])
+			hud.set_tasks("Raketti on korjattu!", [["Lennä toiselle planeetalle", false]])
+		STEP.LANDED when not _all_found():
+			# The planets still to find.
+			var list := []
+			for i in range(1, world.space.lands.size()):
+				list.append([world.space.lands[i].title, visited().has(i + 1)])
+			hud.set_tasks("Tutki planeetat", list)
 		_:
 			hud.set_tasks("", [])
 
@@ -276,164 +360,5 @@ func _cat(cat_name: String, dir: Vector3, coat: Dictionary, talk: Callable) -> S
 	cat.coat = coat
 	cat.talk = talk
 	cat.player = world.player
-	world.stand(cat, dir, world.player.global_position.normalized() if false else world.planet.plaza_dir)
+	world.stand(cat, dir, world.planet.plaza_dir)
 	return cat
-
-
-# ============================================================ a story cat
-
-## A named cat that sits in one place, turns to watch her, and has something
-## to say. A "!" or "?" floats above it when the story needs it.
-class StoryCat extends Node3D:
-	const WalkingCat := preload("res://scripts/walking_cat.gd")
-	var cat_name := ""
-	var coat := {}
-	var talk: Callable
-	var player: Node3D
-	var _model: Node3D
-	var _mark: Label3D
-	var _time := 0.0
-
-	func _ready() -> void:
-		add_to_group("interactable")
-		_model = WalkingCat.new()
-		for part in coat:
-			_model.set(part, coat[part])
-		add_child(_model)
-		_model.set("sitting", true)
-		var label := Label3D.new()
-		label.text = cat_name
-		label.font_size = 48
-		label.pixel_size = 0.006
-		label.modulate = Pal.COFFEE
-		label.outline_size = 12
-		label.outline_modulate = Pal.LEMON
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position = Vector3(0.0, 0.85, 0.0)
-		add_child(label)
-		_mark = Label3D.new()
-		_mark.font_size = 120
-		_mark.pixel_size = 0.008
-		_mark.modulate = Pal.SCARLET
-		_mark.outline_size = 28
-		_mark.outline_modulate = Pal.LEMON
-		_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_mark.position = Vector3(0.0, 1.35, 0.0)
-		add_child(_mark)
-
-	func set_mark(text: String) -> void:
-		_mark.text = text
-		_mark.visible = text != ""
-
-	func _process(delta: float) -> void:
-		_time += delta
-		_mark.position.y = 1.35 + sin(_time * 3.0) * 0.06
-		if player != null:
-			var near := global_position.distance_to(player.global_position) < 6.0
-			_model.set("watching", near)
-			_model.set("watch_point", player.global_position + player.global_position.normalized() * 0.8)
-
-	func reach_distance(from: Vector3) -> float:
-		return from.distance_to(global_position) - 0.3
-
-	func prompt() -> String:
-		return "[E]  Juttele (%s)" % cat_name
-
-	func interact(_who: Node) -> void:
-		Sfx.play("meow", 0.0, randf_range(0.95, 1.2))
-		talk.call()
-
-
-# ============================================================ the broken rocket
-
-## The old rocket by the day town. It starts broken (tilted, with a hole for
-## the engine, an empty window and a dark socket for the magic stone) and
-## shows each part as it is fitted.
-class BrokenRocket extends Node3D:
-	const Decor := preload("res://scripts/decor.gd")
-	var quests
-	var _engine: Node3D
-	var _window: Node3D
-	var _stone: Node3D
-	var _holes: Array[Node3D] = []
-	var _mark: Label3D
-	var _smoke: CPUParticles3D
-	var _time := 0.0
-
-	func _ready() -> void:
-		add_to_group("interactable")
-		add_child(Decor.rocket())
-		var dark := Mat.pair(Pal.DARK)
-		# The holes, shown while the parts are missing.
-		_holes.append(Build.cylinder(self, 0.5, 0.5, 0.05, dark, Vector3(0.0, 0.32, 0.0), Vector3.ZERO, 12))
-		_holes.append(Build.cylinder(self, 0.3, 0.3, 0.14, dark, Vector3(0.0, 2.3, -0.79), Vector3(90.0, 0.0, 0.0), 14))
-		_holes.append(Build.cylinder(self, 0.18, 0.18, 0.12, dark, Vector3(0.0, 1.65, -0.8), Vector3(90.0, 0.0, 0.0), 10))
-		# The parts, shown once fitted.
-		_engine = Build.pivot(self)
-		Build.cylinder(_engine, 0.55, 0.42, 0.45, Mat.pair(Pal.RED), Vector3(0.0, 0.25, 0.0), Vector3.ZERO, 12)
-		Build.cylinder(_engine, 0.3, 0.3, 0.1, Mat.glow(Color("ffb050")), Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 10)
-		_window = Build.pivot(self)
-		Build.cylinder(_window, 0.29, 0.29, 0.16, Mat.cel(Color("8fd8f0"), Color("5aa8c0")), Vector3(0.0, 2.3, -0.8),
-				Vector3(90.0, 0.0, 0.0), 14)
-		_stone = Build.pivot(self)
-		Build.cylinder(_stone, 0.0, 0.14, 0.3, Mat.glow(Color("8ff0ff")), Vector3(0.0, 1.72, -0.86), Vector3(90.0, 0.0, 0.0), 6)
-		_smoke = CPUParticles3D.new()
-		var puff := SphereMesh.new()
-		puff.radius = 0.15
-		puff.height = 0.3
-		puff.radial_segments = 6
-		puff.rings = 3
-		_smoke.mesh = puff
-		_smoke.material_override = Mat.pair(Pal.GREY)
-		_smoke.amount = 6
-		_smoke.lifetime = 2.5
-		_smoke.direction = Vector3.UP
-		_smoke.gravity = Vector3.ZERO
-		_smoke.initial_velocity_min = 0.3
-		_smoke.initial_velocity_max = 0.5
-		_smoke.position = Vector3(0.2, 3.2, -0.5)
-		add_child(_smoke)
-		_mark = Label3D.new()
-		_mark.text = "!"
-		_mark.font_size = 140
-		_mark.pixel_size = 0.01
-		_mark.modulate = Pal.SCARLET
-		_mark.outline_size = 30
-		_mark.outline_modulate = Pal.LEMON
-		_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_mark.position = Vector3(0.0, 5.4, 0.0)
-		add_child(_mark)
-
-	func show_parts(engine: bool, window: bool, stone: bool) -> void:
-		_engine.visible = engine
-		_window.visible = window
-		_stone.visible = stone
-		_holes[0].visible = not engine
-		_holes[1].visible = not window
-		_holes[2].visible = not stone
-		var fixed := engine and window and stone
-		_smoke.emitting = not fixed
-		# A broken rocket leans a little; a fixed one stands straight.
-		rotation_degrees.z = 0.0 if fixed else 7.0
-
-	func set_mark(text: String) -> void:
-		_mark.text = text
-		_mark.visible = text != ""
-
-	func _process(delta: float) -> void:
-		_time += delta
-		_mark.position.y = 5.4 + sin(_time * 3.0) * 0.08
-
-	func reach_distance(from: Vector3) -> float:
-		return from.distance_to(global_position) - 0.6
-
-	func prompt() -> String:
-		if quests.step() == quests.STEP.FLY:
-			return "[E]  Lennä!"
-		for pair in [["rocket_engine", "moottori"], ["rocket_window", "ikkuna"], ["magic_stone", "taikakivi"]]:
-			if Game.has(pair[0]):
-				return "[E]  Laita " + pair[1] + " paikalleen"
-		return "[E]  Katso rakettia"
-
-	func interact(_who: Node) -> void:
-		quests.use_rocket()

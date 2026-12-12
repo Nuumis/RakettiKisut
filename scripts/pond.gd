@@ -41,6 +41,8 @@ func spot(bearing: float, distance: float) -> Vector3:
 
 func _put(node: Node3D, at: Vector3, radius: float, turn: float) -> void:
 	node.transform = Transform3D(planet.upright_basis(at, dir).rotated(at, turn), at * radius)
+	if node.get_script() == null:
+		Build.melt(node)
 	add_child(node)
 
 

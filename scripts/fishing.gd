@@ -35,6 +35,7 @@ const REEL_SPEED := 0.32
 ## How far from her the float may land, and how near the water must start.
 const CAST_NEAREST := 0.8
 const CAST_FURTHEST := 4.5
+const CAST_FROM_BOAT := 2.2
 ## The water must be at least this deep where the float lands.
 const DEEP_ENOUGH := 0.3
 
@@ -117,8 +118,10 @@ func is_active() -> bool:
 func reach_distance(_from: Vector3) -> float:
 	if state != State.IDLE:
 		return -1.0
-	if player.swimming or player.riding:
+	if player.swimming or player.indoors or (player.riding and player.boat == null):
 		return INF
+	if player.boat != null and Game.best_rod() == "":
+		return INF  # out boating without a rod: no need to mention it all the time
 	return 1.2 if _water_ahead() != Vector3.ZERO else INF
 
 
@@ -204,7 +207,7 @@ func _process(delta: float) -> void:
 				planet.splash(_target)
 				Sfx.play("plop")
 		State.WAIT:
-			_float.global_position = _target + up * sin(_time * 2.4) * 0.025
+			_float.global_position = _target + up * (sin(_time * 2.4) * 0.025 + planet.swell(up))
 			if _time >= _wait:
 				_species = _pick_fish()
 				_set_state(State.BITE)
@@ -213,7 +216,7 @@ func _process(delta: float) -> void:
 				planet.splash(_target)
 				Sfx.play("bite")
 		State.BITE:
-			_float.global_position = _target - up * (0.1 + 0.03 * sin(_time * 30.0))
+			_float.global_position = _target - up * (0.1 + 0.03 * sin(_time * 30.0) - planet.swell(up))
 			_alert.scale = Vector3.ONE * (1.0 + 0.15 * sin(_time * 14.0))
 			if _time >= BITE_WINDOW:
 				# It got away. Never mind, another one will come along.
@@ -276,7 +279,7 @@ func _fight(delta: float) -> void:
 	# The float comes closer as she reels, and shakes while the fish thrashes.
 	var up := _target.normalized()
 	var shake := Vector3(sin(_time * 40.0), 0.0, cos(_time * 37.0)) * (0.05 if _thrashing else 0.0)
-	_float.global_position = _shore.lerp(_target, _distance) - up * 0.06 + shake
+	_float.global_position = _shore.lerp(_target, _distance) + up * (planet.swell(up) - 0.06) + shake
 	_meter.show_fight(_distance, _thrashing, _strain / float(rod["hold"]) if info["escape"] else -1.0, holding)
 
 	if _distance <= 0.0:
@@ -291,9 +294,8 @@ func _fight(delta: float) -> void:
 func _landed() -> void:
 	var fish_name: String = Items.ITEMS[_species]["name"]
 	stop()
-	Game.add(_species)
 	var first := Game.note_catch(_species)
-	Game.save_game()
+	Game.add(_species)  # this also saves, and shows a new kind on the wall at home
 	Sfx.play("catch")
 	player.girl.celebrate()
 	if Game.fish_total() == 1 and Game.count(_species) == 1 and Game.caught().size() == 1:
@@ -367,8 +369,14 @@ func _water_ahead() -> Vector3:
 	ahead = (ahead - here * ahead.dot(here)).normalized()
 	var first := -1.0
 	var last := -1.0
+	# From a boat the float has to land beyond the bow, and the boat still
+	# glides on a little while it stops.
 	var metres := CAST_NEAREST
-	while metres <= CAST_FURTHEST:
+	var glide := 0.0
+	if player.boat != null:
+		glide = player.boat.speed * player.boat.speed / (2.0 * player.boat.FISHING_BRAKE)
+		metres = CAST_FROM_BOAT + glide
+	while metres <= CAST_FURTHEST + glide:
 		var spot := _along(here, ahead, metres)
 		if planet.water_depth(spot) > DEEP_ENOUGH:
 			if first < 0.0:
