@@ -12,6 +12,7 @@ const Cat := preload("res://scripts/cat.gd")
 const Items := preload("res://scripts/items.gd")
 const Rack := preload("res://scripts/rack.gd")
 const Outfit := preload("res://scripts/outfit.gd")
+const BikeTrack := preload("res://scripts/bike_track.gd")
 
 ## The stall roof ends here; the name board stands on top of it.
 const BOARD_BOTTOM := 2.67
@@ -90,6 +91,12 @@ func _build() -> void:
 			fur = [Color("9fdc8c"), Color("69ab66")]
 			belly = [Color("e4f6c6"), Color("b9d59a")]
 			board_text = "MARS-\nKIOSKI"
+		"jungle":
+			roof_colors = [Color("f2d24c"), Color("c9a52e")]
+			wall_colors = Pal.SAND
+			fur = Pal.WHITE
+			belly = Pal.PINK
+			board_text = "BANAANI-\nBAARI"
 	var roof_mat := Mat.pair(roof_colors)
 	var two_lines := board_text.contains("\n")
 	var board_height := 1.36 if two_lines else 0.92
@@ -158,6 +165,14 @@ func _build() -> void:
 			_clothes_on_counter()
 		"night":
 			_icon = Decor.lollipop()
+			_drinks_on_counter()
+		"jungle":
+			_icon = Node3D.new()
+			for k in 3:
+				var fruit := BikeTrack.banana(0.62)
+				fruit.rotation_degrees = Vector3(0.0, k * 120.0, 0.0)
+				fruit.position = Vector3(0.0, -0.1, 0.0)
+				_icon.add_child(fruit)
 			_drinks_on_counter()
 		"mars":
 			# The feelers it sells.

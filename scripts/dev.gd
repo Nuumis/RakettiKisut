@@ -21,14 +21,16 @@ extends Node
 ##   --offscreen     keep the window off the screen (for taking pictures quietly);
 ##                   also start Godot itself with: --position 4000,3000
 ##   --shop=NAME     open a shop window: kiosk, goods or clothes; --tab=N: its rack number N
-##   --pause         open the pause menu
-##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5)
-##                   (--at=x,y then means its metres)
+##   --pause         open the pause menu; --lures: the lures
+##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5),
+##                   on Mars (6) or on the jungle planet (7) (--at=x,y then means its metres)
 ##   --height=M      start flying the rocket, this high above --at (or above its
 ##                   parking place); --aim=N looks at that planet, --aim=far at
 ##                   the mushroom planet, --aim=here at this one; --push holds
 ##                   "forward", --land lands
 ##   --sled=SECONDS  with --planet=3: sledding on the ring, after this long
+##   --bike=SECONDS  with --planet=7: riding the dirt bike, after this long; --from=M:
+##                   from M metres along the track; --race: in a race
 ##   --boat=N        with --planet=4: sitting in her boat 0, 1 or 2 (--at: where)
 ##   --surf          with --planet=4 --give=surfboard: on her surfboard (--at: where)
 ##   --title         the start screen (--title=slots: the save slots,
@@ -240,6 +242,8 @@ func _run() -> void:
 	if _args.has("sled"):
 		# On the ring of the ringed planet, after sledding this many seconds.
 		await _start_sledding(world.space, float(_args["sled"]))
+	if _args.has("bike"):
+		await _start_riding(world.space, float(_args.get("from", "7")), float(_args["bike"]), _args.has("race"))
 	if _args.has("boat"):
 		# In her boat with this number (0, 1, 2) on the water planet, after this many seconds (--push).
 		var boat: Node3D = world.space.here.boats[int(_args["boat"])]
@@ -277,6 +281,8 @@ func _run() -> void:
 		Game.shop_requested.emit(_args["shop"])
 		if _args.has("tab"):
 			get_tree().root.find_child("Hud", true, false)._show_rack(int(_args["tab"]))
+	if _args.has("lures"):
+		get_tree().root.find_child("Hud", true, false).open_lures()
 	if _args.has("pause"):
 		get_tree().root.find_child("Hud", true, false).open_pause()
 	if _args.has("book"):
@@ -771,7 +777,8 @@ func _selftest_story(world: Node) -> void:
 
 	# The toy blaster hits what she aims at.
 	var blaster: Node = world.space.blaster
-	_check(Game.buy("blaster") and Game.bar_items().has("blaster"), "the blaster can be bought and sits in the bar")
+	Game.add("blaster")
+	_check(Game.bar_items().has("blaster"), "the toy blaster sits in the bar")
 	Game.bar_index = Game.bar_items().find("blaster")
 	var target := TestTarget.new()
 	add_child(target)
@@ -785,6 +792,7 @@ func _selftest_story(world: Node) -> void:
 	await _ticks(60)
 	_check(target.hits == 1, "a soft dart hits what she aims at")
 	target.queue_free()
+	Game.owned.erase("blaster")
 
 	# The story.
 	var quests: Node = world.get_node("Quests")
@@ -794,44 +802,53 @@ func _selftest_story(world: Node) -> void:
 	_check(quests.step() == steps.MEET_MIRRI, "looking at the rocket starts the story")
 	quests._talk_mirri()
 	await _finish_talk(hud)
-	_check(quests.step() == steps.FISH, "Mirri asks for three fish")
+	_check(quests.step() == steps.FISH, "Mirri asks for two fish")
+	Game.add("ruffe")
 	quests._talk_mirri()
 	await _finish_talk(hud)
-	_check(quests.step() == steps.FISH and not Game.has("rocket_engine"), "without the fish she only reminds")
-	Game.add("trout")
+	_check(quests.step() == steps.FISH and not Game.has("rocket_engine") and Game.count("ruffe") == 1, "with one fish she only reminds")
+	Game.add("goldfish")
 	Game.add("fish")
-	Game.add("roach")
 	quests._talk_mirri()
 	await _finish_talk(hud)
-	_check(Game.has("rocket_engine") and Game.fish_total() == 0, "the three fish get her the engine")
-	Game.extra["story"] = steps.FISH  # as an older version could save it
-	quests._mend_half_done()
-	_check(quests.step() == steps.ENGINE, "a save from the middle of the trade is put right")
+	_check(Game.has("rocket_engine") and Game.has("rocket_window") and quests.step() == steps.ENGINE, "any two fish get her the engine and the window")
+	_check(Game.fish_total() == 1 and Game.count("goldfish") == 1, "and Mirri takes the cheapest ones")
 	quests.use_rocket()
 	await _finish_talk(hud)
-	_check(quests._part_fitted("engine") and quests.step() == steps.MEET_NOPO, "the engine goes on the rocket")
-	quests._talk_nopo()
-	await _finish_talk(hud)
-	Game.add("false_chanterelle")
-	quests._talk_nopo()
-	await _finish_talk(hud)
-	_check(quests.step() == steps.MUSHROOMS and not Game.has("rocket_window"), "Nopo does not accept a valevahvero")
-	Game.add("chanterelle", 3)
-	Game.add("magic_mushroom")
-	quests._talk_nopo()
-	await _finish_talk(hud)
-	_check(Game.has("rocket_window"), "the mushrooms get her the window")
-	quests.use_rocket()
-	await _finish_talk(hud)
-	_check(quests._part_fitted("window") and quests.step() == steps.NIGHT_NEWS, "the window goes on the rocket")
-	quests._talk_nopo()
-	await _finish_talk(hud)
-	_check(quests.step() == steps.MEET_UNIKKI, "Nopo sends her to the night town")
+	_check(quests._part_fitted("engine") and quests._part_fitted("window") and quests.step() == steps.MEET_UNIKKI,
+			"both go on the rocket at once, and then she looks for Unikki")
+	# Saves from the older, longer story.
+	for old in [[steps.FISH, {"rocket_engine": true}, {}, steps.ENGINE], [steps.ENGINE, {"rocket_engine": true}, {}, steps.ENGINE],
+			[steps.MEET_NOPO, {}, {"engine": true}, steps.ENGINE], [steps.MUSHROOMS, {}, {"engine": true}, steps.ENGINE],
+			[steps.WINDOW, {"rocket_window": true}, {"engine": true}, steps.ENGINE],
+			[steps.NIGHT_NEWS, {}, {"engine": true, "window": true}, steps.MEET_UNIKKI]]:
+		Game.owned = (old[1] as Dictionary).duplicate()
+		Game.extra["rocket_parts"] = (old[2] as Dictionary).duplicate()
+		Game.extra["story"] = old[0]
+		quests._mend_old()
+		var now: int = quests.step()
+		if now == steps.ENGINE:
+			quests.use_rocket()
+			await _finish_talk(hud)
+		_check(now == old[3] and quests._part_fitted("engine") and quests._part_fitted("window") and quests.step() == steps.MEET_UNIKKI,
+				"a save from step %d of the older story goes on" % old[0])
 	var meteor: Node = world.get_node("Meteor")
 	_check(meteor.state == meteor.State.HIDDEN, "there is no meteor yet")
+	# She takes the train first, with the engine and the window still in her bag.
+	Game.owned = {"rocket_engine": true, "rocket_window": true}
+	Game.extra["rocket_parts"] = {}
+	Game.extra["story"] = steps.ENGINE
 	quests._talk_unikki()
 	await _finish_talk(hud)
 	_check(quests.step() == steps.METEOR and meteor.state == meteor.State.FLYING, "after Unikki talks the meteor appears")
+	quests.use_rocket()
+	await _finish_talk(hud)
+	_check(quests.step() == steps.METEOR and quests._part_fitted("engine") and quests._part_fitted("window"), "and the parts can go on the rocket later")
+	_check(Game.has("blaster") and Game.bar_selected() == "blaster", "and she has the toy blaster in her hand")
+	Game.owned.erase("blaster")
+	quests._talk_unikki()
+	await _finish_talk(hud)
+	_check(Game.has("blaster"), "a save without the toy blaster gets it from Unikki too")
 	await _selftest_meteor(world, meteor)
 	quests.use_rocket()
 	await _finish_talk(hud)
@@ -963,7 +980,7 @@ func _room_above(world: Node, dir: Vector3) -> float:
 	var found: PackedFloat32Array = world.get_world_3d().direct_space_state.cast_motion(query)
 	var top: float = 60.0 - 22.0 * found[0]
 	var meteor: Node = world.get_node("Meteor")
-	return world.planet.RADIUS + meteor.HEIGHT - 0.4 - top
+	return world.planet.ground_radius + meteor.HEIGHT - 0.4 - top
 
 
 # ---------------------------------------------------------------- flying
@@ -986,7 +1003,7 @@ func _start_flying(space: Node, height: float) -> void:
 	match String(_args.get("aim", "")):
 		"far":
 			_aim_camera(space, space.way_to(space.lands[1]))
-		"2", "3", "4", "5":
+		"2", "3", "4", "5", "6", "7":
 			_aim_camera(space, space.way_to(space.lands[int(_args["aim"]) - 1]))
 		"here":
 			_aim_camera(space, Vector3.ZERO)
@@ -1008,6 +1025,49 @@ func _start_sledding(space: Node, seconds: float) -> void:
 	await _ticks(2)
 	space.rig._glide = Vector3.ZERO
 	await _ticks(int(seconds * 60.0))
+
+
+## Puts her on the dirt bike of the jungle planet, for pictures. It steers itself.
+func _start_riding(space: Node, from: float, seconds: float, race: bool) -> void:
+	var land: Node = space.lands[6]
+	if space.here != land:
+		space._change_planet(land)
+		space.rocket.put_back()
+	if race:
+		land.track.riders.start_race()
+		while land.track.riders.counting():
+			await _ticks(1)
+	else:
+		land.bike._at = from
+		land.bike._aside = 0.0
+		land.bike._stand_still()
+		land.bike.interact(space.player)
+	var left := int(seconds * 60.0)
+	while left > 0 and land.bike.is_ridden():
+		left -= 1
+		_steer_bike(land, 0.0)
+		await _ticks(1)
+	_let_go()
+
+
+## Holds the stick so that the dirt bike goes to `aside`, or round the mud if that is in the way.
+func _steer_bike(land: Node, aside: float) -> void:
+	var at: Vector2 = land.bike.place()
+	for mud in land.track.MUDS:
+		var away: float = land.track.ahead(at.x, mud[0])
+		if away > -2.0 and away < 18.0 and absf(aside - mud[1]) < mud[2] + 0.5:
+			aside = mud[1] + (mud[2] + 0.8) * (-1.0 if mud[1] > 0.0 else 1.0)
+	var turn := clampf((aside - at.y) * 0.7, -1.0, 1.0)
+	for entry: Array in [["move_right", turn], ["move_left", -turn]]:
+		if entry[1] > 0.02:
+			Input.action_press(entry[0], entry[1])
+		else:
+			Input.action_release(entry[0])
+
+
+func _let_go() -> void:
+	for action in ["move_left", "move_right", "move_forward", "move_back", "run", "jump", "eat", "interact"]:
+		Input.action_release(action)
 
 
 func _aim_camera(space: Node, at: Vector3) -> void:
@@ -1288,7 +1348,7 @@ func _selftest_flight(world: Node) -> void:
 	rocket.stand_at(home.rocket_home())
 	rocket.climb_in(player)
 	rocket.mode = rocket.Mode.FLYING
-	rocket.global_position = Vector3(-0.2, -0.1, 1.0).normalized() * 320.0  # no planet lies that way
+	rocket.global_position = Vector3(0.2, -0.55, 0.8).normalized() * 320.0  # no planet lies that way
 	rocket.velocity = rocket.global_position.normalized() * 50.0
 	Input.action_press("move_forward")
 	var furthest := 0.0
@@ -1414,6 +1474,7 @@ func _selftest_quests(space: Node) -> void:
 	await _quest_bubbles(space)
 	await _quest_fawn(space)
 	await _quest_mars(space)
+	await _quest_jungle(space)
 	await _quest_train(space)
 	await _quest_meteor(space)
 	await _test_secrets(space)
@@ -1490,7 +1551,7 @@ func _quest_berries(space: Node) -> void:
 		var start := Vector3.ZERO
 		for turn in 12:
 			var side: Vector3 = land.planet.upright_basis(up, land.planet.plaza_dir).x.rotated(up, turn * TAU / 12.0)
-			var spot: Vector3 = (up + side * 7.5 / land.planet.RADIUS).normalized()
+			var spot: Vector3 = (up + side * 7.5 / land.planet.ground_radius).normalized()
 			if land.is_free(spot, 0.0, 0.0):
 				start = spot
 				break
@@ -1838,7 +1899,7 @@ func _quest_mars(space: Node) -> void:
 	_lean(0.0, 0.0)
 	_check(planet.arc(rover.global_position.normalized(), pool) < 3.0, "she drives to the spring (%.1f s, %.1f m/s)" % [ticks / 60.0, fastest])
 	await _ticks(60)
-	var sunk: float = planet.WATER_LEVEL - rover.global_position.length()
+	var sunk: float = planet.water_level - rover.global_position.length()
 	_check(sunk > 0.2 and sunk < 0.8, "and the rover floats (%.2f m deep)" % sunk)
 	rover.interact(player)
 	await _ticks(60)
@@ -1853,7 +1914,7 @@ func _quest_mars(space: Node) -> void:
 		var side: Vector3 = planet.upright_basis(crater, planet.plaza_dir).x
 		var start := Vector3.ZERO
 		for turn in 12:
-			var spot: Vector3 = (crater + side.rotated(crater, turn * TAU / 12.0) * 13.0 / planet.RADIUS).normalized()
+			var spot: Vector3 = (crater + side.rotated(crater, turn * TAU / 12.0) * 13.0 / planet.ground_radius).normalized()
 			if land.is_free(spot, 10.0, 2.0) and planet.water_depth(spot) <= 0.0:
 				start = spot
 				break
@@ -1900,6 +1961,267 @@ func _quest_mars(space: Node) -> void:
 	await _ticks(160)
 	_check(rover.out and rover.is_on_floor(), "and comes when she calls it on the home planet")
 	rover.put_away()
+
+
+## The dirt bike track, bananas, a race that is lost, one that is won, and the baby monkey.
+func _quest_jungle(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	await _visit(space, 7)
+	var land: Node = space.here
+	var planet: Node3D = land.planet
+	var quest: Node = land.quest
+	var track: Node3D = land.track
+	var bike: Node3D = land.bike
+	for word in ["jungle", "jungle_bananas", "jungle_lost", "jungle_baby", "jungle_told", "bike_rides"]:
+		Game.extra.erase(word)
+	for item in ["bike_helmet", "monkey_pal"]:
+		Game.owned.erase(item)
+	Game.wearing.erase("back")
+	Game.wearing.erase("head")
+	Game.changed.emit()
+	await _ticks(30)
+	_check(player.is_on_floor(), "she stands on the jungle planet")
+	_check(planet.ground_radius > 55.0, "which is bigger than the others (%.0f m)" % planet.ground_radius)
+	_check_track(land)
+
+	await _hear(space, quest._kiki)
+	_check(quest.step() == quest.STEP.BANANAS, "Kiki asks her for bananas")
+	player.place(track.place(bike.place().x, bike.place().y - 1.4), bike.global_position)
+	await _ticks(30)
+	_check(Game._prompt == bike.prompt(), "she can reach the bike (%s)" % Game._prompt)
+	bike.interact(player)
+	var ticks := 0
+	var fastest := 0.0
+	var longest := 0.0
+	var off := 0
+	var blind := 0
+	while ticks < 60 * 60 and bike.rounds < 1:
+		_steer_bike(land, 0.0)
+		await get_tree().physics_frame
+		ticks += 1
+		fastest = maxf(fastest, bike.speed())
+		longest = maxf(longest, bike._air)
+		if absf(bike.place().y) > track.HALF + 0.01 or bike.global_position.length() < planet.ground_radius:
+			off += 1
+		var eye: Vector3 = space.rig.camera.global_position
+		if eye.length() < planet.height(eye.normalized()) + 0.3:
+			blind += 1
+	_check(bike.rounds == 1, "once round takes %.0f s without touching the gas (up to %.1f m/s)" % [ticks / 60.0, fastest])
+	_check(longest > 0.7 and longest < 2.2, "she flies over the jumps (up to %.1f s in the air)" % longest)
+	_check(off == 0 and blind == 0, "she stays on the track and the camera above the ground (%d, %d)" % [off, blind])
+	_check(quest.bananas() >= quest.WANTED, "and that is enough bananas (%d)" % quest.bananas())
+	# Straight through the mud: slower, but never stuck.
+	bike._at = 40.0
+	bike._aside = 2.6
+	bike._boost = 0.0
+	bike._speed = bike.CRUISE
+	await _ticks(2)
+	var slowest := 100.0
+	for i in 60 * 3:
+		var lean := clampf((2.6 - bike.place().y) * 0.7, -1.0, 1.0)
+		_lean(lean, 0.0)
+		await get_tree().physics_frame
+		if bike._muddy:
+			slowest = minf(slowest, bike.speed())
+	_lean(0.0, 0.0)
+	_check(slowest > 8.0 and slowest < 14.4, "mud slows her down only a little (%.1f m/s)" % slowest)
+	# A child taps □ on and on: she gets off once.
+	for i in 60 * 4:
+		if i % 12 == 0:
+			Input.action_press("interact")
+		elif i % 12 == 6:
+			Input.action_release("interact")
+		await get_tree().physics_frame
+		if not bike.is_ridden():
+			break
+	Input.action_release("interact")
+	_check(not player.riding and not bike.is_ridden(), "□ stops the bike and she gets off")
+	await _ticks(40)
+	_check(player.is_on_floor() and not player.girl.on_bike, "and stands beside the track")
+
+	# A race she loses: she only rolls along, braking.
+	await _hear(space, quest._kiki)
+	_check(quest.step() == quest.STEP.RACE and track.racing() and player.riding, "Kiki starts a race")
+	var place: int = await _race(land, 0.6, false)
+	_check(place > 1 and quest.step() == quest.STEP.RACE, "braking she comes in as number %d and may try again" % place)
+	await _skip_talk()
+	_check(int(Game.extra.get("jungle_lost", 0)) == 1, "the monkeys will be a little slower")
+	await _hear(space, quest._kiki)
+	var coins := Game.coins
+	place = await _race(land, -1.0, false)
+	_check(place == 1, "pushing the stick forward she wins (number %d, %.1f s)" % [place, _race_seconds])
+	_check(quest.step() == quest.STEP.BABY and Game.is_wearing("bike_helmet") and Game.coins >= coins + quest.COINS, "and gets the helmet and the coins")
+	await _skip_talk()
+
+	# Up the stairs of the temple on her own feet.
+	await _hear(space, quest._mamma)
+	_check(quest.step() == quest.STEP.BABY, "Mamma Manka tells where the baby is")
+	player.place(land.temple_foot, land.temple_top.origin)
+	await _ticks(20)
+	ticks = 0
+	while ticks < 60 * 20 and not quest.carrying():
+		_steer(space, land.temple_top.origin.normalized())
+		await get_tree().physics_frame
+		ticks += 1
+	_lean(0.0, 0.0)
+	_check(quest.carrying(), "she walks up the temple to the baby (%.0f s)" % (ticks / 60.0))
+	await _ticks(60)
+	_check(quest._carried.visible and not quest._baby.visible, "and it rides on her back")
+	_check(player.global_position.length() - planet.ground_radius > 5.5, "up on the temple (%.1f m)" % (player.global_position.length() - planet.ground_radius))
+	ticks = 0
+	while ticks < 60 * 20 and planet.arc(player.global_position.normalized(), land.temple_foot) > 1.5:
+		_steer(space, land.temple_foot)
+		await get_tree().physics_frame
+		ticks += 1
+	_lean(0.0, 0.0)
+	_check(ticks < 60 * 20, "and down again (%.0f s)" % (ticks / 60.0))
+	coins = Game.coins
+	await _hear(space, quest._mamma)
+	_check(quest.step() == quest.STEP.DONE and Game.is_wearing("monkey_pal") and Game.coins == coins + quest.COINS, "the baby comes along on her back")
+	_check(not quest._carried.visible, "only one of it")
+	_check(not player.jetpack.worn(), "(and is no jetpack)")
+
+	# Once more just for fun, and giving up in the middle.
+	await _hear(space, quest._kiki)
+	_check(track.racing(), "she can race again")
+	# A child who taps □ all the time still gets to race.
+	for i in 60 * 7:
+		if i % 20 == 0:
+			Input.action_press("interact")
+		elif i % 20 == 8:
+			Input.action_release("interact")
+		await get_tree().physics_frame
+	Input.action_release("interact")
+	_check(track.racing() and bike.mode == bike.Mode.RIDING and bike.travelled > 20.0, "tapping □ does not end the race (%.0f m)" % bike.travelled)
+	Input.action_press("interact")
+	await _ticks(45)
+	Input.action_release("interact")
+	for i in 240:
+		await get_tree().physics_frame
+		if not bike.is_ridden():
+			break
+	_check(not track.racing() and not player.riding, "and stop in the middle")
+	# Braking just before the finish, she rolls over the line: that counts.
+	await _ticks(60)
+	await _hear(space, quest._kiki)
+	while track.riders.counting():
+		await _ticks(1)
+	track.riders._laps = track.riders.LAPS - 1
+	bike._gone = track.length * 0.9
+	bike._at = track.wrap_at(-2.0)
+	bike._speed = 16.0
+	bike.stop()
+	await _until(func() -> bool: return not bike.is_ridden(), 5.0)
+	_check(track.riders.her_place == 1 and not track.racing(), "rolling over the line while braking is a finish too (number %d)" % track.riders.her_place)
+	await _skip_talk()
+	# Standing on the track, the monkeys ride round her.
+	player.place(track.place(170.0, 0.5), Vector3.UP)
+	var closest := 100.0
+	var passed := 0
+	for rider in track.riders.riders:
+		rider["at"] = 130.0 - 12.0 * passed
+		rider["lane"] = 0.5
+		rider["aside"] = 0.5
+		passed += 1
+	for i in 60 * 8:
+		await get_tree().physics_frame
+		for rider in track.riders.riders:
+			if absf(track.ahead(rider["at"], 170.0)) < 0.6:
+				closest = minf(closest, absf(rider["aside"] - track.nearest(player.global_position.normalized()).y))
+	_check(closest > 0.7 and closest < 50.0, "the monkeys ride round her when she stands on the track (nearest %.1f m)" % closest)
+	# The wall in the temple is a wall.
+	var top: Vector3 = land.temple_top.origin
+	var start_high := top.length()
+	player.place(top.normalized(), Vector3.UP)
+	player.global_position = top + top.normalized() * 0.3
+	await _ticks(20)
+	var back: Vector3 = (top.normalized() - land.temple_foot * 0.05).normalized()
+	for i in 60 * 3:
+		_steer(space, back)
+		await get_tree().physics_frame
+	_lean(0.0, 0.0)
+	_check(player.global_position.length() > start_high - 0.6, "the wall on top of the temple holds her (%.1f m lower)" % (start_high - player.global_position.length()))
+	# The other animals and things of the planet.
+	await _ticks(60)
+	player.place(land.village(Vector2(0.0, 40.0)), Vector3.UP)
+	await _ticks(40)
+	_check(player.is_on_floor(), "she can walk to the other side of the track")
+	# Left far from its place, the bike goes home by itself.
+	bike._at = 150.0
+	bike._stand_still()
+	await _until(func() -> bool: return absf(bike.place().x - track.STATION) < 0.1, 4.0)
+	_check(absf(bike.place().x - track.STATION) < 0.1, "the bike finds its way back")
+
+
+var _race_seconds := 0.0
+
+
+## Rides a race to the end: `push` is the stick back (+) or forward (-). Gives her place.
+func _race(land: Node, push: float, run: bool) -> int:
+	var bike: Node3D = land.bike
+	var riders: Node3D = land.track.riders
+	while riders.counting():
+		await _ticks(1)
+	var ticks := 0
+	if run:
+		Input.action_press("run")
+	while ticks < 60 * 200 and riders.racing():
+		_steer_bike(land, 0.0)
+		for entry: Array in [["move_back", push], ["move_forward", -push]]:
+			if entry[1] > 0.0:
+				Input.action_press(entry[0], entry[1])
+			else:
+				Input.action_release(entry[0])
+		await get_tree().physics_frame
+		ticks += 1
+	_let_go()
+	_race_seconds = ticks / 60.0
+	for i in 60 * 6:
+		await get_tree().physics_frame
+		if not bike.is_ridden():
+			break
+	return riders.her_place
+
+
+## The track is as high as it says everywhere, nothing stands on it, and there
+## is always room beside the mud.
+func _check_track(land: Node) -> void:
+	var track: Node3D = land.track
+	var radius: float = land.planet.ground_radius
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	ray.exclude = [land.space.player.get_rid()]
+	var wrong := 0
+	var worst := 0.0
+	var count := 0
+	var at := 0.3
+	while at < track.length:
+		for aside: float in [-4.2, -2.0, 0.0, 2.0, 4.2]:
+			var dir: Vector3 = track.place(at, aside)
+			ray.from = dir * (radius + 4.6)
+			ray.to = dir * (radius - 3.0)
+			var hit: Dictionary = land.get_world_3d().direct_space_state.intersect_ray(ray)
+			var off := 9.0 if hit.is_empty() else absf((hit["position"] as Vector3).length() - radius - track.height(at, aside))
+			count += 1
+			# (Right at the edge of a jump the two may differ.)
+			var edge := false
+			for jump in track.JUMPS:
+				if jump[0] == "kicker" and absf(track.ahead(at, float(jump[1]) + float(jump[2]))) < 0.6:
+					edge = true
+			if not edge:
+				worst = maxf(worst, off)
+				if off > 0.12:
+					wrong += 1
+		at += 0.9
+	_check(wrong == 0, "the track is solid and free all the way round (%d of %d wrong, worst %.2f m)" % [wrong, count, worst])
+	_check(track.length > 300.0, "the track is %.0f m long" % track.length)
+	var narrow := 0
+	for mud in track.MUDS:
+		var room := maxf(track.HALF - (float(mud[1]) + float(mud[2])), track.HALF + (float(mud[1]) - float(mud[2])))
+		if room < 3.0:
+			narrow += 1
+	_check(narrow == 0, "there is room to ride past every mud pit (%d)" % narrow)
+	_check(track.ahead(track.length - 2.0, 2.0) > 3.9, "it joins up with itself")
 
 
 # ------------------------------------------------------------ two players
@@ -2026,6 +2348,16 @@ func _twin_first(space: Node) -> void:
 	await _ticks(40)
 	_check(space.planet_number() == 6 and friend.visible, "after that she can")
 	_check(player.global_position.distance_to(friend._girl.global_position) < 16.0, "and comes near her (%.1f m)" % player.global_position.distance_to(friend._girl.global_position))
+	# She rides the dirt bike on the jungle planet, and can be seen on it.
+	Twin.tell("test", "jungle")
+	_check(await _until(func() -> bool: return int(Twin.their["planet"]) == 7, 8.0), "she has gone to the jungle")
+	Twin.go_to_friend()
+	_check(space.planet_number() == 7, "and this girl goes after her")
+	_check(await _until(func() -> bool: return friend._craft_kind == "bike" and friend._girl.on_bike and friend.visible, 8.0), "she is seen riding the dirt bike")
+	var set_off: Vector3 = space.here.track.place(space.here.track.STATION, 0.0) * 60.0
+	_check(await _until(func() -> bool: return friend._girl.global_position.distance_to(friend._craft.global_position) < 2.0 and friend._girl.global_position.distance_to(set_off) > 15.0, 12.0), "with the bike under her, along the track")
+	Twin.tell("test", "off")
+	_check(await _until(func() -> bool: return friend._craft_kind == "" and not friend._girl.on_bike, 12.0), "and getting off it")
 	Twin.tell("test", "quit")
 	_check(await _until(func() -> bool: return Twin.role == Twin.Role.ALONE, 6.0), "when the other copy closes, this one goes on alone")
 	await _ticks(10)
@@ -2090,6 +2422,14 @@ func _twin_do(what: String, data: Variant, space: Node) -> void:
 			space._change_planet(space.lands[5])
 			space.rocket.stand_at(space.here.rocket_home())
 			player.step_out(space.rocket.beside(), Vector3.UP)
+		"jungle":
+			space._change_planet(space.lands[6])
+			space.rocket.stand_at(space.here.rocket_home())
+			player.step_out(space.rocket.beside(), Vector3.UP)
+			await _ticks(30)
+			space.here.bike.interact(player)
+		"off":
+			space.here.bike.stop()
 		"quit":
 			get_tree().quit()
 
@@ -2159,7 +2499,7 @@ func _quest_train(space: Node) -> void:
 ## Every hidden thing on every planet can be reached on foot.
 func _test_secrets(space: Node) -> void:
 	var player: CharacterBody3D = space.player
-	for number in [1, 2, 3, 4, 5]:
+	for number in range(1, space.lands.size() + 1):
 		await _visit(space, number)
 		var land: Node = space.here
 		if land.secrets == null:
@@ -2173,7 +2513,7 @@ func _test_secrets(space: Node) -> void:
 			var near := false
 			for turn in 8:
 				var side: Vector3 = land.planet.upright_basis(up, land.planet.plaza_dir).x.rotated(up, turn * TAU / 8.0)
-				player.place((up + side * 1.4 / land.planet.RADIUS).normalized(), up)
+				player.place((up + side * 1.4 / land.planet.ground_radius).normalized(), up)
 				await _ticks(12)
 				if not player.swimming and land.secrets.reach_distance(player.global_position) < player.REACH:
 					near = true
@@ -2244,14 +2584,34 @@ func _selftest_lands(world: Node) -> void:
 	await _ticks(5)
 	Game.owned.clear()
 	Game.coins = 60
-	Game.shop_requested.emit("night")
+	Game.shop_requested.emit("goods")
 	await _ticks(5)
 	for i in 3:
 		await _pad(JOY_BUTTON_A)
-	_check(Game.has("blaster") and Game.count("soda") == 0, "tapping on after buying the first thing does not buy the next")
+	_check(Game.has("rod") and not Game.has("rod_good"), "tapping on after buying the first thing does not buy the next")
 	if hud._window != null:
 		hud.close_window()
 	await _ticks(5)
+
+	# The lures: none at first, then one to put on and take off again.
+	Game.owned.clear()
+	Game.extra.erase("lure")
+	Game.add("rod")
+	Game.add("lure_fly")
+	Game.add("lure_spoon")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_check(hud._window_kind == "lures" and get_tree().paused, "the up arrow opens the lures, and the game waits")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_A)
+	_check(Game.lure() != "", "the last lure of the list goes on her line (%s)" % Game.lure())
+	var none: Button = hud._buttons[0]
+	_check(none.text == "Ota pois" and not none.disabled and hud._window_kind == "lures", "then there is a button to take it off")
+	none.grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(Game.lure() == "", "and that takes every lure off")
+	await _pad(JOY_BUTTON_A)
+	_check(hud._window == null and not get_tree().paused, "one more press closes the window, and the game goes on")
+	Game.owned.clear()
 
 	# The same home behind the door of every planet.
 	var room: Node3D = space.room
@@ -2524,13 +2884,13 @@ func _selftest_sea(space: Node) -> void:
 	await _ticks(60)
 	var swimmers := 0
 	for node in space.get_children():
-		if node.get_script() == player.Clone and node.global_position.length() > planet.WATER_LEVEL - 0.6:
+		if node.get_script() == player.Clone and node.global_position.length() > planet.water_level - 0.6:
 			swimmers += 1
 	_check(swimmers == player.COPIES, "magic copies made at sea swim on the water (%d)" % swimmers)
 	for i in 60 * 3:
 		_look_up(space)
 		await get_tree().physics_frame
-	_check(space.rig.camera.global_position.length() > planet.WATER_LEVEL, "the camera stays above the water while she swims")
+	_check(space.rig.camera.global_position.length() > planet.water_level, "the camera stays above the water while she swims")
 	_check(player.swimming and not player.riding, "she can jump into the sea")
 	_check(boat.reach_distance(player.global_position) < player.REACH, "and reach the boat from the water (%.1f m)" % boat.reach_distance(player.global_position))
 	boat.interact(player)
@@ -2624,7 +2984,7 @@ func _selftest(world: Node) -> void:
 	var player: CharacterBody3D = world.player
 	var planet: Node3D = world.planet
 	var fishing: Node3D = world.fishing
-	var radius: float = planet.RADIUS
+	var radius: float = planet.ground_radius
 
 	# Standing and walking.
 	await _ticks(40)
@@ -2793,24 +3153,24 @@ func _selftest(world: Node) -> void:
 	Game.counts["fish"] = 1
 
 	# Fish depend on the water: taimen in the river, lahna in the lake, hohtokala at night.
-	fishing._target = world.village(Vector2(24.5, -6.5)) * planet.WATER_LEVEL
+	fishing._target = world.village(Vector2(24.5, -6.5)) * planet.water_level
 	_check(planet.water_kind(fishing._target.normalized()) == "river", "the river is river water")
 	var seen := {}
 	for i in 300:
 		seen[fishing._pick_fish()] = true
 	_check(seen.has("trout") and not seen.has("bream") and not seen.has("glowfish"), "river fish bite in the river")
-	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.WATER_LEVEL
+	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.water_level
 	seen.clear()
 	for i in 300:
 		seen[fishing._pick_fish()] = true
 	_check(planet.water_kind(fishing._target.normalized()) == "lake" and seen.has("bream"), "lahna bites in the lake")
-	fishing._target = world.night(world.NIGHT_WATERS[0][0]) * planet.WATER_LEVEL
+	fishing._target = world.night(world.NIGHT_WATERS[0][0]) * planet.water_level
 	seen.clear()
 	for i in 300:
 		seen[fishing._pick_fish()] = true
 	_check(seen.has("glowfish") and not seen.has("roach"), "hohtokala bites in night water")
 	# A lure brings its fish more often.
-	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.WATER_LEVEL
+	fishing._target = world.village(world.DAY_WATERS[0][0]) * planet.water_level
 	var pikes_plain := 0
 	for i in 2000:
 		pikes_plain += 1 if fishing._pick_fish() == "pike" else 0
@@ -2832,7 +3192,7 @@ func _selftest(world: Node) -> void:
 	# Swimming: put in the middle of the pond she floats, and she can swim back to land.
 	player.place(world.pond.dir, world.village(Vector2.ZERO))
 	await _ticks(120)
-	var float_feet: float = planet.WATER_LEVEL - player.FLOAT_DEPTH
+	var float_feet: float = planet.water_level - player.FLOAT_DEPTH
 	var off_level := absf(player.global_position.length() - float_feet)
 	_check(player.swimming, "in the middle of the pond she swims")
 	_check(off_level < 0.12, "she floats with her head above water (%.2f m off)" % off_level)

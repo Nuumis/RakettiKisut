@@ -76,12 +76,10 @@ const ITEMS := {
 		"use": "clones",
 		"seconds": 30.0,
 	},
-	# The toy blaster: chosen in the action bar, △ (or R2, or a mouse click) shoots.
+	# The toy blaster, from Unikki in the night town (quests.gd): chosen in the action bar, △ (or R2, or a mouse click) shoots.
 	"blaster": {
 		"name": "Lelupyssy",
 		"desc": "Ampuu pehmeitä nuolia.",
-		"bought": "Ostit lelupyssyn! Valitse se ja ammu △:lla.",
-		"price": 25,
 		"stack": false,
 		"tool": true,
 	},
@@ -213,6 +211,14 @@ const ITEMS := {
 		"stack": false,
 		"lure": {"glowfish": 3.0, "goldfish": 4.0},
 	},
+	"lure_banana": {
+		"name": "Banaaniuistin",
+		"desc": "Viidakon kalat tykkäävät.",
+		"bought": "Ostit banaaniuistimen!",
+		"price": 15,
+		"stack": false,
+		"lure": {"piranha": 3.0, "neonfish": 3.0, "goldfish": 2.0},
+	},
 	# ---- Fish. Where each one lives and how hard it pulls is in FISH below. ----
 	"fish": {"name": "Ahven", "desc": "Raidallinen lampikala.", "sell": 5, "stack": true, "cooks_into": "cooked_fish"},
 	"roach": {"name": "Särki", "desc": "Hopeinen kala punaisin evin.", "sell": 4, "stack": true, "cooks_into": "cooked_fish"},
@@ -221,6 +227,8 @@ const ITEMS := {
 	"bream": {"name": "Lahna", "desc": "Leveä järvikala.", "sell": 9, "stack": true, "cooks_into": "cooked_fish"},
 	"pike": {"name": "Hauki", "desc": "Iso ja vahva. Harvinainen!", "sell": 18, "stack": true, "cooks_into": "cooked_fish"},
 	"marsfish": {"name": "Marskala", "desc": "Asuu vain Marsissa.", "sell": 12, "stack": true, "cooks_into": "cooked_fish"},
+	"piranha": {"name": "Piraija", "desc": "Hammaskas, mutta kiltti viidakon kala.", "sell": 11, "stack": true, "cooks_into": "cooked_fish"},
+	"neonfish": {"name": "Neonkala", "desc": "Pikkuinen ja kirkas kuin lamppu.", "sell": 8, "stack": true, "cooks_into": "cooked_fish"},
 	"glowfish": {"name": "Hohtokala", "desc": "Hohtaa yön vesissä.", "sell": 14, "stack": true, "cooks_into": "cooked_fish"},
 	"goldfish": {"name": "Kultakala", "desc": "Hyvin harvinainen!", "sell": 30, "stack": true, "cooks_into": "cooked_fish"},
 	# Fish of the sea, round the island of the water planet.
@@ -310,6 +318,16 @@ const ITEMS := {
 	},
 
 	# ---- Things for her back ----
+	# The prize of the race against the monkeys, and the little one that likes
+	# her so much that it rides along on her back (jungle_quest.gd).
+	"bike_helmet": {
+		"name": "Kisakypärä", "desc": "Crossikisan voittajalle. Siinä on kissankorvat!",
+		"stack": false, "wear": "head", "style": "helmet", "color": "ROSE", "trim": "WHITE", "gift": true,
+	},
+	"monkey_pal": {
+		"name": "Pikku-Uu", "desc": "Apinavauva, joka halaa sinua selästä.",
+		"stack": false, "wear": "back", "style": "baby_monkey", "color": "GINGER", "trim": "CREAM", "gift": true,
+	},
 	# Sold on the mushroom planet. Hold "jump" in the air to fly (jetpack.gd).
 	"jetpack": {
 		"name": "Rakettireppu", "desc": "Pidä hyppynappia pohjassa, niin lennät!",
@@ -407,17 +425,19 @@ const FISH := {
 	"trout": {"waters": {"river": 6.0, "night": 2.0}, "pull": 1.6, "escape": false},
 	"bream": {"waters": {"lake": 5.0}, "pull": 1.6, "escape": false},
 	"pike": {"waters": {"lake": 1.5, "river": 0.5}, "pull": 2.6, "escape": true},
-	"glowfish": {"waters": {"night": 6.0, "mars": 2.0}, "pull": 1.8, "escape": false},
-	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3, "sea": 0.3, "mars": 0.3}, "pull": 3.0, "escape": true},
+	"glowfish": {"waters": {"night": 6.0, "mars": 2.0, "jungle": 1.0}, "pull": 1.8, "escape": false},
+	"goldfish": {"waters": {"pond": 0.3, "river": 0.3, "lake": 0.3, "night": 0.3, "sea": 0.3, "mars": 0.3, "jungle": 0.4}, "pull": 3.0, "escape": true},
 	"herring": {"waters": {"sea": 6.0}, "pull": 1.0, "escape": false},
 	"mackerel": {"waters": {"sea": 4.0}, "pull": 1.6, "escape": false},
 	"flounder": {"waters": {"sea": 3.0}, "pull": 1.4, "escape": false},
 	"salmon": {"waters": {"sea": 1.2}, "pull": 2.6, "escape": true},
 	"marsfish": {"waters": {"mars": 6.0}, "pull": 1.5, "escape": false},
+	"piranha": {"waters": {"jungle": 4.0}, "pull": 1.6, "escape": false},
+	"neonfish": {"waters": {"jungle": 6.0}, "pull": 1.0, "escape": false},
 }
 
 ## What the water kinds are called, for the fish book.
-const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet", "sea": "meri", "mars": "Marsin lähde"}
+const WATER_NAMES := {"pond": "lampi", "river": "joki", "lake": "järvi", "night": "yön vedet", "sea": "meri", "mars": "Marsin lähde", "jungle": "viidakon laguuni"}
 
 const SHOPS := {
 	"kiosk": {
@@ -425,16 +445,16 @@ const SHOPS := {
 		"greeting": "Hei! Ostan kalasi ja myyn herkkuja.",
 		"sells": ["candy", "soda", "lollipop", "banana"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},
 	"night": {
 		"title": "Yökioski",
 		"greeting": "Hyvää iltaa! Täältä saa limsaa ja tikkareita.",
-		"sells": ["blaster", "soda", "lollipop", "candy", "banana"],
+		"sells": ["soda", "lollipop", "candy", "banana"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},
@@ -451,7 +471,7 @@ const SHOPS := {
 		"greeting": "Hei! Katso, mitä hienoa minulla on.",
 		"sells": ["jetpack", "soda", "candy"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},
@@ -461,7 +481,17 @@ const SHOPS := {
 		"greeting": "Miau-piip! Katso, mitä minulla on!",
 		"sells": ["feelers", "soda", "candy", "lollipop"],
 		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
-				"herring", "mackerel", "flounder", "salmon", "marsfish", "cooked_fish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish", "cooked_fish",
+				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
+				"magic_mushroom"],
+	},
+	# On the jungle planet.
+	"jungle": {
+		"title": "Banaanibaari",
+		"greeting": "Tervetuloa viidakkoon! Banaania vai limsaa?",
+		"sells": ["banana", "lure_banana", "soda", "lollipop", "candy"],
+		"buys": ["fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish",
+				"herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish", "cooked_fish",
 				"chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle",
 				"magic_mushroom"],
 	},

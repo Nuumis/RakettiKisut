@@ -17,11 +17,13 @@ const Pal := preload("res://scripts/pal.gd")
 const GROUND_SHADER := preload("res://shaders/ground.gdshader")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 
+## How big most of the planets are, in metres from the middle to the ground. A
+## planet can be bigger: see ground_radius.
 const RADIUS := 40.0
 ## How far the water level lies below the smooth ball, everywhere.
 const WATER_DROP := 0.35
 const WATER_LEVEL := RADIUS - WATER_DROP
-## Ground detail: squares along each side of the six patches the ball is made of.
+## Ground detail: squares along each side of the six patches a ball of that size is made of.
 const CELLS := 88
 const MAX_PATHS := 16
 const MAX_RIVER := 24
@@ -35,11 +37,23 @@ const CRATER_FLOOR := -0.2
 
 # ---- Set all of these before adding the planet to the world. ----
 
+## How far the smooth ball of ground is from the planet's middle, and the water
+## level inside it. Code that works on every planet asks these, not ground_radius.
+var ground_radius := RADIUS
+var water_level: float:
+	get:
+		return ground_radius - WATER_DROP
+
+
 ## Middle of the first town. Its positions are measured from here, in metres:
 ## x is east (+) or west (-), y is south (+) or north (-).
 var plaza_dir := Vector3.UP
 var plaza_east := Vector3.RIGHT
 var plaza_south := Vector3.BACK
+
+## If set, this gives how many metres a place is from a strip of ground that is
+## kept smooth, e.g. under a race track; less than 0 is on it.
+var flat_strip := Callable()
 
 ## Places where the ground is kept smooth (the towns): [direction, radius in metres] each.
 ## Everywhere else there are rolling hills.
@@ -129,7 +143,7 @@ func _process(delta: float) -> void:
 ## space; the ring appears where the water surface is nearest).
 func splash(point: Vector3) -> void:
 	_ripple_age = 0.0
-	water_material.set_shader_parameter("ripple_pos", point.normalized() * WATER_LEVEL)
+	water_material.set_shader_parameter("ripple_pos", point.normalized() * water_level)
 	water_material.set_shader_parameter("ripple_age", 0.0)
 
 
@@ -137,7 +151,7 @@ func splash(point: Vector3) -> void:
 
 ## How far the ground is from the planet's centre in this direction.
 func height(dir: Vector3) -> float:
-	return RADIUS + _hills(dir) + _craters(dir) - scoop(dir)
+	return ground_radius + _hills(dir) + _craters(dir) - scoop(dir)
 
 
 ## How deep the ground has been scooped out here for a pool or the river, in metres.
@@ -146,11 +160,11 @@ func scoop(dir: Vector3) -> float:
 		return 0.0
 	var deepest := 0.0
 	if island_radius > 0.0:
-		deepest = sea_depth * smoothstep(island_radius, island_radius + SEA_SLOPE, (dir - island_dir).length() * RADIUS)
+		deepest = sea_depth * smoothstep(island_radius, island_radius + SEA_SLOPE, (dir - island_dir).length() * ground_radius)
 	for pool in _pools:
 		var centre: Vector3 = pool[0]
 		var radius: float = pool[1]
-		var from_middle := (dir - centre).length() * RADIUS
+		var from_middle := (dir - centre).length() * ground_radius
 		if from_middle < radius:
 			var bank: float = pool[2]
 			var depth: float = pool[3]
@@ -170,7 +184,7 @@ func water_kind(dir: Vector3) -> String:
 		return ""
 	for pool in _pools:
 		var radius: float = pool[1]
-		if (dir - pool[0]).length() * RADIUS < radius:
+		if (dir - pool[0]).length() * ground_radius < radius:
 			return pool[4]
 	if island_radius > 0.0:
 		return "sea"
@@ -214,10 +228,10 @@ func bank_distance(dir: Vector3) -> float:
 	if dir.dot(_wet_centre) < _wet_reach:
 		return best
 	if island_radius > 0.0:
-		best = island_radius - (dir - island_dir).length() * RADIUS
+		best = island_radius - (dir - island_dir).length() * ground_radius
 	for pool in _pools:
 		var radius: float = pool[1]
-		best = minf(best, (dir - pool[0]).length() * RADIUS - radius)
+		best = minf(best, (dir - pool[0]).length() * ground_radius - radius)
 	if not _river.is_empty():
 		best = minf(best, river_distance(dir) - river_half_width)
 	return best
@@ -227,12 +241,12 @@ func bank_distance(dir: Vector3) -> float:
 func track_distance(dir: Vector3) -> float:
 	if track_axis == Vector3.ZERO:
 		return 1000.0
-	return absf(dir.dot(track_axis)) * RADIUS
+	return absf(dir.dot(track_axis)) * ground_radius
 
 
 ## Distance in metres to the place right under the high line (1000 if there is none).
 func high_distance(dir: Vector3) -> float:
-	return absf(dir.dot(high_axis)) * RADIUS if high_axis != Vector3.ZERO else 1000.0
+	return absf(dir.dot(high_axis)) * ground_radius if high_axis != Vector3.ZERO else 1000.0
 
 
 ## The place on the track at `angle` radians along it from track_start, going east.
@@ -247,7 +261,7 @@ func track_forward(angle: float) -> Vector3:
 
 ## Distance along the ground between two directions, in metres.
 func arc(a: Vector3, b: Vector3) -> float:
-	return RADIUS * a.angle_to(b)
+	return ground_radius * a.angle_to(b)
 
 
 ## The point on the ground in this direction.
@@ -268,7 +282,7 @@ func offset_dir(centre: Vector3, east: Vector3, south: Vector3, at: Vector2) -> 
 	if distance < 0.001:
 		return centre
 	var along := (east * at.x + south * at.y) / distance
-	var angle := distance / RADIUS
+	var angle := distance / ground_radius
 	return (centre * cos(angle) + along * sin(angle)).normalized()
 
 
@@ -358,8 +372,8 @@ func path_distance(dir: Vector3) -> float:
 func _piece_distance(dir: Vector3, a: Vector3, b: Vector3, n: Vector3) -> float:
 	var q := (dir - n * dir.dot(n)).normalized()
 	if a.cross(q).dot(n) >= 0.0 and q.cross(b).dot(n) >= 0.0:
-		return absf(dir.dot(n)) * RADIUS
-	return minf((dir - a).length(), (dir - b).length()) * RADIUS
+		return absf(dir.dot(n)) * ground_radius
+	return minf((dir - a).length(), (dir - b).length()) * ground_radius
 
 
 ## Rolling hills: none in the towns, on the track or by the water; gentle elsewhere.
@@ -370,6 +384,10 @@ func _hills(dir: Vector3) -> float:
 		keep = minf(keep, smoothstep(radius, radius + 16.0, arc(dir, spot[0])))
 		if keep <= 0.0:
 			return 0.0
+	if flat_strip.is_valid():
+		keep = minf(keep, smoothstep(0.0, 9.0, flat_strip.call(dir)))
+		if keep <= 0.0:
+			return 0.0
 	if track_axis != Vector3.ZERO:
 		keep = minf(keep, smoothstep(track_half_width, track_half_width + 7.0, track_distance(dir)))
 		if keep <= 0.0:
@@ -377,18 +395,18 @@ func _hills(dir: Vector3) -> float:
 	if high_axis != Vector3.ZERO:
 		keep = minf(keep, lerpf(0.35, 1.0, smoothstep(1.0, 9.0, high_distance(dir))))  # only low hills under the bridge
 	if island_radius > 0.0:
-		keep = minf(keep, 1.0 - smoothstep(island_radius - 8.0, island_radius, (dir - island_dir).length() * RADIUS))
+		keep = minf(keep, 1.0 - smoothstep(island_radius - 8.0, island_radius, (dir - island_dir).length() * ground_radius))
 		if keep <= 0.0:
 			return 0.0
 	if dir.dot(_wet_centre) >= _wet_reach:
 		for pool in _pools:
 			var radius: float = pool[1]
-			keep = minf(keep, smoothstep(radius, radius + 7.0, (dir - pool[0]).length() * RADIUS))
+			keep = minf(keep, smoothstep(radius, radius + 7.0, (dir - pool[0]).length() * ground_radius))
 		if not _river.is_empty():
 			keep = minf(keep, smoothstep(river_half_width, river_half_width + 7.0, river_distance(dir)))
 		if keep <= 0.0:
 			return 0.0
-	var n := _noise.get_noise_3dv(dir * 2.4) * 0.5 + 0.5
+	var n := _noise.get_noise_3dv(dir * (2.4 * ground_radius / RADIUS)) * 0.5 + 0.5
 	return keep * n * n * hill_height
 
 
@@ -397,7 +415,7 @@ func _craters(dir: Vector3) -> float:
 	var lift := 0.0
 	for crater in craters:
 		var rim: float = crater[1]
-		var out: float = (dir - (crater[0] as Vector3)).length() * RADIUS / rim  # 1 is right on the edge
+		var out: float = (dir - (crater[0] as Vector3)).length() * ground_radius / rim  # 1 is right on the edge
 		if out < 1.0:
 			lift += lerpf(CRATER_FLOOR, float(crater[2]), smoothstep(0.42, 1.0, out))
 		elif out < 1.65:
@@ -446,7 +464,7 @@ func _prepare_water() -> void:
 	var widest := 0.0
 	for place in all_water:
 		widest = maxf(widest, _wet_centre.angle_to(place))
-	_wet_reach = cos(minf(PI, widest + 20.0 / RADIUS))
+	_wet_reach = cos(minf(PI, widest + 20.0 / ground_radius))
 	if island_radius > 0.0:
 		_wet_reach = -1.0
 
@@ -465,7 +483,8 @@ func _build_ground() -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
-	var side := CELLS + 3  # one extra row all round, used only to work out slopes
+	var cells := roundi(CELLS * ground_radius / RADIUS)
+	var side := cells + 3  # one extra row all round, used only to work out slopes
 	var points := PackedVector3Array()
 	points.resize(side * side)
 
@@ -474,24 +493,24 @@ func _build_ground() -> void:
 		var across: Vector3 = face[1]
 		var along: Vector3 = face[2]
 		for j in side:
-			var v := tan((float(j - 1) / CELLS * 2.0 - 1.0) * PI * 0.25)
+			var v := tan((float(j - 1) / cells * 2.0 - 1.0) * PI * 0.25)
 			for i in side:
-				var u := tan((float(i - 1) / CELLS * 2.0 - 1.0) * PI * 0.25)
+				var u := tan((float(i - 1) / cells * 2.0 - 1.0) * PI * 0.25)
 				var dir := (out + across * u + along * v).normalized()
 				points[j * side + i] = dir * height(dir)
 
 		var base := vertices.size()
-		for j in range(1, CELLS + 2):
-			for i in range(1, CELLS + 2):
+		for j in range(1, cells + 2):
+			for i in range(1, cells + 2):
 				var k := j * side + i
 				vertices.append(points[k])
 				var slope_u := points[k + 1] - points[k - 1]
 				var slope_v := points[k + side] - points[k - side]
 				normals.append(slope_u.cross(slope_v).normalized())
 
-		var row := CELLS + 1
-		for j in CELLS:
-			for i in CELLS:
+		var row := cells + 1
+		for j in cells:
+			for i in cells:
 				var a := base + j * row + i
 				var b := a + 1
 				var c := a + row + 1
@@ -558,8 +577,8 @@ func _build_water() -> void:
 	_share_shapes(water_material)
 
 	var ball := SphereMesh.new()
-	ball.radius = WATER_LEVEL
-	ball.height = WATER_LEVEL * 2.0
+	ball.radius = water_level
+	ball.height = water_level * 2.0
 	ball.radial_segments = 96
 	ball.rings = 48
 	var water := MeshInstance3D.new()
@@ -597,7 +616,7 @@ func _share_shapes(material: ShaderMaterial) -> void:
 		a_list.append(Vector3.UP)
 		b_list.append(Vector3.UP)
 		n_list.append(Vector3.RIGHT)
-	material.set_shader_parameter("planet_radius", RADIUS)
+	material.set_shader_parameter("planet_radius", ground_radius)
 	material.set_shader_parameter("water_drop", WATER_DROP)
 	material.set_shader_parameter("island_dir", island_dir)
 	material.set_shader_parameter("island_radius", island_radius)

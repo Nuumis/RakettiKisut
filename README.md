@@ -24,6 +24,7 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Valitse | L1 / R1 | Q / R |
 | Ammu (lelupyssy, lumitykki) | R2 tai △ | hiiri tai F |
 | Lennä rakettirepulla | hyppää ja pidä ✕ pohjassa | hyppää ja pidä välilyönti pohjassa |
+| Uistimet (vaihda tai ota pois) | ristiohjain ylös | U |
 | Tauko | Options | Esc |
 
 Raketin lentäminen / Flying the rocket:
@@ -57,6 +58,16 @@ Mönkijä / The rover (△ with its remote control chosen calls it, on any plane
 | Tööttää | △ | F |
 | Kyytiin ja pois | □ | E |
 
+Crossipyörä / The dirt bike on the jungle planet. It rides on by itself, and the banks keep it on the track:
+
+| | Ohjain (PlayStation) | Näppäimistö |
+|---|---|---|
+| Ohjaa (eteen: kovempaa, taakse: jarruta) | vasen tikku | W A S D |
+| Vielä kovempaa | ○ | Shift |
+| Hyppää | ✕ | välilyönti |
+| Voltti ilmassa | △ | F |
+| Pysähdy ja nouse pois (kisassa: pidä pohjassa) | □ | E |
+
 ## Kaksi pelaajaa, kaksi näyttöä / Two players, two screens
 
 Only in the Windows game. Choose **Kaksi pelaajaa** on the start screen, or **Kutsu kaveri** in the pause
@@ -71,9 +82,9 @@ mouse belong to whichever window was clicked last. Trains, cats and animals are 
 
 ## What's on the planets
 
-A story: the old rocket is broken, and three cat friends (Mirri, Nöpö and Unikki) help fix it,
-with fish, mushrooms and a magic stone from a meteor shot down with a toy blaster.
-Then she can fly the rocket herself, round the planet or through space to five others. On each of them somebody needs help,
+A story: the old rocket is broken, and cat friends help fix it. Mirri swaps the engine and the window for any
+two fish, and Unikki gives her a toy blaster for shooting down a meteor, which has a magic stone inside.
+Then she can fly the rocket herself, round the planet or through space to six others. On each of them somebody needs help,
 and helping them gives her something new:
 
 - **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
@@ -94,18 +105,24 @@ and helping them gives her something new:
   wheels (one of them to a kitten who plays hide and seek); finding them gives her the **rover**, which
   comes by parachute wherever she calls it. Glowing stones from the craters wake up Verso's
   greenhouse, and she gets a **necklace with a Mars stone**.
+- **Viidakkoplaneetta**, the jungle planet, half as big again as the others: giant trees with lianas, palms,
+  huts on stilts, a waterfall, an old temple with stairs, parrots and monkeys, and plants that glow in the
+  night. A **dirt bike track** goes right round its middle and never ends: bumps, ramps and big jumps, mud
+  pits to ride round, arrows that give speed, and bananas to collect. Kiki and the other monkeys race
+  there, and winning gives a **crash helmet with cat's ears**. Then Mamma Manka's baby has climbed to the
+  top of the temple; it likes its rescuer so much that **Pikku-Uu rides along on her back**.
 
 On every planet there are wild animals to pet and five small hidden things to find.
 
 Her house stands on every planet, and it is the same home behind every door.
 
-Fishing in any water (ponds, a lake, rivers, night waters, the sea) with thirteen kinds of fish, a fish book,
-rods and lures; a river to swim in and lily leaves to bounce on; mushrooms to pick (careful,
+Fishing in any water (ponds, a lake, rivers, night waters, the sea) with fifteen kinds of fish, a fish book,
+rods, and lures that can be changed at any time; a river to swim in and lily leaves to bounce on; mushrooms to pick (careful,
 one kind gives a tummy ache); campfires for cooking; a kiosk, a goods shop and a clothes shop
 with lots of jackets and necklaces; her own home with a bed, a coat rack and furniture; a park with a swing,
 trampoline, sandpit and play rocket; wandering cats that meow; a magic banana; a little steam
 train to the night town on the far side of the planet, and a second railway on a long wooden bridge
-high above it; and three save slots.
+high above it; and six save slots.
 
 ## For developers
 
@@ -113,9 +130,10 @@ Everything is built from code at start-up: there are no art or sound files.
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
 moved so that the next one is. `scripts/world.gd` builds the home planet, and
-`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd` and `mars_planet.gd` the
-others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
-`fawn_quest.gd` and `mars_quest.gd`; animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
+`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd` and
+`jungle_planet.gd` the others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
+`fawn_quest.gd`, `mars_quest.gd` and `jungle_quest.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
+`dirt_bike.gd` (her bike) and `monkey_riders.gd` (the monkeys and the race); animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. Run the self-test with:
 
 ```

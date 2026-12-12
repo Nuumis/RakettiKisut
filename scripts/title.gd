@@ -1,7 +1,7 @@
 extends Control
 ## The start screen. First the intro: the view comes down from the stars to a
 ## little planet (intro.gd) and the name of the game pops up, letter by letter.
-## Any button goes on to the three save slots. Choosing a slot starts the game
+## Any button goes on to the six save slots. Choosing a slot starts the game
 ## there (an empty slot starts a new game). Each slot can also be emptied,
 ## after an "are you sure" question. Under them is the button for two players:
 ## it starts a second copy of the game on the other screen (twin.gd).
@@ -25,6 +25,8 @@ const ASK_AT := 3.6
 ## and how long they wait for that at most.
 const QUIET := 0.6
 const LONGEST_WAIT := 3.0
+## How high each row of the list is.
+const ROW := 60.0
 ## The picture has about this many rows of big pixels, as in main.gd.
 const TARGET_ROWS := 400
 
@@ -250,7 +252,7 @@ func _build_slots() -> void:
 	_slots_box.visible = false
 	middle.add_child(_slots_box)
 	_slots = VBoxContainer.new()
-	_slots.add_theme_constant_override("separation", 12)
+	_slots.add_theme_constant_override("separation", 8)
 	_slots_box.add_child(_slots)
 
 
@@ -268,14 +270,14 @@ func _fill() -> void:
 			# never empties a slot by accident.
 			var question := Label.new()
 			question.text = "Poistetaanko tallennus %d?" % (i + 1)
-			question.custom_minimum_size = Vector2(370.0, 76.0)
+			question.custom_minimum_size = Vector2(530.0, ROW)
 			question.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			row.add_child(question)
 			_slot_button(row, "Poista", 140.0, _delete.bind(i))
 			_slot_button(row, "Ei", 140.0, _keep.bind(i))
 			continue
 		var summary := Game.slot_summary(i)
-		var play := _slot_button(row, "Tallennus %d  ·  Uusi peli" % (i + 1), 520.0, _choose.bind(i))
+		var play := _slot_button(row, "Tallennus %d  ·  Uusi peli" % (i + 1), 680.0, _choose.bind(i))
 		play.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		play.disabled = Twin.is_waiting()
 		if Twin.has_taken(i):
@@ -283,12 +285,10 @@ func _fill() -> void:
 			play.disabled = true
 			continue
 		if not summary.is_empty():
-			play.text = "Tallennus %d  ·  %s\n%s" % [i + 1, Game.coins_text(int(summary.get("coins", 0))),
+			play.text = "Tallennus %d  ·  %s  ·  %s" % [i + 1, Game.coins_text(int(summary.get("coins", 0))),
 					String(summary.get("saved_at", ""))]
 			if not Twin.is_waiting():
 				_slot_button(row, "Poista", 140.0, _ask_to_delete.bind(i))
-
-
 	_players_row()
 
 
@@ -299,11 +299,11 @@ func _players_row() -> void:
 	var row := HBoxContainer.new()
 	_slots.add_child(row)
 	if Twin.role == Twin.Role.ALONE:
-		var both := _slot_button(row, "Kaksi pelaajaa  ·  kaksi näyttöä", 520.0, _invite)
+		var both := _slot_button(row, "Kaksi pelaajaa  ·  kaksi näyttöä", 680.0, _invite)
 		both.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		return
 	var line := Label.new()
-	line.custom_minimum_size = Vector2(520.0, 60.0)
+	line.custom_minimum_size = Vector2(680.0, ROW)
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	line.add_theme_font_size_override("font_size", 24)
 	if Twin.is_waiting():
@@ -311,7 +311,7 @@ func _players_row() -> void:
 	elif not Twin.is_awake():
 		line.text = "Hetki! Toinen näyttö lataa…"
 	else:
-		line.text = "Olet pelaaja %d. Pelaat %s.\nValitse oma tallennus!" % [2 if Twin.role == Twin.Role.SECOND else 1,
+		line.text = "Olet pelaaja %d. Pelaat %s. Valitse oma tallennus!" % [2 if Twin.role == Twin.Role.SECOND else 1,
 				"ohjaimella" if Twin.has_pad() else "näppäimistöllä ja hiirellä"]
 	row.add_child(line)
 
@@ -359,7 +359,7 @@ func _focus_free() -> void:
 func _slot_button(row: Control, text: String, wide: float, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(wide, 76.0)
+	button.custom_minimum_size = Vector2(wide, ROW)
 	button.pressed.connect(action)
 	row.add_child(button)
 	return button

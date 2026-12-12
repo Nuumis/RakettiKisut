@@ -11,6 +11,7 @@ extends RefCounted
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Monkey := preload("res://scripts/monkey.gd")
 const Items := preload("res://scripts/items.gd")
 const Critter := preload("res://scripts/critter.gd")
 
@@ -65,7 +66,10 @@ static func dress(girl: Node3D, wearing: Dictionary) -> void:
 			"feet":
 				_boots(girl, main)
 			"back":
-				_jetpack(girl, main, trim)
+				if style == "baby_monkey":
+					_baby_monkey(girl)
+				else:
+					_jetpack(girl, main, trim)
 
 
 ## One piece of clothing by itself, as it hangs on the coat rack (rack.gd):
@@ -101,7 +105,8 @@ static func piece(id: String) -> Node3D:
 		"head":
 			# How far each hat has to be moved for its lowest edge to rest on a shelf.
 			var rest: Vector3 = {"bow": Vector3(0.0, 0.1, -0.25), "straw": Vector3(0.0, -0.11, 0.0),
-					"flowers": Vector3(0.0, -0.08, 0.0), "antlers": Vector3(0.0, -0.09, 0.0), "feelers": Vector3(0.0, -0.09, 0.0)}.get(style, Vector3(0.0, 0.1, 0.0))
+					"flowers": Vector3(0.0, -0.08, 0.0), "antlers": Vector3(0.0, -0.09, 0.0), "feelers": Vector3(0.0, -0.09, 0.0),
+					"helmet": Vector3(0.0, 0.16, 0.0)}.get(style, Vector3(0.0, 0.1, 0.0))
 			form.parts = {"head": Build.pivot(form, rest), "fringe": []}
 			_headwear(form, style, main, trim)
 		"feet":
@@ -112,7 +117,10 @@ static func piece(id: String) -> Node3D:
 			_boots(form, main)
 		"back":
 			form.parts = {"body": Build.pivot(form, Vector3(0.0, -0.3, -0.16))}
-			_jetpack(form, main, trim)
+			if style == "baby_monkey":
+				_baby_monkey(form)
+			else:
+				_jetpack(form, main, trim)
 	Build.no_shadows(form)
 	return form
 
@@ -229,6 +237,21 @@ static func _headwear(girl: Node3D, style: String, main: Material, trim: Materia
 				Build.sphere(ring, 0.036, petals[i % 3], Vector3(cos(a) * 0.19, 0.012, sin(a) * 0.19), Vector3.ONE, 6)
 
 
+		"helmet":
+			# A crash helmet for the dirt bike, with covers for her cat's ears,
+			# a peak and a guard in front of her chin.
+			_tuck_fringe(girl)
+			Build.sphere(hat, 0.262, main, Vector3(0.0, 0.055, 0.045), Vector3(1.0, 0.82, 0.98), 16)
+			Build.sphere(hat, 0.266, trim, Vector3(0.0, 0.058, 0.045), Vector3(0.22, 0.822, 0.985), 12)
+			Build.cylinder(hat, 0.236, 0.232, 0.17, main, Vector3(0.0, -0.04, 0.075), Vector3.ZERO, 16)
+			Build.box(hat, Vector3(0.3, 0.018, 0.17), main, Vector3(0.0, 0.2, -0.25), Vector3(10.0, 0.0, 0.0))
+			Build.box(hat, Vector3(0.08, 0.02, 0.172), trim, Vector3(0.0, 0.202, -0.25), Vector3(10.0, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				var ear := Build.pivot(hat, Vector3(0.105 * side, 0.17, 0.008), Vector3(0.0, 0.0, -20.0 * side))
+				Build.cylinder(ear, 0.0, 0.1, 0.19, main, Vector3(0.0, 0.08, 0.008), Vector3.ZERO, 10)
+				Build.cylinder(ear, 0.0, 0.056, 0.12, trim, Vector3(0.0, 0.068, -0.044), Vector3.ZERO, 8)
+				Build.capsule(hat, 0.026, 0.22, main, Vector3(0.12 * side, -0.115, -0.165), Vector3(90.0, -52.0 * side, 0.0))
+			Build.sphere(hat, 0.036, trim, Vector3(0.0, -0.115, -0.222), Vector3(1.5, 0.9, 0.7), 8)
 		"antlers":
 			# The deer's gift: a thin band with a pair of small glowing antlers,
 			# just outside her own ears.
@@ -362,6 +385,18 @@ static func _jetpack(girl: Node3D, main: Material, trim: Material) -> void:
 		Build.box(pack, Vector3(0.03, 0.15, 0.02), dark, Vector3(0.075 * side, 0.09, -0.245), Vector3(-12.0, 0.0, 0.0))
 		Build.box(pack, Vector3(0.03, 0.02, 0.22), dark, Vector3(0.075 * side, 0.165, -0.13))
 	Build.sphere(pack, 0.03, Mat.glow(Color("ffd76a")), Vector3(0.0, 0.05, 0.055), Vector3.ONE, 8)
+
+
+## The baby monkey from the jungle planet, holding on to her shoulders. It is
+## alive: it looks about and turns its head (monkey.gd).
+static func _baby_monkey(girl: Node3D) -> void:
+	var baby := Monkey.new()
+	baby.coat = 4
+	baby.pose = "hug"
+	baby.scale = Vector3.ONE * 0.62
+	baby.position = Vector3(0.0, 0.33, 0.235)
+	girl.parts["body"].add_child(baby)
+	_keep(girl, baby)
 
 
 ## Holds a garment that nobody is wearing (see piece()).

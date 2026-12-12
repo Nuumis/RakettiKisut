@@ -9,6 +9,7 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Monkey := preload("res://scripts/monkey.gd")
 const HALO_SHADER := preload("res://shaders/halo.gdshader")
 
 ## What she reads on the button when she may pet one: what it is called.
@@ -16,6 +17,7 @@ const NAMES := {
 	"rabbit": "pupu", "fox": "kettu", "hedgehog": "siili", "frog": "sammakko", "duck": "sorsa", "bird": "lintu",
 	"penguin": "pingviini", "turtle": "kilpikonna", "crab": "rapu", "ladybug": "leppäkerttu", "snail": "etana",
 	"deer": "peura", "doe": "peura", "fawn": "vasa", "crane": "kurki", "capybara": "kapybara", "seal": "norppa",
+	"monkey": "apina", "parrot": "papukaija",
 }
 ## How each moves: "walk" swings its legs, "hop" jumps along, "waddle" rocks
 ## from side to side, "glide" slides, "flap" beats its wings, "pulse" floats.
@@ -23,7 +25,10 @@ const GAITS := {
 	"rabbit": "hop", "frog": "hop", "bird": "hop", "fox": "walk", "hedgehog": "walk", "deer": "walk", "doe": "walk", "fawn": "walk",
 	"capybara": "walk", "penguin": "waddle", "crane": "walk", "duck": "glide", "turtle": "walk", "crab": "walk",
 	"ladybug": "walk", "snail": "glide", "butterfly": "flap", "jelly": "pulse", "seal": "glide", "dolphin": "glide",
+	"monkey": "walk", "parrot": "hop",
 }
+## These take off when she comes running, and fly a little way (wildlife.gd).
+const FLIERS := ["bird", "parrot"]
 ## Every kind of animal is only built once. The next ones are copies of it.
 static var _molds := {}
 
@@ -90,8 +95,10 @@ func _build() -> void:
 		"capybara": _capybara()
 		"seal": _seal()
 		"dolphin": _dolphin()
+		"monkey": _monkey()
+		"parrot": _parrot()
 	Build.bake(_body)
-	if species in ["butterfly", "jelly", "bird", "ladybug", "frog", "crab", "snail", "duck"]:
+	if species in ["butterfly", "jelly", "bird", "ladybug", "frog", "crab", "snail", "duck", "parrot"]:
 		Build.no_shadows(_body)
 
 
@@ -168,9 +175,9 @@ func _process(delta: float) -> void:
 			lift += beat * 0.12
 			for i in _legs.size():
 				_legs[i].rotation = Vector3(sin(_time * 1.3 + i) * 0.16, 0.0, cos(_time * 1.1 + i) * 0.16)
-	if species == "bird":
+	if species in FLIERS:
 		for i in _wings.size():
-			var beat := sin(_time * 24.0) * 1.0 if flying else -0.0
+			var beat := sin(_time * (24.0 if species == "bird" else 15.0)) if flying else 0.0
 			_wings[i].rotation.z = beat * (-1.0 if i == 0 else 1.0)
 			_wings[i].scale.x = 1.0 if flying else 0.35
 	_body.position.y = lift
@@ -203,7 +210,7 @@ func _look(delta: float) -> void:
 				_peck = 0.0
 				_next_peck = randf_range(3.0, 9.0)
 	if _peck > 0.0:
-		var down: float = {"deer": -1.35, "doe": -1.35, "fawn": -1.0, "crane": -1.5, "bird": -0.9, "rabbit": -0.35, "capybara": -0.3}.get(species, 0.0)
+		var down: float = {"deer": -1.35, "doe": -1.35, "fawn": -1.0, "crane": -1.5, "bird": -0.9, "rabbit": -0.35, "capybara": -0.3, "parrot": -0.7}.get(species, 0.0)
 		want.x = down * sin(clampf(_peck / 2.6, 0.0, 1.0) * PI) if pace < 0.05 else 0.0
 	_head.rotation = _head.rotation.lerp(_head_rest + want, 1.0 - exp(-5.0 * delta))
 
@@ -391,6 +398,51 @@ func _bird() -> void:
 	Build.sphere(_head, 0.05, Mat.pair(look[1]), Vector3(0.0, 0.015, 0.0), Vector3.ONE, 8)
 	Build.cylinder(_head, 0.0, 0.014, 0.04, Mat.pair(Pal.GINGER), Vector3(0.0, 0.01, -0.06), Vector3(-90.0, 0.0, 0.0), 5)
 	_eyes(_head, Vector3(0.03, 0.025, -0.036), 0.009)
+
+
+## Their body is the same as that of the monkeys that talk and race (monkey.gd).
+func _monkey() -> void:
+	var joints := Monkey.body(_body, variant, "stand")
+	_head = joints["head"]
+	_tail = joints["tail"]
+	# The arms swing with the legs, each with the leg on the other side.
+	_legs.append_array(joints["legs"])
+	_legs.append(joints["arms"][0])
+	_legs.append(joints["arms"][1])
+
+
+## A big bright parrot with a long tail.
+func _parrot() -> void:
+	var looks: Array = [
+		[["e8423f", "b52f3a"], ["3f86d6", "2c62a8"], ["f2d24c", "c9a52e"]],
+		[["4fb85a", "348a48"], ["f2d24c", "c9a52e"], ["e8423f", "b52f3a"]],
+		[["3f9fe0", "2c74b0"], ["f2b33d", "cf8e26"], ["f4f6ee", "cfd8d4"]],
+		[["ff8fb8", "d8648f"], ["fff0f4", "e8c8d4"], ["7fe0d0", "4fb8a8"]],
+	]
+	var look: Array = looks[variant % 4]
+	var main := Mat.cel(Color(look[0][0]), Color(look[0][1]))
+	var second := Mat.cel(Color(look[1][0]), Color(look[1][1]))
+	var third := Mat.cel(Color(look[2][0]), Color(look[2][1]))
+	Build.sphere(_body, 0.11, main, Vector3(0.0, 0.2, 0.02), Vector3(0.9, 1.25, 1.0), 11)
+	Build.sphere(_body, 0.09, third, Vector3(0.0, 0.2, -0.035), Vector3(0.8, 1.1, 0.8), 9)
+	for k: int in 3:
+		Build.box(_body, Vector3(0.035, 0.014, 0.3), [main, second, third][k], Vector3((k - 1) * 0.024, 0.12 - k * 0.006, 0.2), Vector3(24.0, (k - 1) * 7.0, 0.0))
+	for side: float in [-1.0, 1.0]:
+		var wing := Build.pivot(_body, Vector3(0.08 * side, 0.25, 0.02))
+		Build.sphere(wing, 0.1, main, Vector3(0.09 * side, 0.0, 0.0), Vector3(1.2, 0.18, 0.75), 8)
+		Build.sphere(wing, 0.1, second, Vector3(0.15 * side, -0.004, 0.04), Vector3(1.25, 0.14, 0.7), 8)
+		Build.sphere(wing, 0.08, third, Vector3(0.19 * side, -0.008, 0.085), Vector3(1.2, 0.12, 0.6), 7)
+		_wings.append(wing)
+		Build.cylinder(_body, 0.011, 0.011, 0.09, Mat.pair(Pal.DARK), Vector3(0.04 * side, 0.045, 0.0), Vector3.ZERO, 5)
+	_head = Build.pivot(_body, Vector3(0.0, 0.33, -0.01))
+	Build.sphere(_head, 0.085, main, Vector3(0.0, 0.03, 0.0), Vector3.ONE, 11)
+	for side: float in [-1.0, 1.0]:
+		Build.sphere(_head, 0.034, Mat.pair(Pal.WHITE), Vector3(0.052 * side, 0.04, -0.05), Vector3.ONE, 8)
+	Build.sphere(_head, 0.034, Mat.pair(Pal.DARK), Vector3(0.0, 0.015, -0.085), Vector3(0.8, 1.0, 1.0), 8)
+	Build.cylinder(_head, 0.026, 0.0, 0.05, Mat.pair(Pal.DARK), Vector3(0.0, -0.015, -0.1), Vector3(12.0, 0.0, 0.0), 6)
+	for k in 3:
+		Build.cylinder(_head, 0.0, 0.016, 0.07, second, Vector3(0.0, 0.115 - k * 0.012, 0.0 + k * 0.03), Vector3(20.0 + k * 22.0, 0.0, 0.0), 5)
+	_eyes(_head, Vector3(0.07, 0.045, -0.068), 0.012)
 
 
 func _penguin() -> void:

@@ -52,6 +52,9 @@ var _sitting := false
 var _sit := 0.0
 var _swimming := false
 var _swim := 0.0
+## True while she rides the dirt bike (dirt_bike.gd): hands on the handlebars.
+var on_bike := false
+var _ride := 0.0
 var _next_twitch := 2.0
 
 
@@ -154,6 +157,7 @@ func _process(delta: float) -> void:
 
 	_sit = move_toward(_sit, 1.0 if _sitting else 0.0, delta * 5.0)
 	_swim = move_toward(_swim, 1.0 if _swimming else 0.0, delta * 4.0)
+	_ride = move_toward(_ride, 1.0 if on_bike else 0.0, delta * 5.0)
 
 	# Legs and arms swing in opposite pairs. A positive turn swings a limb forward.
 	# Sitting, both legs point straight out in front. Swimming, the legs kick
@@ -170,6 +174,16 @@ func _process(delta: float) -> void:
 	var rod_arm := 1.25 - sin(_cast_kick * PI) * 1.5
 	_arm_r.rotation = Vector3(lerpf(lerpf(-arm_swing, 2.2 - paddle, _swim), rod_arm, _hold), 0.0,
 			(0.14 + arms_out + 0.15 * _swim) * (1.0 - _hold))
+	# On the dirt bike her feet are on the pegs and her hands on the handlebars.
+	if _ride > 0.0:
+		_leg_l.rotation = Vector3(lerpf(_leg_l.rotation.x, 0.72, _ride), 0.0, -0.3 * _ride)
+		_leg_r.rotation = Vector3(lerpf(_leg_r.rotation.x, 0.72, _ride), 0.0, 0.3 * _ride)
+		var up := cheer * 1.2
+		_arm_l.rotation = _arm_l.rotation.lerp(Vector3(1.12 + up, 0.0, -0.2), _ride)
+		_arm_r.rotation = _arm_r.rotation.lerp(Vector3(1.12 + up, 0.0, 0.2), _ride)
+	elif _leg_l.rotation.z != 0.0:
+		_leg_l.rotation.z = 0.0
+		_leg_r.rotation.z = 0.0
 
 	# Bob while walking, hop and spin when happy, squash when landing, lean when running.
 	# Sitting, her whole body drops so that her hips rest on this node's position.
@@ -179,8 +193,8 @@ func _process(delta: float) -> void:
 	_body.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash, 1.0 + _squash * 0.5)
 	_lean = lerpf(_lean, clampf((speed - 4.5) / 2.5, 0.0, 1.0) * 0.16 if on_floor else 0.0,
 			1.0 - exp(-8.0 * delta))
-	_body.rotation.x = lerpf(-_lean, -0.6, _swim)
-	_body.rotation.y = cheer_progress * TAU if _cheer > 0.0 else 0.0
+	_body.rotation.x = lerpf(lerpf(-_lean, -0.6, _swim), -0.2, _ride)
+	_body.rotation.y = cheer_progress * TAU if _cheer > 0.0 and _ride <= 0.0 else 0.0
 	_head.rotation.z = sin(_time * 0.9) * 0.035
 	# Swimming, her head tips back so her face stays out of the water.
 	_head.rotation.x = lerpf(sin(_time * 0.6) * 0.02, 0.45, _swim)
@@ -221,7 +235,8 @@ func celebrate() -> void:
 ## Dresses her in exactly these clothes: part of her -> item id (see items.gd).
 func set_outfit(wearing: Dictionary) -> void:
 	Outfit.dress(self, wearing)
-	_rod_back.position.z = 0.26 if wearing.has("back") else 0.135
+	# The rod hangs outside the jetpack; the baby monkey holds on over the rod.
+	_rod_back.position.z = 0.26 if wearing.has("back") and wearing["back"] != "monkey_pal" else 0.135
 	_spread_glow(self)
 
 

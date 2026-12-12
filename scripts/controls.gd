@@ -79,6 +79,7 @@ func _ready() -> void:
 	_action("bar_next", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
 	for i in SLOT_KEYS.size():
 		_action("slot_%d" % (i + 1), [SLOT_KEYS[i]])
+	_action("lures", [KEY_U], [JOY_BUTTON_DPAD_UP])
 	_action("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 	_action("back", [], [JOY_BUTTON_B])
 	_action("music", [KEY_M])

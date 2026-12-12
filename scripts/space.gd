@@ -21,6 +21,7 @@ const RingPlanet := preload("res://scripts/ring_planet.gd")
 const WaterPlanet := preload("res://scripts/water_planet.gd")
 const SakuraPlanet := preload("res://scripts/sakura_planet.gd")
 const MarsPlanet := preload("res://scripts/mars_planet.gd")
+const JunglePlanet := preload("res://scripts/jungle_planet.gd")
 const Home := preload("res://scripts/home.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Player := preload("res://scripts/player.gd")
@@ -44,6 +45,7 @@ const LANDS := [
 	[WaterPlanet, "WaterPlanet", Vector3(-0.28, -0.37, -0.62), 380.0],
 	[SakuraPlanet, "SakuraPlanet", Vector3(0.78, 0.62, 0.0), 380.0],
 	[MarsPlanet, "MarsPlanet", Vector3(0.8, -0.6, 0.0), 380.0],
+	[JunglePlanet, "JunglePlanet", Vector3(-0.5, 0.45, 0.74), 400.0],
 ]
 ## Nothing on any planet is higher than this above the ground, in metres.
 const TALLEST := 14.0
@@ -142,7 +144,7 @@ func _ready() -> void:
 		# A little way off with the rocket at her side, so that the camera behind her has room.
 		var spot: Vector3 = rocket.beside()
 		var out := (spot - rocket.global_position.normalized()).normalized()
-		spot = (spot + out * 2.0 / Planet.RADIUS).normalized()
+		spot = (spot + out * 2.0 / here.planet.ground_radius).normalized()
 		player.place(spot, (spot + spot.cross(out)).normalized())
 	else:
 		rocket.put_back()
@@ -231,7 +233,7 @@ func way_to(land: World) -> Vector3:
 	var to := land.position
 	var line := (to - from).normalized()
 	var nearest := from + line * maxf(0.0, (-from).dot(line))
-	if nearest.length() > Planet.RADIUS + 18.0 or from.dot(line) > 0.0:
+	if nearest.length() > here.planet.ground_radius + 18.0 or from.dot(line) > 0.0:
 		return to
 	var up := from.normalized()
 	var along := line - up * line.dot(up)
@@ -247,13 +249,18 @@ func check_planet() -> void:
 			return
 
 
+## The dirt bike she is riding on the jungle planet, or null (dirt_bike.gd).
+func bike() -> Node3D:
+	return here.bike if "bike" in here and here.bike.is_ridden() else null
+
+
 # ------------------------------------------------------------ every frame
 
 func _process(delta: float) -> void:
 	var at := player.global_position
 	var up := at.normalized()
 	# Her room at home floats far out, but it is not a place to see stars from.
-	var height := 0.0 if player.indoors else at.length() - Planet.RADIUS
+	var height := 0.0 if player.indoors else at.length() - here.planet.ground_radius
 	spaceness = smoothstep(SPACE_BEGINS, SPACE_FULL, height)
 	var day := smoothstep(-0.3, 0.25, up.dot(here.sun_dir)) * here.most_day
 	if here.always >= 0.0:
@@ -555,6 +562,8 @@ func _is_open(spot: Vector3, radius: float, query: PhysicsShapeQueryParameters3D
 		return false
 	if for_rocket and not here.may_land(spot):
 		return false
+	if "track" in here and here.track.distance(spot) < here.track.SKIRT + radius:
+		return false  # the dirt bike track is higher than the ground under it
 	var ground := planet.ground_point(spot)
 	for thing in things:
 		if thing.reach_distance(ground) < radius + 0.8:

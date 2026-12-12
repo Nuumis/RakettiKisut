@@ -371,13 +371,16 @@ func _my_state() -> Dictionary:
 	var player = space.player
 	var girl = player.girl
 	var craft := _my_craft()
+	var wear: Dictionary = Game.wearing.duplicate()
+	if Game.extra.get("jungle_baby", false) and not wear.has("back"):
+		wear["back"] = "monkey_pal"  # she is carrying it to its mother
 	var still := get_tree().paused  # (in the pause menu she stands still, whatever she was doing)
 	state.merge({
 		"planet": space.planet_number(),
 		"shown": not player.indoors,
 		"at": girl.global_position, "turn": girl.global_basis.get_rotation_quaternion(),
 		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting, "cheer": girl._cheer > 0.0,
-		"wear": Game.wearing.duplicate(), "held": girl._held_id, "rod": girl._has_rod, "fish": girl._holding,
+		"wear": wear, "held": girl._held_id, "rod": girl._has_rod, "fish": girl._holding,
 		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still,
 		"craft": craft[0], "craft_at": craft[1],
 		"flies": space.rocket.in_flight(), "rocket": space.rocket.global_transform, "power": space.rocket._power,
@@ -394,6 +397,8 @@ func _my_craft() -> Array:
 		return ["", Transform3D.IDENTITY]
 	if space.sled != null:
 		return ["sled", space.sled._model.global_transform]
+	if space.bike() != null:
+		return ["bike", space.bike()._model.global_transform]
 	if space.rover.is_ridden():
 		return ["rover", space.rover._shell.global_transform]
 	if player.boat != null:
@@ -553,7 +558,7 @@ func _beside_friend() -> Vector3:
 	var dir := at.normalized()
 	var side := dir.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	# (If she is out at sea, that is the beach nearest to her, however far.)
-	return space.open_ground((dir + side * 1.6 / 40.0).normalized(), 0.4, 126.0, false)
+	return space.open_ground((dir + side * 1.6 / space.here.planet.ground_radius).normalized(), 0.4, 126.0, false)
 
 
 func _cannot(words: String) -> void:

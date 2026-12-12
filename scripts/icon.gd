@@ -2,7 +2,7 @@ extends Control
 ## Small pictures drawn with circles and lines, so the game needs no image files.
 ## Set `kind` to an item id ("coin", "fish", "candy", "jacket_rain" ...) or to a
 ## controller button ("ps_square", "ps_cross", "ps_circle", "ps_triangle",
-## "ps_l1", "ps_r1", "ps_stick_l", "ps_stick_r").
+## "ps_l1", "ps_r1", "ps_stick_l", "ps_stick_r", "ps_up").
 ##
 ## Every piece of clothing gets a picture of exactly that piece: its "style" in
 ## items.gd picks the shape (the same styles as in outfit.gd) and its "color"
@@ -30,7 +30,7 @@ func _draw() -> void:
 			draw_circle(c, s * 0.38, Pal.GOLD)
 			draw_arc(c, s * 0.27, 0.0, TAU, 24, Pal.WOOD[0], s * 0.05)
 			draw_circle(c, s * 0.09, Pal.WOOD[0])
-		"fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "herring", "mackerel", "flounder", "salmon", "marsfish":
+		"fish", "roach", "ruffe", "trout", "bream", "pike", "glowfish", "goldfish", "herring", "mackerel", "flounder", "salmon", "marsfish", "piranha", "neonfish":
 			var look: Array = Decor.FISH_LOOKS[kind]
 			_fish(s, c, Color(look[0][0]), Color(look[1][0]), Color(look[3][0]))
 		"mystery":
@@ -55,10 +55,27 @@ func _draw() -> void:
 			for side in [-1.0, 1.0]:
 				draw_colored_polygon(_ellipse(c + Vector2(s * 0.18 * side, -s * 0.05), s * 0.18, s * 0.09), Color("8fb8e8"))
 			draw_circle(c + Vector2(0.0, -s * 0.3), s * 0.07, Pal.SCARLET)
+		"no_lure":
+			# A bare hook on its line.
+			draw_line(c + Vector2(0.06, -0.44) * s, c + Vector2(0.06, 0.12) * s, Pal.COFFEE, s * 0.07)
+			draw_arc(c + Vector2(-0.1, 0.12) * s, s * 0.16, 0.0, PI, 14, Pal.COFFEE, s * 0.07)
+			draw_line(c + Vector2(-0.26, 0.12) * s, c + Vector2(-0.16, 0.02) * s, Pal.COFFEE, s * 0.06)
+			draw_circle(c + Vector2(0.06, -0.2) * s, s * 0.1, Pal.COFFEE)
+			draw_circle(c + Vector2(0.06, -0.2) * s, s * 0.065, Pal.SCARLET)
 		"lure_glow":
 			draw_circle(c, s * 0.3, Pal.COFFEE)
 			draw_circle(c, s * 0.24, Color("7fe0d0"))
 			draw_circle(c, s * 0.1, Pal.LEMON)
+		"lure_banana":
+			# A little banana with a hook under it.
+			var fruit := PackedVector2Array()
+			for i in 11:
+				fruit.append(c + Vector2.from_angle(lerpf(2.2, 4.2, i / 10.0)) * Vector2(s * 0.34, s * 0.36) + Vector2(s * 0.2, -s * 0.04))
+			draw_polyline(fruit, Pal.COFFEE, s * 0.24)
+			draw_polyline(fruit, Color("f2d24c"), s * 0.15)
+			draw_circle(fruit[10], s * 0.07, Pal.COFFEE)
+			draw_arc(c + Vector2(s * 0.1, s * 0.3), s * 0.1, -0.2, PI, 10, Pal.COFFEE, s * 0.05)
+			draw_circle(fruit[0], s * 0.05, Pal.SCARLET)
 		"cooked_fish":
 			_fish(s, c, Pal.GINGER[0], Pal.GOLD, Pal.WOOD[0])
 		"candy":
@@ -146,6 +163,14 @@ func _draw() -> void:
 			var size_px := int(s * 0.42)
 			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 			draw_string(font, c + Vector2(-width * 0.5, s * 0.15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Pal.LEMON)
+		"ps_up":
+			# The four arrows, with the upper one lit.
+			draw_circle(c, s * 0.48, Pal.COFFEE)
+			draw_circle(c, s * 0.42, Color("3a2a26"))
+			var arm := s * 0.1
+			draw_rect(Rect2(c - Vector2(arm, s * 0.3), Vector2(arm * 2.0, s * 0.6)), Color("77777f"))
+			draw_rect(Rect2(c - Vector2(s * 0.3, arm), Vector2(s * 0.6, arm * 2.0)), Color("77777f"))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0.0, -s * 0.36), c + Vector2(arm * 1.9, -s * 0.1), c + Vector2(-arm * 1.9, -s * 0.1)]), Pal.LEMON)
 		"ps_stick_l", "ps_stick_r":
 			# A stick seen from above, with its letter.
 			draw_circle(c, s * 0.46, Color("2b2b33"))
@@ -235,6 +260,20 @@ func _garment(s: float, c: Vector2, item: Dictionary) -> void:
 				draw_line(c + (at + Vector2(-0.17, 0.31)) * s, c + (at + Vector2(0.3, 0.31)) * s, Pal.COFFEE, s * 0.06)
 
 
+		"back" when style == "baby_monkey":
+			# The face of the baby monkey.
+			for side: float in [-1.0, 1.0]:
+				draw_circle(c + Vector2(0.33 * side, 0.02) * s, s * 0.15, Pal.COFFEE)
+				draw_circle(c + Vector2(0.33 * side, 0.02) * s, s * 0.11, main)
+				draw_circle(c + Vector2(0.33 * side, 0.02) * s, s * 0.06, trim)
+			draw_circle(c, s * 0.35, Pal.COFFEE)
+			draw_circle(c, s * 0.31, main)
+			for side: float in [-1.0, 1.0]:
+				draw_circle(c + Vector2(0.1 * side, -0.03) * s, s * 0.13, trim)
+			draw_colored_polygon(_ellipse(c + Vector2(0.0, 0.12) * s, s * 0.2, s * 0.14), trim)
+			for side: float in [-1.0, 1.0]:
+				draw_circle(c + Vector2(0.1 * side, -0.02) * s, s * 0.04, Pal.COFFEE)
+			draw_arc(c + Vector2(0.0, 0.1) * s, s * 0.08, 0.3, PI - 0.3, 10, Pal.COFFEE, s * 0.035)
 		"back":
 			# A jetpack: two little tanks side by side, with flames.
 			for x: float in [-0.17, 0.17]:
@@ -365,6 +404,17 @@ func _hat(s: float, c: Vector2, style: String, main: Color, dark: Color, trim: C
 				draw_circle(c + Vector2(0.27 * side, -0.3) * s, s * 0.1, Color("ffe98a"))
 			draw_arc(c + Vector2(0.0, 0.46) * s, s * 0.34, PI + 0.35, TAU - 0.35, 16, Pal.COFFEE, s * 0.15)
 			draw_arc(c + Vector2(0.0, 0.46) * s, s * 0.34, PI + 0.4, TAU - 0.4, 16, main, s * 0.09)
+		"helmet":
+			# A crash helmet with cat's ears, seen from the side.
+			for x: float in [-0.2, 0.1]:
+				_shape(s, c, [Vector2(x - 0.11, -0.2), Vector2(x, -0.44), Vector2(x + 0.11, -0.2)], main)
+				_flat(s, c, [Vector2(x - 0.05, -0.23), Vector2(x, -0.36), Vector2(x + 0.05, -0.23)], trim)
+			draw_circle(c + Vector2(-0.04, 0.02) * s, s * 0.35, Pal.COFFEE)
+			draw_circle(c + Vector2(-0.04, 0.02) * s, s * 0.31, main)
+			_shape(s, c, [Vector2(0.02, 0.2), Vector2(0.4, 0.2), Vector2(0.36, 0.36), Vector2(0.04, 0.36)], main)
+			_shape(s, c, [Vector2(0.02, -0.08), Vector2(0.32, -0.08), Vector2(0.35, 0.18), Vector2(0.02, 0.18)], Color("8fe4ea"))
+			_shape(s, c, [Vector2(0.06, -0.17), Vector2(0.46, -0.25), Vector2(0.44, -0.16), Vector2(0.06, -0.08)], dark)
+			_flat(s, c, [Vector2(-0.33, -0.06), Vector2(-0.02, -0.06), Vector2(-0.02, 0.03), Vector2(-0.34, 0.03)], trim)
 		"antlers":
 			# A pink band with a pair of glowing antlers.
 			for pass_number in 2:

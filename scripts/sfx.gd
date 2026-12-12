@@ -54,6 +54,8 @@ func _ready() -> void:
 	_sounds["chirp"] = _tones([[1500.0, 2000.0, 0.0, 0.07, 0.22], [1700.0, 2300.0, 0.1, 0.09, 0.22]])
 	_sounds["bark"] = _tones([[420.0, 300.0, 0.0, 0.11, 0.4], [460.0, 310.0, 0.17, 0.13, 0.4]])
 	_sounds["bleat"] = _tones([[760.0, 700.0, 0.0, 0.09, 0.24], [820.0, 700.0, 0.1, 0.09, 0.24], [780.0, 620.0, 0.2, 0.16, 0.24]])
+	_sounds["monkey"] = _tones([[520.0, 640.0, 0.0, 0.1, 0.3], [560.0, 720.0, 0.13, 0.1, 0.32], [900.0, 1150.0, 0.28, 0.1, 0.26], [980.0, 1250.0, 0.4, 0.13, 0.28]])
+	_sounds["drum"] = _drum()
 	_sounds["pop"] = _tones([[260.0, 980.0, 0.0, 0.09, 0.5], [1320.0, 1760.0, 0.07, 0.12, 0.16]])
 	_sounds["chime"] = _tones([[1047.0, 1047.0, 0.0, 0.5, 0.2], [1568.0, 1568.0, 0.1, 0.6, 0.18], [2093.0, 2093.0, 0.2, 0.7, 0.12]])
 	_sounds["whoosh"] = _noise(0.55, 0.22, 0.12, 0.0)
@@ -196,6 +198,44 @@ func rumble() -> AudioStreamWAV:
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_end = length
 	return wav
+
+
+## The putter of a small engine, to be repeated for ever. It is played faster
+## when the bike goes faster (dirt_bike.gd).
+func engine() -> AudioStreamWAV:
+	var length := int(0.5 * RATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	var soft := 0.0
+	for i in length:
+		var t := float(i) / length
+		# Every tone fits a whole number of times into the sound: 24 puffs in all.
+		var puff := fposmod(t * 24.0, 1.0)
+		var beat := exp(-puff * 4.5) * minf(1.0, puff * 14.0)
+		soft = lerpf(soft, rng.randf_range(-1.0, 1.0), 0.16)
+		var tone := sin(TAU * 48.0 * t) * 0.5 + sin(TAU * 96.0 * t) * 0.42 + sin(TAU * 144.0 * t) * 0.24 + sin(TAU * 12.0 * t) * 0.1
+		buffer[i] = (tone * (0.35 + beat * 0.8) + soft * beat * 0.5) * 0.5
+	var wav := _wav(buffer)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = length
+	return wav
+
+
+## Three beats on a hollow wooden drum.
+func _drum() -> AudioStreamWAV:
+	var length := int(0.8 * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	for beat in [[0.0, 150.0, 0.5], [0.2, 190.0, 0.4], [0.36, 150.0, 0.55]]:
+		var phase := 0.0
+		var first := int(float(beat[0]) * RATE)
+		for i in length - first:
+			var t := float(i) / RATE
+			phase += TAU * float(beat[1]) * (1.0 + 0.5 * exp(-t * 40.0)) / RATE
+			buffer[first + i] += (sin(phase) + 0.3 * sin(phase * 2.4)) * exp(-t * 13.0) * minf(1.0, t * 500.0) * float(beat[2])
+	return _wav(buffer)
 
 
 ## A cat's meow: the pitch climbs quickly and then falls away. `shape` 0 to 1

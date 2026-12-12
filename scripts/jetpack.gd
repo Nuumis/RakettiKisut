@@ -66,7 +66,7 @@ func lift(delta: float, rising: float, airborne: bool, held: bool) -> float:
 	if not airborne:
 		fuel = minf(tank(), fuel + tank() / FILLING * delta)
 	var up: Vector3 = player.global_position.normalized()
-	height = player.global_position.length() - maxf(player.planet.ground_point(up).length(), Planet.WATER_LEVEL)
+	height = player.global_position.length() - maxf(player.planet.ground_point(up).length(), player.planet.water_level)
 	if airborne and held and fuel > 0.0 and rising < CLIMB:
 		burning = true
 		fuel = maxf(0.0, fuel - delta)

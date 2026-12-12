@@ -3,16 +3,12 @@ extends Node3D
 ## friends, then flies it to another planet.
 ##
 ##   1. The broken rocket needs two parts and a magic stone.
-##   2. Mirri by the pond wants three different fish: a taimen from the river,
-##      and an ahven and a särki from the pond. She gives the rocket's engine.
-##   3. Nöpö in the park wants mushrooms: three kantarelli and a taikasieni
-##      (a valevahvero will not do). She gives the rocket's window, and tells
-##      of someone in the night town who needs help.
-##   4. Unikki in the night town cannot sleep because of a noisy meteor. Once
-##      she has said so, the meteor appears. The night kiosk sells a toy
-##      blaster; one dart brings the meteor down, and in its crater lies the
-##      magic stone.
-##   5. With both parts and the stone fitted she can fly the rocket herself
+##   2. Mirri by the pond wants two fish, any two. She gives both parts, the
+##      engine and the window, and tells of Unikki in the night town.
+##   3. Unikki cannot sleep because of a noisy meteor. She gives a toy blaster,
+##      and the meteor appears; one dart brings it down, and in its crater lies
+##      the magic stone.
+##   4. With both parts and the stone fitted she can fly the rocket herself
 ##      (rocket.gd), and finds the other planets, in whatever order she likes.
 ##      Each has a little story of its own (planet_quest.gd).
 ##
@@ -26,12 +22,14 @@ const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const StoryCat := preload("res://scripts/story_cat.gd")
 
-## The steps of the story, in order.
+## The steps of the story, in order. The story was longer once: MEET_NOPO, MUSHROOMS,
+## WINDOW and NIGHT_NEWS are only found in old saves, and _mend_old() moves those on.
 enum STEP { START, MEET_MIRRI, FISH, ENGINE, MEET_NOPO, MUSHROOMS, WINDOW, NIGHT_NEWS, MEET_UNIKKI, METEOR, FLY, LANDED }
 
-## What Mirri and Nöpö want: item id -> how many.
-const MIRRI_WANTS := {"trout": 1, "fish": 1, "roach": 1}
-const NOPO_WANTS := {"chanterelle": 3, "magic_mushroom": 1}
+## How many fish Mirri wants. Any kind will do.
+const FISH_WANTED := 2
+## The parts of the rocket: [item id, its name in Game.extra["rocket_parts"]].
+const PARTS := [["rocket_engine", "engine"], ["rocket_window", "window"], ["magic_stone", "stone"]]
 
 ## Where the story cats sit: day-town metres for Mirri and Nöpö, night-town metres for Unikki.
 const MIRRI_AT := Vector2(11.5, 1.5)
@@ -60,7 +58,7 @@ func _ready() -> void:
 	# ...and from before there were more planets to find than one.
 	if step() == STEP.LANDED and visited().is_empty():
 		Game.extra["visited"] = [2]
-	_mend_half_done()
+	_mend_old()
 	Game.changed.connect(_refresh)
 	# Put the meteor back as it was when the game was saved.
 	var meteor: Node = world.get_node_or_null("Meteor")
@@ -72,13 +70,21 @@ func _ready() -> void:
 	_refresh.call_deferred()
 
 
-## Older versions could save in the middle of a trade: she has got the part, but
-## the cat would still ask for everything again.
-func _mend_half_done() -> void:
+## In older versions the parts came one at a time, and a mushroom hunt in the
+## park had to be done for the window. A save from that time gets what is missing
+## of the two parts at once, and goes on from there.
+func _mend_old() -> void:
 	if step() == STEP.FISH and Game.has("rocket_engine"):
 		Game.extra["story"] = STEP.ENGINE
-	elif step() == STEP.MUSHROOMS and Game.has("rocket_window"):
-		Game.extra["story"] = STEP.WINDOW
+	if step() in [STEP.ENGINE, STEP.MEET_NOPO, STEP.MUSHROOMS, STEP.WINDOW]:
+		for pair in PARTS.slice(0, 2):
+			if not _part_fitted(pair[1]):
+				Game.owned[pair[0]] = true
+		Game.extra["story"] = STEP.ENGINE
+		if _part_fitted("engine") and _part_fitted("window"):
+			Game.extra["story"] = STEP.MEET_UNIKKI
+	elif step() == STEP.NIGHT_NEWS:
+		Game.extra["story"] = STEP.MEET_UNIKKI
 
 
 func step() -> int:
@@ -124,21 +130,24 @@ func _talk_mirri() -> void:
 		STEP.START:
 			_say("Mirri", ["Hei! Oletko käynyt katsomassa vanhaa rakettia?", "Se on ollut rikki niin kauan kuin muistan."])
 		STEP.MEET_MIRRI:
-			_say("Mirri", ["Aiotko korjata raketin? Ihanaa!", "Minulla on vanha raketin moottori.",
-					"Annan sen sinulle, jos tuot minulle kolme kalaa:", "taimenen joesta, ja ahvenen ja särjen lammesta."],
+			_say("Mirri", ["Aiotko korjata raketin? Ihanaa!", "Minulla on raketin moottori ja ikkuna.",
+					"Saat ne, jos tuot minulle kaksi kalaa.", "Mikä tahansa kala kelpaa!"],
 					func() -> void: _go_to(STEP.FISH))
 		STEP.FISH:
-			var missing := _missing(MIRRI_WANTS)
-			if missing.is_empty():
-				# The story moves on at once, so that it is saved together with the part.
+			var have := Game.fish_total()
+			if have >= FISH_WANTED:
+				# The story moves on at once, so that it is saved together with the parts.
 				Game.extra["story"] = STEP.ENGINE
-				for id in MIRRI_WANTS:
-					Game.counts[id] = Game.count(id) - MIRRI_WANTS[id]
-				Game.add("rocket_engine")
-				_say("Mirri", ["Taimen, ahven ja särki! Kiitos paljon!", "Tässä on raketin moottori. Vie se raketille!"],
+				_take_fish(FISH_WANTED)
+				Game.owned["rocket_engine"] = true
+				Game.add("rocket_window")
+				_say("Mirri", ["Kaksi kalaa! Nam, kiitos paljon!", "Tässä ovat raketin moottori ja ikkuna. Vie ne raketille!",
+						"Taikakivestä tietää Unikki. Unikki asuu yökylässä."],
 						func() -> void: _go_to(STEP.ENGINE))
+			elif Game.best_rod() == "":
+				_say("Mirri", ["Tarvitset ongen. Sen saa tavarakaupasta.", "Sitten voit kalastaa vaikka tässä lammessa!"])
 			else:
-				_say("Mirri", ["Vielä puuttuu: " + ", ".join(missing) + ".", "Taimenia on joessa, ahvenia ja särkiä lammessa."])
+				_say("Mirri", ["Vielä yksi kala!" if have == 1 else "Toisitko kaksi kalaa?", "Lammessa ja joessa on paljon kaloja."])
 		STEP.FLY:
 			_say("Mirri", ["Miau! Raketti on korjattu!", "Lennä toiselle planeetalle ja kerro, millaista siellä on!"])
 		STEP.LANDED:
@@ -147,73 +156,78 @@ func _talk_mirri() -> void:
 			else:
 				_say("Mirri", ["Miau! Sinä lensit raketilla!", "Rengasplaneetan renkaalla voi laskea mäkeä,",
 						"Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!",
-						"Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!", "Joka planeetalla joku kaipaa apuasi!"])
+						"Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!",
+						"Viidakkoplaneetalla voi ajaa kilpaa apinoiden kanssa!", "Joka planeetalla joku kaipaa apuasi!"])
 		_:
 			_say("Mirri", ["Miau! Toivottavasti raketti lentää pian!"])
 
 
 func _talk_nopo() -> void:
 	match step():
-		STEP.MEET_NOPO:
-			_say("Nöpö", ["Mirri kertoi, että korjaat rakettia!", "Minulla on raketin ikkuna. Saat sen,",
-					"jos tuot minulle kolme kantarellia ja yhden taikasienen.", "Mutta varo valevahveroita: ne näyttävät melkein samalta!"],
-					func() -> void: _go_to(STEP.MUSHROOMS))
-		STEP.MUSHROOMS:
-			var missing := _missing(NOPO_WANTS)
-			if missing.is_empty():
-				Game.extra["story"] = STEP.WINDOW
-				for id in NOPO_WANTS:
-					Game.counts[id] = Game.count(id) - NOPO_WANTS[id]
-				Game.add("rocket_window")
-				_say("Nöpö", ["Ihania sieniä! Kiitos!", "Tässä on raketin ikkuna. Vie se raketille!"],
-						func() -> void: _go_to(STEP.WINDOW))
-			elif Game.count("false_chanterelle") > 0 and Game.count("chanterelle") < NOPO_WANTS["chanterelle"]:
-				_say("Nöpö", ["Hyi, tuo on valevahvero!", "Oikeat kantarellit ovat vähän keltaisempia. Etsi lisää!"])
-			else:
-				_say("Nöpö", ["Vielä puuttuu: " + ", ".join(missing) + ".", "Sieniä kasvaa metsissä ympäri planeettaa."])
-		STEP.NIGHT_NEWS:
-			_say("Nöpö", ["Kuulin, että yökylässä joku tarvitsee apua.", "Mene junalla planeetan toiselle puolelle!"],
-					func() -> void: _go_to(STEP.MEET_UNIKKI))
+		STEP.START, STEP.MEET_MIRRI, STEP.FISH:
+			_say("Nöpö", ["Mrrau! Korjaatko rakettia?", "Mirri lammen luona osaa auttaa!"])
+		STEP.ENGINE:
+			_say("Nöpö", ["Mrrau! Sinulla on raketin osia!", "Vie ne raketille!"])
+		STEP.MEET_UNIKKI, STEP.METEOR:
+			_say("Nöpö", ["Unikki asuu yökylässä.", "Mene junalla planeetan toiselle puolelle!"])
 		_:
-			_say("Nöpö", ["Mrrau! Kivaa päivää!"])
+			_say("Nöpö", ["Mrrau! Kivaa päivää!", "Metsissä kasvaa kantarelleja. Nam!"])
 
 
 func _talk_unikki() -> void:
 	match step():
-		STEP.MEET_UNIKKI:
+		STEP.ENGINE, STEP.MEET_UNIKKI:
+			# (With the parts still in her bag too: she may well take the train first.)
 			_say("Unikki", ["Haukotus... En saa nukuttua.", "Joka yö meteori jyrisee taivaalla. Se pitää niin kovaa ääntä!",
-					"Yökioskista saa lelupyssyn.", "Jos ammut meteorin alas, saan vihdoin nukkua."],
+					"Sinullahan on lelupyssy!" if Game.has("blaster") else "Saat tämän lelupyssyn! Se ampuu pehmeitä nuolia.",
+					"Jos ammut meteorin alas, saan vihdoin nukkua."],
 					func() -> void:
 						var meteor: Node = world.get_node_or_null("Meteor")
 						if meteor != null:
 							meteor.spawn()
+						if not Game.has("blaster"):
+							_give_blaster()
 						_go_to(STEP.METEOR))
+		STEP.METEOR when not Game.has("blaster"):
+			# (A save from when the toy blaster had to be bought.)
+			_say("Unikki", ["Saat tämän lelupyssyn! Se ampuu pehmeitä nuolia.", "Ammu meteori alas, niin saan nukkua."], _give_blaster)
 		STEP.METEOR:
 			if Game.has("magic_stone") or _part_fitted("stone"):
 				_say("Unikki", ["Ihanan hiljaista! Kiitos. Nyt nukun...", "Zzz..."])
 			elif Game.extra.get("stone_dropped", false):
 				_say("Unikki", ["Osuit! Nyt on ihanan hiljaista. Kiitos!", "Meteorin luona hohtaa jotain. Käy katsomassa!"])
 			else:
-				_say("Unikki", ["Kuuletko? Meteori jyrisee taas.", "Lelupyssyn saa yökioskista."])
+				_say("Unikki", ["Kuuletko? Meteori jyrisee taas.", "Valitse lelupyssy, katso meteoria ja ammu!"])
 		_:
 			_say("Unikki", ["Zzz... miau... zzz..."])
+
+
+## The toy blaster is hers, and in her hand at once.
+func _give_blaster() -> void:
+	Game.add("blaster")
+	var at := Game.bar_items().find("blaster")
+	if at >= 0:
+		Game.bar_index = at
+		Game.changed.emit()
+	Sfx.play("catch")
+	world.player.girl.celebrate()
+	Game.toast.emit("Sait lelupyssyn! Ammu △:lla.")
+
+
+## Takes this many fish from her bag, the cheapest first.
+func _take_fish(amount: int) -> void:
+	var kinds: Array = Game.Items.FISH.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return int(Game.Items.ITEMS[a]["sell"]) < int(Game.Items.ITEMS[b]["sell"]))
+	for id in kinds:
+		var some := mini(amount, Game.count(id))
+		Game.counts[id] = Game.count(id) - some
+		amount -= some
 
 
 func _say(speaker: String, lines: Array, done := Callable()) -> void:
 	var hud := _hud()
 	if hud != null:
 		hud.say(speaker, lines, done)
-
-
-## What is still missing from a wish list, in words: e.g. ["taimen", "2 x kantarelli"].
-func _missing(wants: Dictionary) -> Array:
-	var words := []
-	for id in wants:
-		var short: int = wants[id] - Game.count(id)
-		if short > 0:
-			var name := String(Game.Items.ITEMS[id]["name"]).to_lower()
-			words.append(name if short == 1 else "%d x %s" % [short, name])
-	return words
 
 
 # ------------------------------------------------------------ the rocket
@@ -224,10 +238,8 @@ func use_rocket() -> void:
 		_say("Raketti", ["Vanha raketti on rikki.", "Siitä puuttuu moottori ja ikkuna, ja taikakivi, joka saa sen lentämään.",
 				"Ehkä kissat tietävät, mistä osia saa?"], func() -> void: _go_to(STEP.MEET_MIRRI))
 		return
-	for pair in [["rocket_engine", "engine"], ["rocket_window", "window"], ["magic_stone", "stone"]]:
-		if Game.has(pair[0]) and not _part_fitted(pair[1]):
-			_fit(pair[0], pair[1])
-			return
+	if _fit_parts():
+		return
 	if can_fly():
 		_rocket.climb_in(world.player)
 		return
@@ -258,26 +270,32 @@ func has_landed(number: int) -> void:
 		_refresh()
 
 
-func _fit(item: String, part: String) -> void:
-	Game.owned.erase(item)
+## Puts every part she carries in its place. False if she carries none.
+func _fit_parts() -> bool:
 	var parts = Game.extra.get("rocket_parts", {})
 	if typeof(parts) != TYPE_DICTIONARY:
 		parts = {}
-	parts[part] = true
+	var some := false
+	for pair in PARTS:
+		if Game.has(pair[0]) and not parts.get(pair[1], false):
+			Game.owned.erase(pair[0])
+			parts[pair[1]] = true
+			some = true
+	if not some:
+		return false
 	Game.extra["rocket_parts"] = parts
 	Sfx.play("sparkle")
-	match part:
-		"engine":
-			Game.toast.emit("Moottori paikallaan!")
-			_go_to(STEP.MEET_NOPO)
-		"window":
-			Game.toast.emit("Ikkuna paikallaan!")
-			_go_to(STEP.NIGHT_NEWS)
-		"stone":
-			Game.extra["rocket_fixed"] = true
-			Game.toast.emit("Taikakivi hohtaa! Raketti on korjattu!")
-			_go_to(STEP.FLY)
+	if _rocket_missing().is_empty():
+		Game.extra["rocket_fixed"] = true
+		Game.toast.emit("Taikakivi hohtaa! Raketti on korjattu!")
+		_go_to(STEP.FLY)
+	elif _part_fitted("engine") and _part_fitted("window"):
+		Game.toast.emit("Moottori ja ikkuna paikallaan!")
+		_go_to(maxi(step(), STEP.MEET_UNIKKI))
+	else:
+		Game.save_game()
 	Game.changed.emit()
+	return true
 
 
 func _rocket_missing() -> Array:
@@ -295,9 +313,9 @@ func _rocket_missing() -> Array:
 
 func _refresh() -> void:
 	var s := step()
-	_mirri.set_mark("!" if s == STEP.MEET_MIRRI else ("?" if s == STEP.FISH else ""))
-	_nopo.set_mark("!" if s in [STEP.MEET_NOPO, STEP.NIGHT_NEWS] else ("?" if s == STEP.MUSHROOMS else ""))
-	_unikki.set_mark("!" if s == STEP.MEET_UNIKKI else ("?" if s == STEP.METEOR and not Game.has("magic_stone") and not _part_fitted("stone") else ""))
+	_mirri.set_mark("!" if s == STEP.MEET_MIRRI or (s == STEP.FISH and Game.fish_total() >= FISH_WANTED) else ("?" if s == STEP.FISH else ""))
+	_nopo.set_mark("")
+	_unikki.set_mark("!" if s in [STEP.ENGINE, STEP.MEET_UNIKKI] or (s == STEP.METEOR and not Game.has("blaster")) else ("?" if s == STEP.METEOR and not Game.has("magic_stone") and not _part_fitted("stone") else ""))
 	var rocket_wants := s == STEP.START or s == STEP.FLY or Game.has("rocket_engine") or Game.has("rocket_window") or Game.has("magic_stone")
 	_rocket.set_mark("!" if rocket_wants else "")
 	_rocket.show_parts(_part_fitted("engine"), _part_fitted("window"), _part_fitted("stone"))
@@ -317,26 +335,23 @@ func _refresh() -> void:
 		STEP.MEET_MIRRI:
 			hud.set_tasks("Korjaa raketti", [["Juttele Mirrin kanssa lammen luona", false]])
 		STEP.FISH:
-			hud.set_tasks("Mirrin kalat", [["Taimen (joki)", Game.count("trout") > 0], ["Ahven (lampi)", Game.count("fish") > 0],
-					["Särki (lampi)", Game.count("roach") > 0], ["Vie kalat Mirrille", false]])
+			var fish := mini(Game.fish_total(), FISH_WANTED)
+			var list := [["Kalat %d/%d" % [fish, FISH_WANTED], fish >= FISH_WANTED], ["Vie kalat Mirrille", false]]
+			if Game.best_rod() == "":
+				list.push_front(["Hae onki tavarakaupasta", false])
+			hud.set_tasks("Mirrin kalat", list)
 		STEP.ENGINE:
-			hud.set_tasks("Korjaa raketti", [["Vie moottori raketille", false]])
-		STEP.MEET_NOPO:
-			hud.set_tasks("Korjaa raketti", [["Juttele Nöpön kanssa puistossa", false]])
-		STEP.MUSHROOMS:
-			hud.set_tasks("Nöpön sienet", [["Kantarellit %d/3" % mini(Game.count("chanterelle"), 3), Game.count("chanterelle") >= 3],
-					["Taikasieni", Game.count("magic_mushroom") > 0], ["Vie sienet Nöpölle", false]])
-		STEP.WINDOW:
-			hud.set_tasks("Korjaa raketti", [["Vie ikkuna raketille", false]])
-		STEP.NIGHT_NEWS:
-			hud.set_tasks("Korjaa raketti", [["Juttele vielä Nöpön kanssa", false]])
+			hud.set_tasks("Korjaa raketti", [["Vie moottori ja ikkuna raketille", false]])
 		STEP.MEET_UNIKKI:
 			hud.set_tasks("Yökylä", [["Mene junalla yökylään", world.day < 0.3], ["Etsi Unikki", false]])
 		STEP.METEOR:
 			var got_stone := Game.has("magic_stone") or _part_fitted("stone")
-			hud.set_tasks("Meteori", [["Osta lelupyssy yökioskista", Game.has("blaster")],
+			var list := [["Hae lelupyssy Unikilta", Game.has("blaster")],
 					["Ammu meteori alas yökylän yltä", Game.extra.get("stone_dropped", false) or got_stone],
-					["Poimi taikakivi", got_stone], ["Vie taikakivi raketille", false]])
+					["Poimi taikakivi", got_stone], ["Vie taikakivi raketille", _part_fitted("stone")]]
+			if not (_part_fitted("engine") and _part_fitted("window")):
+				list.append(["Vie moottori ja ikkuna raketille", false])
+			hud.set_tasks("Meteori", list)
 		STEP.FLY:
 			hud.set_tasks("Raketti on korjattu!", [["Lennä toiselle planeetalle", false]])
 		STEP.LANDED when not _all_found():

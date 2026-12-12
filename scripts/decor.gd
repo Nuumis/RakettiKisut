@@ -199,6 +199,8 @@ const FISH_LOOKS := {
 	"mackerel": [["3f8fa0", "2a6a7c"], ["eef4e8", "c4d4cc"], ["1f5468", "173f50"], ["2a6a7c", "1f5468"], 1.2],
 	"flounder": [["a8885a", "7e6440"], ["e8d8b0", "c4b088"], [], ["8f6f48", "6b5236"], 0.9],
 	"marsfish": [["f08a5c", "c05f3c"], ["ffe0b8", "e0b488"], ["8fdcb4", "5fae8a"], ["8fdcb4", "5fae8a"], 1.1],
+	"piranha": [["5f7f8f", "405a6c"], ["f0663c", "bf4628"], [], ["da2c38", "a31f33"], 0.95],
+	"neonfish": [["3fd0e8", "2a9cc0"], ["ff6f9a", "cc4a78"], ["f4f6ee", "cfd8d4"], ["ff6f9a", "cc4a78"], 0.6],
 	"salmon": [["b8bcc0", "8a9098"], ["f6d4c8", "dcae9e"], [], ["e88a78", "c0604e"], 1.6],
 }
 
@@ -209,7 +211,7 @@ static func fish(id := "fish") -> Node3D:
 	var f := Node3D.new()
 	var body: Material = Mat.cel(Color(look[0][0]), Color(look[0][1]))
 	var fins := Mat.cel(Color(look[3][0]), Color(look[3][1]))
-	if id == "glowfish":
+	if id in ["glowfish", "neonfish"]:
 		body = Mat.glow(Color(look[0][0]))
 	Build.sphere(f, 0.1, body, Vector3.ZERO, Vector3(0.75, 1.0, 1.9), 10)
 	Build.sphere(f, 0.085, Mat.cel(Color(look[1][0]), Color(look[1][1])), Vector3(0.0, -0.03, -0.01), Vector3(0.62, 0.7, 1.7), 8)
@@ -223,11 +225,17 @@ static func fish(id := "fish") -> Node3D:
 	if id == "trout":
 		for spot in [Vector3(0.07, 0.03, -0.04), Vector3(-0.07, 0.04, 0.03), Vector3(0.07, -0.01, 0.07)]:
 			Build.sphere(f, 0.012, Mat.pair(Pal.RED), spot, Vector3.ONE, 5)
+	if id == "piranha":
+		# Two little teeth in a smile.
+		for side: float in [-1.0, 1.0]:
+			Build.cylinder(f, 0.011, 0.0, 0.026, Mat.pair(Pal.WHITE), Vector3(0.022 * side, -0.045, -0.165), Vector3.ZERO, 4)
 	for side in [-1.0, 1.0]:
 		Build.sphere(f, 0.017, Mat.glow(Pal.COFFEE), Vector3(0.06 * side, 0.025, -0.115), Vector3.ONE, 6)
 	f.scale = Vector3(1.0, 1.0, float(look[4])) * (0.85 + 0.15 * float(look[4]))
 	if id == "flounder":
 		f.scale *= Vector3(0.5, 1.7, 1.15)  # flat and broad
+	elif id == "piranha":
+		f.scale *= Vector3(0.9, 1.35, 0.95)  # short and high
 	Build.no_shadows(f)
 	return f
 

@@ -188,6 +188,8 @@ func prompt() -> String:
 		return ""
 	if quests.can_fly():
 		return "[E]  Lennä!"
+	if Game.has("rocket_engine") and Game.has("rocket_window"):
+		return "[E]  Laita osat paikalleen"
 	for pair in [["rocket_engine", "moottori"], ["rocket_window", "ikkuna"], ["magic_stone", "taikakivi"]]:
 		if Game.has(pair[0]):
 			return "[E]  Laita " + pair[1] + " paikalleen"
@@ -239,8 +241,9 @@ func _show_guide(on: bool) -> void:
 ## How high the bottom of the rocket is above the ground, in metres.
 func _height() -> float:
 	var away := global_position.length()
-	if away > Planet.RADIUS + 60.0:
-		return away - Planet.RADIUS
+	var ball: float = space.here.planet.ground_radius
+	if away > ball + 60.0:
+		return away - ball
 	return away - space.here.planet.height(global_position / away)
 
 
@@ -273,9 +276,10 @@ func fly(delta: float) -> void:
 	_show_power(delta, height)
 	_pilot.global_transform = _seat.global_transform.orthonormalized()
 	var level := clampf(inverse_lerp(NEAR_HEIGHT + 25.0, NEAR_HEIGHT - 15.0, height), 0.0, 1.0)
-	# The planet is so small that from up here its edge is far below eye level.
+	# The planets are so small that from up here its edge is far below eye level.
 	# Look far enough down to have that edge in the lower half of the picture.
-	var edge := acos(clampf(Planet.RADIUS / (Planet.RADIUS + maxf(height, 0.0)), 0.0, 1.0))
+	var ball: float = space.here.planet.ground_radius
+	var edge := acos(clampf(ball / (ball + maxf(height, 0.0)), 0.0, 1.0))
 	var slope := -maxf(deg_to_rad(16.0), edge - deg_to_rad(14.0))
 	if mode == Mode.LANDING:
 		# Further down, to see the ring she is landing on, and level again at the end.
@@ -334,7 +338,7 @@ func _steer(delta: float, blocked: bool, up: Vector3, height: float) -> void:
 	var top := lerpf(SLOW_SPEED, SPACE_SPEED, smoothstep(CLEAR_HEIGHT, NEAR_HEIGHT * 1.6, height))
 	if not blocked and Input.is_action_pressed("run"):
 		top *= TURBO
-	if global_position.length() - Planet.RADIUS > EDGE:
+	if global_position.length() - space.here.planet.ground_radius > EDGE:
 		# There is nothing further out, so the rocket turns round by itself.
 		wish = -up
 		if _time - _told_edge > 8.0:

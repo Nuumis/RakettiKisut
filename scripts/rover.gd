@@ -126,7 +126,7 @@ func call_here() -> void:
 		return
 	var up: Vector3 = player.global_position.normalized()
 	var planet: Planet = space.here.planet
-	var ahead: Vector3 = (up + player.facing * 3.0 / Planet.RADIUS).normalized()
+	var ahead: Vector3 = (up + player.facing * 3.0 / planet.ground_radius).normalized()
 	var spot := Vector3.ZERO
 	if planet.water_depth(ahead) > FLOAT_DEPTH and player.swimming:
 		spot = ahead
@@ -172,7 +172,7 @@ func arrive(dir: Vector3, ahead: Vector3, high: float) -> void:
 func _ground(dir: Vector3) -> Vector3:
 	var planet: Planet = space.here.planet
 	if planet.water_depth(dir) > FLOAT_DEPTH:
-		return dir * (Planet.WATER_LEVEL - FLOAT_DEPTH + planet.swell(dir))
+		return dir * (planet.water_level - FLOAT_DEPTH + planet.swell(dir))
 	return planet.ground_point(dir)
 
 
@@ -278,7 +278,7 @@ func _physics_process(delta: float) -> void:
 	heading = (heading - up * heading.dot(up)).normalized()
 
 	var depth := planet.water_depth(up)
-	var float_at := Planet.WATER_LEVEL - FLOAT_DEPTH + planet.swell(up)
+	var float_at := planet.water_level - FLOAT_DEPTH + planet.swell(up)
 	# (Not while it is on its way up in a hop.)
 	var floating := depth > FLOAT_DEPTH and global_position.length() < float_at + 0.3 and _rising < 3.0
 	space.rig.by_water = is_ridden() and depth > FLOAT_DEPTH

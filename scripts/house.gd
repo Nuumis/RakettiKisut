@@ -27,6 +27,8 @@ const TOWER_RADIUS := 1.3
 
 ## Set by world.gd.
 var space
+## How round the ground under it is, in metres. The planet sets it.
+var planet_radius := 40.0
 
 var _wood: Material
 var _dark: Material
@@ -299,7 +301,7 @@ func _build_garden() -> void:
 ## A point on the round ground, `at` metres to the right and back from the
 ## middle of the house, as measured from this node.
 func _on_ground(at: Vector2) -> Vector3:
-	return Vector3(at.x, -at.length_squared() / 80.0, at.y)
+	return Vector3(at.x, -at.length_squared() / (2.0 * planet_radius), at.y)
 
 
 # ------------------------------------------------------------ small helpers

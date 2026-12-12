@@ -130,7 +130,7 @@ func prompt() -> String:
 		State.IDLE:
 			if Game.best_rod() == "":
 				return "Tarvitset ongen. Sen saa tavarakaupasta."
-			return "[E]  Kalasta"
+			return "[E]  Kalasta    [U]" if _has_lures() else "[E]  Kalasta"
 		State.WAIT:
 			return "Odota, että koho uppoaa…"
 		State.BITE:
@@ -138,6 +138,13 @@ func prompt() -> String:
 		State.FIGHT:
 			return "Odota! Kala riuhtoo." if _thrashing else "[E]  Pidä pohjassa ja kelaa!"
 	return ""
+
+
+func _has_lures() -> bool:
+	for id in Items.ITEMS:
+		if Items.ITEMS[id].has("lure") and Game.has(id):
+			return true
+	return false
 
 
 func interact(_who: Node) -> void:
@@ -158,7 +165,7 @@ func start() -> void:
 	var landing := _water_ahead()
 	if landing == Vector3.ZERO:
 		return
-	_target = landing * (planet.WATER_LEVEL + 0.04)
+	_target = landing * (planet.water_level + 0.04)
 	player.face_toward(landing)
 	player.girl.hold_rod(true)
 	player.girl.cast()
@@ -387,13 +394,13 @@ func _water_ahead() -> Vector3:
 		metres += 0.25
 	if first < 0.0:
 		return Vector3.ZERO
-	_shore = _along(here, ahead, first) * (planet.WATER_LEVEL + 0.04)
+	_shore = _along(here, ahead, first) * (planet.water_level + 0.04)
 	# Out a bit beyond the edge, but never across to the far bank.
 	return _along(here, ahead, minf(first + 2.0, (first + last) * 0.5 + 0.5))
 
 
 func _along(from: Vector3, ahead: Vector3, metres: float) -> Vector3:
-	var angle: float = metres / planet.RADIUS
+	var angle: float = metres / planet.ground_radius
 	return (from * cos(angle) + ahead * sin(angle)).normalized()
 
 

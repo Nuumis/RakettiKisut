@@ -16,14 +16,14 @@ const EFFECT_SECONDS := 120.0
 ## The most of anything a save file may claim.
 const MOST := 999999
 
-## There are three save slots. Each is one file, with a backup beside it.
-const SLOTS := 3
+## There are six save slots. Each is one file, with a backup beside it.
+const SLOTS := 6
 ## The one save file of the very first version, which becomes slot 1.
 const OLD_SAVE := "user://save.json"
 const OLD_SAVE_MOVED := "user://save_moved.txt"
 const SAVE_FAILED := "Tallennus ei onnistunut. Levy voi olla täynnä."
 
-## Which slot is being played (0, 1 or 2), or -1 before one has been chosen on
+## Which slot is being played (0 is the first), or -1 before one has been chosen on
 ## the start screen.
 var slot := -1
 ## Where progress is kept. Starting with --save=FILE uses another file (for testing).

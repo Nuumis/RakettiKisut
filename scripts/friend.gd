@@ -13,6 +13,7 @@ const Build := preload("res://scripts/build.gd")
 const Girl := preload("res://scripts/girl.gd")
 const Jetpack := preload("res://scripts/jetpack.gd")
 const Rover := preload("res://scripts/rover.gd")
+const DirtBike := preload("res://scripts/dirt_bike.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
 
 const NAME := "Kaveri"
@@ -149,6 +150,7 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 	_girl.on_floor = b["floor"]
 	_girl.swim(b["swim"])
 	_girl.sit(b["sit"])
+	_girl.on_bike = kind == "bike"
 	if b["cheer"] and not a["cheer"] and _girl._cheer <= 0.0:
 		_girl.celebrate()
 	_dress(b)
@@ -197,6 +199,10 @@ func _show_craft(kind: String, at: Transform3D, delta: float) -> void:
 		_rolled += _fast() * delta / Rover.WHEEL
 		for k in 4:
 			(_craft.get_node("Wheel%d/Spin" % k) as Node3D).rotation.x = -_rolled
+	elif kind == "bike":
+		_rolled += _fast() * delta / DirtBike.WHEEL
+		for k in 2:
+			(_craft.get_node("Wheel%d" % k) as Node3D).rotation.x = -_rolled
 	elif kind == "cloud":
 		_craft.position += at.basis.y * (sin(_time * 2.0) * 0.03)
 
@@ -212,6 +218,8 @@ func _fast() -> float:
 func _make_craft(kind: String) -> Node3D:
 	if kind == "rover":
 		return Rover.model()
+	if kind == "bike":
+		return DirtBike.model(Pal.ROSE, Pal.YELLOW)
 	if kind == "cloud":
 		var cloud := Node3D.new()
 		for k in 7:

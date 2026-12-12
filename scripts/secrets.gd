@@ -52,6 +52,11 @@ const THINGS := {
 	"old_probe": ["Herätä", "Piip... piip... Vanha luotain vilkuttaa sinulle!", "bite"],
 	"helmet": ["Kurkista", "Avaruuskypärä! Sisällä nukkuu pikkuinen hiiri.", "blip"],
 	"paw_stone": ["Kosketa", "Kivessä on ikivanha kissan tassunjälki!", "chime"],
+	"drum": ["Rummuta", "Rum-pum-pum! Viidakkorumpu kaikuu kauas.", "drum"],
+	"gold_banana": ["Nosta", "Kultainen banaani! Kukahan apina sen piilotti?", "sparkle"],
+	"explorer_hat": ["Kurkista", "Tutkimusmatkailijan hattu! Alla asuu sammakko.", "plop"],
+	"carved_cat": ["Kosketa", "Ikivanha kissapatsas. Sen silmät syttyivät!", "chime"],
+	"coconut": ["Koputa", "Kop kop! Kookospähkinä, jolla on hassu naama.", "blip"],
 }
 
 ## Set by the planet before this is added to it.
@@ -450,6 +455,51 @@ func _model(id: String) -> Node3D:
 			var arm := Build.pivot(m, Vector3(0.14, 0.26, -0.02))
 			arm.name = "Wave"
 			Build.capsule(arm, 0.045, 0.26, white, Vector3(0.05, 0.11, 0.0), Vector3(0.0, 0.0, -16.0))
+		"drum":
+			Build.cylinder(m, 0.2, 0.14, 0.42, red, Vector3(0.0, 0.2, 0.0), Vector3.ZERO, 12)
+			Build.cylinder(m, 0.205, 0.205, 0.05, wood, Vector3(0.0, 0.4, 0.0), Vector3.ZERO, 12)
+			Build.cylinder(m, 0.185, 0.185, 0.03, cream, Vector3(0.0, 0.42, 0.0), Vector3.ZERO, 12)
+			Build.cylinder(m, 0.15, 0.15, 0.04, wood, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 12)
+			for k in 8:
+				var a := k * TAU / 8.0
+				Critter.stick(m, Vector3(cos(a) * 0.2, 0.38, sin(a) * 0.2), Vector3(cos(a + 0.4) * 0.148, 0.04, sin(a + 0.4) * 0.148), 0.009, 0.009, Mat.pair(Pal.YELLOW))
+		"gold_banana":
+			Build.cylinder(m, 0.16, 0.2, 0.14, Mat.pair(Pal.GREY), Vector3(0.0, 0.06, 0.0), Vector3.ZERO, 8)
+			for k in 9:
+				var a := lerpf(-1.15, 1.15, k / 8.0)
+				Build.sphere(m, 0.055 * (1.0 - 0.45 * absf(a) / 1.15), Mat.glow(Color("ffd95a")), Vector3(sin(a) * 0.2, 0.42 - cos(a) * 0.2, 0.0), Vector3(1.0, 1.15, 1.0), 8)
+			Build.cylinder(m, 0.014, 0.018, 0.06, dark, Vector3(0.2, 0.37, 0.0), Vector3(0.0, 0.0, -20.0), 6)
+		"explorer_hat":
+			var hat := _lid(m, Vector3(0.0, 0.03, 0.26), Vector3(62.0, 0.0, 0.0))
+			Build.cylinder(hat, 0.27, 0.29, 0.03, Mat.pair(Pal.SAND), Vector3(0.0, 0.0, -0.26), Vector3.ZERO, 16)
+			Build.sphere(hat, 0.185, Mat.pair(Pal.SAND), Vector3(0.0, 0.0, -0.26), Vector3(1.0, 0.95, 1.0), 14)
+			Build.cylinder(hat, 0.186, 0.189, 0.045, dark, Vector3(0.0, 0.035, -0.26), Vector3.ZERO, 14)
+			var frog := _surprise(m, Vector3.ZERO)
+			Build.sphere(frog, 0.09, Mat.pair(Pal.GRASS), Vector3(0.0, 0.05, 0.0), Vector3(1.1, 0.8, 1.1), 10)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(frog, 0.032, Mat.pair(Pal.GRASS), Vector3(0.045 * side, 0.12, -0.04), Vector3.ONE, 7)
+				Build.sphere(frog, 0.014, eye, Vector3(0.047 * side, 0.127, -0.066), Vector3.ONE, 5)
+		"carved_cat":
+			var stone := Mat.cel(Color("8f9a88"), Color("667262"))
+			Build.box(m, Vector3(0.42, 0.16, 0.42), stone, Vector3(0.0, 0.05, 0.0))
+			Build.cylinder(m, 0.12, 0.17, 0.36, stone, Vector3(0.0, 0.3, 0.0), Vector3.ZERO, 8)
+			Build.sphere(m, 0.16, stone, Vector3(0.0, 0.56, -0.01), Vector3(1.1, 0.9, 1.0), 10)
+			for side: float in [-1.0, 1.0]:
+				Build.cylinder(m, 0.0, 0.06, 0.14, stone, Vector3(0.1 * side, 0.71, 0.0), Vector3(0.0, 0.0, -12.0 * side), 4)
+				Build.sphere(m, 0.05, stone, Vector3(0.08 * side, 0.15, -0.16), Vector3(0.9, 0.7, 1.2), 7)
+				Build.sphere(m, 0.03, dark, Vector3(0.062 * side, 0.585, -0.145), Vector3(1.0, 1.2, 0.5), 7)
+			Build.sphere(m, 0.1, Mat.pair(Pal.LEAF), Vector3(-0.08, 0.46, 0.09), Vector3(1.2, 0.5, 1.0), 7)
+			var lights := _surprise(m, Vector3(0.0, 0.585, -0.152))
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(lights, 0.032, Mat.glow(Color("9ffbe0")), Vector3(0.062 * side, 0.0, 0.0), Vector3(1.0, 1.2, 0.5), 7)
+		"coconut":
+			Build.sphere(m, 0.19, wood, Vector3(0.0, 0.17, 0.0), Vector3(1.0, 0.95, 1.0), 12)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(m, 0.03, eye, Vector3(0.062 * side, 0.21, -0.17), Vector3(0.9, 1.2, 0.5), 7)
+			Build.sphere(m, 0.04, eye, Vector3(0.0, 0.12, -0.172), Vector3(1.2, 0.8, 0.4), 8)
+			Build.sphere(m, 0.02, Mat.pair(Pal.ROSE), Vector3(0.0, 0.105, -0.186), Vector3(1.2, 0.7, 0.4), 6)
+			for k in 4:
+				Build.cylinder(m, 0.0, 0.03, 0.13, dark, Vector3((k - 1.5) * 0.035, 0.38, 0.0), Vector3(0.0, 0.0, (1.5 - k) * 16.0), 5)
 		"wind_chime":
 			Critter.stick(m, Vector3.ZERO, Vector3(0.0, 0.9, 0.0), 0.03, 0.025, dark)
 			Critter.stick(m, Vector3(0.0, 0.88, 0.0), Vector3(0.0, 0.94, -0.3), 0.022, 0.018, dark)

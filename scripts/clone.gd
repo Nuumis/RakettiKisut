@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 			_facing = _facing.slerp(want, minf(1.0, TURN_SPEED * delta)).normalized()
 			_speed = move_toward(_speed, top, delta * 6.0)
 	if _speed > 0.01:
-		var next := (_place + _facing * (_speed * delta / Planet.RADIUS)).normalized()
+		var next := (_place + _facing * (_speed * delta / planet.ground_radius)).normalized()
 		if (planet.is_water(next) and not _at_sea) or planet.arc(home, next) > ROAM:
 			_goal = _near_home()
 			_speed = 0.0
@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 
 func _show() -> void:
 	var floats := planet.water_depth(_place) > FLOAT_DEPTH
-	var height := Planet.WATER_LEVEL - FLOAT_DEPTH + planet.swell(_place) if floats else planet.height(_place)
+	var height := planet.water_level - FLOAT_DEPTH + planet.swell(_place) if floats else planet.height(_place)
 	transform = Transform3D(Basis.looking_at(_facing, _place).scaled(scale), _place * height)
 	if not _is_cat:
 		model.call("swim", floats)
@@ -101,7 +101,7 @@ func _show() -> void:
 func _near_home() -> Vector3:
 	for i in 12:
 		var aside := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).cross(home).normalized()
-		var spot := (home + aside * (randf_range(0.5, ROAM) / Planet.RADIUS)).normalized()
+		var spot := (home + aside * (randf_range(0.5, ROAM) / planet.ground_radius)).normalized()
 		if _at_sea or not planet.is_water(spot):
 			return spot
 	return home

@@ -3,7 +3,7 @@ extends Node3D
 ## light, the girl, her camera and the rocket belong to space.gd, which holds
 ## all the planets and makes this one. The other planets are made with the same
 ## tools: mushroom_planet.gd, ring_planet.gd, water_planet.gd,
-## sakura_planet.gd and mars_planet.gd build on this.
+## sakura_planet.gd, mars_planet.gd and jungle_planet.gd build on this.
 ##
 ## While she is on this planet its centre is at (0, 0, 0). While she is on
 ## another one, all of this is moved far away and stands still.
@@ -463,6 +463,7 @@ func _build_house() -> void:
 	house = House.new()
 	house.name = "House"
 	house.space = space
+	house.planet_radius = planet.ground_radius
 	stand(house, village(house_at), village(house_faces))
 
 

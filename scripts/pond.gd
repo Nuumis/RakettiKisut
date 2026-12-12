@@ -35,7 +35,7 @@ func _ready() -> void:
 ## `bearing` 0 points toward the plaza and goes round from there, in radians.
 func spot(bearing: float, distance: float) -> Vector3:
 	var along := _toward_plaza * cos(bearing) + _sideways * sin(bearing)
-	var angle := distance / planet.RADIUS
+	var angle := distance / planet.ground_radius
 	return (dir * cos(angle) + along * sin(angle)).normalized()
 
 
@@ -64,7 +64,7 @@ func _build() -> void:
 	# Lily pads floating out in the middle.
 	for i in 6:
 		var at := spot(rng.randf_range(1.2, 5.1), rng.randf_range(1.2, water_radius - 1.4))
-		_put(Decor.lily(rng), at, planet.WATER_LEVEL + 0.02, rng.randf() * TAU)
+		_put(Decor.lily(rng), at, planet.water_level + 0.02, rng.randf() * TAU)
 
 	# A little signpost with a fish on it beside the end of the path.
 	var post_at := spot(0.55, water_radius + 1.5)

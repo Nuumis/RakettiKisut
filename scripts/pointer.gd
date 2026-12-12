@@ -74,21 +74,21 @@ class Signs extends Control:
 			# While flying, every planet: the one she came from and the ones ahead.
 			for land in space.lands:
 				if land != space.here or space.spaceness > 0.9:
-					var away: float = maxf(0.0, girl.distance_to(land.position) - Planet.RADIUS)
+					var away: float = maxf(0.0, girl.distance_to(land.position) - land.planet.ground_radius)
 					# The sign hangs over the top of the planet as the camera sees it,
 					# or shows the way round if the planet she is at hides it.
 					var point: Vector3 = land.position
 					if land != space.here:
 						point = space.way_to(land)
 					if point == land.position:
-						point += camera.global_basis.y * (Planet.RADIUS + 5.0)
+						point += camera.global_basis.y * (land.planet.ground_radius + 5.0)
 					_add({"point": point, "text": "%s  %d m" % [land.title, roundi(away / 5.0) * 5],
 							"color": land.sign_color}, girl, camera, small, whole)
 
 	func _add(info: Dictionary, girl: Vector3, camera: Camera3D, small: Vector2, whole: Vector2) -> void:
 		var point: Vector3 = info["point"]
 		var up := girl.normalized()
-		if info.get("on_ground", false) and Planet.RADIUS * up.angle_to(point) > ROUND_THE_BEND:
+		if info.get("on_ground", false) and space.here.planet.ground_radius * up.angle_to(point) > ROUND_THE_BEND:
 			# Far round the planet: point along the ground, the way she would walk there.
 			var along := point - up * point.dot(up)
 			if along.length() < 0.01:

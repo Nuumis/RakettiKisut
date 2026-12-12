@@ -19,8 +19,9 @@ const FLIGHT_GUIDE := [["ps_stick_l", "lennä"], ["ps_stick_r", "käänny"], ["p
 const SLED_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_cross", "hyppää"], ["ps_circle", "kovempaa"], ["ps_square", "takaisin maahan"]]
 const BOAT_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_square", "kalasta tai maihin"], ["ps_cross", "hyppää veteen"]]
 const ROVER_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_triangle", "tööttää"], ["ps_square", "nouse pois"]]
+const BIKE_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "kovempaa"], ["ps_cross", "hyppää"], ["ps_triangle", "voltti ilmassa"], ["ps_square", "nouse pois"]]
 const SURF_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_square", "pois laudalta"]]
-const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nRakettireppu: hyppää ja pidä hyppynappi pohjassa"
+const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · U uistimet · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nRakettireppu: hyppää ja pidä hyppynappi pohjassa"
 ## Which picture stands for each effect in the timers at the top.
 const EFFECT_ICONS := {"jump": "soda", "glow": "lollipop"}
 ## A shop window shows at most this many rows before it starts to scroll.
@@ -60,10 +61,14 @@ var _talk_name: Label
 var _talk_text: Label
 var _talk_lines: Array = []
 var _talk_done: Callable
+## Which row of buttons is on the screen (show_guide); "" when she is on foot.
+var _guide := ""
+## The second button of the "press a button" line, e.g. for the lures at the water.
+var _prompt_more: HBoxContainer
 ## The task list in the top right corner.
 var _task_box: PanelContainer
 var _task_list: VBoxContainer
-var _guides := {}  # "rocket", "sled", "boat", "surf" or "rover" -> its row of buttons
+var _guides := {}  # "rocket", "sled", "boat", "surf", "rover" or "bike" -> its row of buttons
 var _hint_box: PanelContainer
 ## The clock of the sled race (show_race), and big letters in the middle (show_big).
 var _race_box: PanelContainer
@@ -91,15 +96,26 @@ func _ready() -> void:
 	_prompt = Label.new()
 	_prompt.add_theme_font_size_override("font_size", 26)
 	prompt_row.add_child(_prompt)
+	_prompt_more = HBoxContainer.new()
+	_prompt_more.add_theme_constant_override("separation", 8)
+	prompt_row.add_child(_prompt_more)
+	_icon(_prompt_more, "ps_up", 34.0)
+	var more := Label.new()
+	more.add_theme_font_size_override("font_size", 20)
+	more.text = "uistimet"
+	_prompt_more.add_child(more)
+	_prompt_more.visible = false
 	_toast_box = _banner(true)
 	_toast = _banner_label(_toast_box, 26)
 	_build_hint()
-	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE], ["rover", ROVER_GUIDE]]:
+	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE], ["rover", ROVER_GUIDE], ["bike", BIKE_GUIDE]]:
 		_guides[pair[0]] = _guide_box(pair[1])
 		_guides[pair[0]].visible = false
 	_build_talk()
 	_build_tasks()
 	_build_race()
+	# A message is there for a few seconds only, so it goes on top of the task list.
+	_root.move_child(_toast_box.get_parent(), -1)
 
 	Game.changed.connect(_refresh)
 	Game.effects_changed.connect(_refresh_effects)
@@ -133,6 +149,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_window()
 		else:
 			open_pause()
+		get_viewport().set_input_as_handled()
+	elif _window == null and event.is_action_pressed("lures") and _may_change_lure():
+		open_lures()
 		get_viewport().set_input_as_handled()
 	elif _window != null and event.is_action_pressed("back"):
 		close_window()
@@ -338,9 +357,17 @@ func open_pause() -> void:
 		Game.slot = -1
 		get_tree().reload_current_scene())
 	_music_button = _button(_music_label(), Sfx.toggle_music)
-	_button("Kalakirja", func() -> void:
-		close_window()
-		open_book())
+	# Both on one line, so that the menu is not too high for the screen.
+	var fishing := HBoxContainer.new()
+	fishing.add_theme_constant_override("separation", 10)
+	_list.add_child(fishing)
+	for pair in [["Kalakirja", open_book], ["Uistimet", open_lures]]:
+		var open: Callable = pair[1]
+		var button := _button(pair[0], func() -> void:
+			close_window()
+			open.call())
+		button.reparent(fishing)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button("Koko näyttö päälle tai pois  (F11)", Controls.toggle_fullscreen)
 	_friend_buttons()
 	if not Controls.in_browser:  # (there she just closes the page: everything is saved as it happens)
@@ -455,6 +482,66 @@ func open_book() -> void:
 	Sfx.play("open")
 
 
+## The lures she owns: she picks the one on her line, or takes it off. Opened
+## from the pause menu, or with U or the up arrow of the controller.
+func open_lures() -> void:
+	if _window != null:
+		return
+	_open_window("lures")
+	get_tree().paused = true
+	Game.set_prompt("")
+	_fill_lures()
+	Sfx.play("open")
+
+
+func _fill_lures() -> void:
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	_buttons.clear()
+	_heading("Uistimet")
+	var owned := []
+	for id in Items.ITEMS:
+		if Items.ITEMS[id].has("lure") and Game.has(id):
+			owned.append(id)
+	_start_rows(maxi(owned.size() + 1, 2))
+	for id in [""] + owned:
+		var in_use: bool = Game.lure() == id
+		var pick: Button
+		if id == "":
+			pick = _row("no_lure", "Ei uistinta", "Pelkkä koukku ja koho.", "", "Käytössä" if in_use else "Ota pois")
+		else:
+			pick = _row(id, Items.ITEMS[id]["name"], Items.ITEMS[id].get("desc", ""), "", "Käytössä" if in_use else "Käytä")
+		pick.disabled = in_use
+		pick.pressed.connect(_use_lure.bind(id))
+		_buttons.append(pick)
+	if owned.is_empty():
+		var none := Label.new()
+		none.text = "Sinulla ei ole vielä uistimia. Tavarakaupasta saa!"
+		none.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
+		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_rows.add_child(none)
+	_buttons.append(_button("Sulje", close_window))
+	_shop_guide(false)
+	_buttons[-1].grab_focus()
+
+
+func _use_lure(id: String) -> void:
+	if _window == null:
+		return
+	Game.set_lure(id)
+	Sfx.play("blip")
+	_fill_lures()  # and the next press closes the window
+
+
+## The lures can be changed whenever she is on foot or in a boat, but not while a fish is pulling.
+func _may_change_lure() -> bool:
+	if Game.best_rod() == "" or not _guide in ["", "boat"] or get_tree().paused:
+		return false
+	var space := get_tree().root.find_child("Space", true, false)
+	return space != null and space.fishing.state in [space.fishing.State.IDLE, space.fishing.State.WAIT]
+
+
 func close_window() -> void:
 	if _window == null:
 		return
@@ -465,7 +552,7 @@ func close_window() -> void:
 	_scroll = null
 	_music_button = null
 	_buttons.clear()
-	if _window_kind == "pause" or _window_kind == "book":
+	if _window_kind in ["pause", "book", "lures"]:
 		get_tree().paused = false
 	_window_kind = ""
 	Game.set_ui_open(false)
@@ -696,6 +783,11 @@ func _fill_clothes(owned_only: bool) -> void:
 		if not Game.has(id):
 			button = _row(id, item["name"], "", str(Game.price(id)), "Osta")
 			button.pressed.connect(_buy.bind(id, index))
+		elif id == "monkey_pal":
+			# (A friend and not a piece of clothing.)
+			var along := Game.is_wearing(id)
+			button = _row(id, item["name"], "Pikku-Uu on selässäsi." if along else "Pikku-Uu odottaa sinua.", "", "Laske alas" if along else "Ota selkään")
+			button.pressed.connect((_take_off if along else _put_on).bind(id, index))
 		elif Game.is_wearing(id):
 			button = _row(id, item["name"], "Tämä on kaulassasi." if part == "necklace" else "Tämä on päälläsi.", "", "Riisu")
 			button.pressed.connect(_take_off.bind(id, index))
@@ -711,7 +803,9 @@ func _start_rows(count: int) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	scroll.custom_minimum_size = Vector2(0.0, mini(count, ROWS_SHOWN) * ROW_HEIGHT)
+	# A row with two lines of words is 80 high with its gap. Where the list
+	# scrolls, half a row shows at the bottom, so she sees that there is more.
+	scroll.custom_minimum_size = Vector2(0.0, minf(count * 80.0, ROWS_SHOWN * ROW_HEIGHT))
 	_list.add_child(scroll)
 	_scroll = scroll
 	_rows = VBoxContainer.new()
@@ -776,9 +870,13 @@ func _buy(id: String, index: int) -> void:
 		return  # the window was closed in the same instant the button was pressed
 	var item: Dictionary = Items.ITEMS[id]
 	var gift := Game.price(id) == 0
+	var monkey := Game.is_wearing("monkey_pal")
 	if Game.buy(id):
 		Sfx.play("buy")
-		show_toast(item.get("gifted", item["bought"]) if gift else item["bought"])
+		var text: String = item.get("gifted", item["bought"]) if gift else item["bought"]
+		if monkey and not Game.is_wearing("monkey_pal"):
+			text += "\nPikku-Uu odottaa kotona naulakossa."  # there is room for only one thing on her back
+		show_toast(text)
 	elif Game.fish_total() + Game.count("cooked_fish") > 0:
 		Sfx.play("nope")
 		show_toast("Kolikot eivät riitä. Myy kaloja kioskille!")
@@ -916,11 +1014,12 @@ func _banner_label(box: PanelContainer, font_size: int) -> Label:
 
 ## Shows or hides the buttons for flying the rocket, in place of the usual ones.
 func show_guide(kind: String) -> void:
+	_guide = kind
 	for which in _guides:
 		_guides[which].visible = which == kind
 	if _hint_box != null:
 		_hint_box.visible = kind == "" and _hint_box.modulate.a > 0.0
-	# In the rocket, the rover and on the sled she cannot eat or shoot, so the bar goes away.
+	# In the rocket, the rover, on the bike and on the sled she cannot eat or shoot, so the bar goes away.
 	_bar_column.visible = kind in ["", "boat", "surf"]
 
 
@@ -959,8 +1058,11 @@ func _guide_box(guide: Array) -> PanelContainer:
 
 
 ## Shows the "press a button" line. Text that starts with "[E]" gets the
-## square button's picture in place of those letters.
+## square button's picture in place of those letters. "[U]" at the end adds the
+## button that opens the lures.
 func _set_prompt(text: String) -> void:
+	_prompt_more.visible = text.ends_with("[U]")
+	text = text.trim_suffix("[U]").strip_edges(false, true)
 	_prompt_button.visible = text.begins_with("[E]")
 	_prompt.text = text.trim_prefix("[E]").strip_edges() if _prompt_button.visible else text
 	_prompt_box.visible = text != ""

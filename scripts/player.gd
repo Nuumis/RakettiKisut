@@ -296,7 +296,7 @@ func _physics_process(delta: float) -> void:
 	# and swims. In shallower water she wades along the bottom.
 	var depth := planet.water_depth(up)
 	var feet := global_position.length()
-	var float_feet := Planet.WATER_LEVEL - FLOAT_DEPTH
+	var float_feet := planet.water_level - FLOAT_DEPTH
 	if depth > FLOAT_DEPTH:
 		float_feet += planet.swell(up)
 	var was_swimming := swimming
@@ -304,7 +304,7 @@ func _physics_process(delta: float) -> void:
 	swimming = depth > FLOAT_DEPTH and feet < float_feet + 0.35 and not jetpack.burning
 	if was_swimming and not swimming and jetpack.burning:
 		_air_time = COYOTE_TIME  # she is in the air from now on, or the jetpack would stop at once
-	var wading := not swimming and depth > 0.05 and feet < Planet.WATER_LEVEL
+	var wading := not swimming and depth > 0.05 and feet < planet.water_level
 	if swimming and fishing.is_active():
 		fishing.stop()
 
@@ -404,7 +404,7 @@ func _physics_process(delta: float) -> void:
 
 	# Safety net: if she ever ends up inside the planet or far out in space, bring her home.
 	var from_centre := global_position.length()
-	if not indoors and (from_centre < Planet.RADIUS - 8.0 or from_centre > Planet.RADIUS + 80.0):
+	if not indoors and (from_centre < planet.ground_radius - 8.0 or from_centre > planet.ground_radius + 80.0):
 		global_transform = _home
 		velocity = Vector3.ZERO
 		rig.snap_to(self)

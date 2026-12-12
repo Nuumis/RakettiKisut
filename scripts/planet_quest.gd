@@ -6,6 +6,7 @@ extends Node3D
 ##   bubble_quest.gd     the seal, and a surfboard
 ##   fawn_quest.gd       the lost fawn, and glowing antlers
 ##   mars_quest.gd       the wheels, the greenhouse, and a rover
+##   jungle_quest.gd     the bananas, the monkey race, and a baby monkey
 ## (The first planet has the story of the rocket instead, in quests.gd.)
 ##
 ## Where she is in a story is one number, saved in Game.extra under `key`. Each

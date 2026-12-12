@@ -47,12 +47,12 @@ func _ready() -> void:
 				# A wobbly row across the lake, near enough together to hop along.
 				var along := lerpf(-radius * 0.55, radius * 0.55, k / float(count - 1))
 				var side := centre.cross(across).normalized() * rng.randf_range(-0.6, 0.6)
-				spot = (centre + (across * along + side) / planet.RADIUS).normalized()
+				spot = (centre + (across * along + side) / planet.ground_radius).normalized()
 			else:
 				var bearing := rng.randf() * TAU + k * 2.0
 				var out := rng.randf_range(0.0, radius * 0.35)
 				var dir := (across * cos(bearing) + centre.cross(across) * sin(bearing)).normalized()
-				spot = (centre + dir * out / planet.RADIUS).normalized()
+				spot = (centre + dir * out / planet.ground_radius).normalized()
 			if planet.water_depth(spot) < 0.6:
 				continue
 			_add_leaf(spot, rng.randf_range(SIZE_SMALLEST, SIZE_BIGGEST), rng, kind == "night")
@@ -85,7 +85,7 @@ func _physics_process(_delta: float) -> void:
 func _add_leaf(spot: Vector3, size: float, rng: RandomNumberGenerator, by_night: bool) -> void:
 	var holder := Node3D.new()
 	holder.transform = Transform3D(world.planet.upright_basis(spot, world.planet.plaza_dir).rotated(spot, rng.randf() * TAU),
-			spot * (world.planet.WATER_LEVEL + 0.04))
+			spot * (world.planet.water_level + 0.04))
 	add_child(holder)
 	var leaf := Build.pivot(holder)
 	var green := Mat.cel(Color("4f9a62"), Color("357a4c"))

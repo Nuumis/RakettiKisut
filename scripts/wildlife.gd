@@ -23,6 +23,7 @@ const HABITS := {
 	"penguin": ["ground", 0.7, 6.0], "turtle": ["ground", 0.3, 5.0], "crab": ["ground", 0.8, 5.0],
 	"ladybug": ["ground", 0.5, 5.0], "snail": ["ground", 0.16, 4.0], "deer": ["ground", 1.0, 10.0],
 	"doe": ["ground", 1.0, 10.0], "fawn": ["ground", 1.3, 8.0], "crane": ["ground", 0.6, 6.0],
+	"monkey": ["ground", 1.4, 8.0], "parrot": ["ground", 0.7, 7.0],
 	"capybara": ["ground", 0.5, 5.0], "seal": ["ground", 0.35, 3.0],
 	"butterfly": ["air", 0.9, 5.0], "jelly": ["air", 0.35, 9.0], "dolphin": ["leap", 4.2, 0.0],
 }
@@ -30,10 +31,10 @@ const HABITS := {
 const FLOATS := {"butterfly": [0.7, 1.7], "jelly": [2.6, 7.5]}
 ## The sound each makes when it is petted.
 const VOICES := {"bird": "chirp", "penguin": "chirp", "duck": "bark", "seal": "bark", "deer": "bleat", "doe": "bleat",
-		"fawn": "bleat", "crane": "chirp", "fox": "bark", "frog": "plop"}
+		"fawn": "bleat", "crane": "chirp", "fox": "bark", "frog": "plop", "monkey": "monkey", "parrot": "chirp"}
 ## These do not mind being petted.
 const TAME := ["rabbit", "fox", "hedgehog", "frog", "duck", "bird", "penguin", "turtle", "crab", "ladybug", "snail",
-		"deer", "doe", "fawn", "crane", "capybara", "seal"]
+		"deer", "doe", "fawn", "crane", "capybara", "seal", "monkey", "parrot"]
 const PET_REACH := 1.9
 ## They only move while she is at most this far away, in metres.
 const AWAKE := 60.0
@@ -167,14 +168,14 @@ func pet(b: Beast) -> void:
 	b.wait = maxf(b.wait, 2.5)
 	b.body.wiggle()
 	Sfx.play(VOICES.get(b.kind, "blip"), -4.0, randf_range(0.9, 1.2))
-	heart(self, b.body.global_position + b.place * (1.6 if b.kind in ["deer", "doe", "crane"] else 0.75), b.place)
+	heart(self, b.body.global_position + b.place * (1.6 if b.kind in ["deer", "doe", "crane"] else (1.15 if b.kind == "monkey" else 0.75)), b.place)
 
 
 ## A dart or a snowball has landed at `point`: whoever is right there gives a hop.
 func surprise(point: Vector3) -> void:
 	for b in beasts:
 		if b.awake and b.flight < 0.0 and b.body.global_position.distance_to(point) < 1.1:
-			if b.kind == "bird":
+			if b.kind in Critter.FLIERS:
 				_take_wing(b)
 				continue
 			b.body.wiggle()
@@ -231,7 +232,7 @@ func _live(b: Beast, delta: float, girl: Vector3) -> void:
 	b.body.watching = away < notice
 	if b.body.watching:
 		b.body.watch_point = girl + girl.normalized() * 0.8
-	if b.kind == "bird" and away < SCARED and world.player.velocity.length() > 5.0:
+	if b.kind in Critter.FLIERS and away < SCARED and world.player.velocity.length() > 5.0:
 		_take_wing(b)
 		return
 	if away < 1.2 and b.how == "ground":
@@ -246,7 +247,7 @@ func _live(b: Beast, delta: float, girl: Vector3) -> void:
 			_show(b)
 		return
 	var flat := b.goal - b.place * b.goal.dot(b.place)
-	var left := Planet.RADIUS * b.place.angle_to(b.goal)
+	var left := _planet.ground_radius * b.place.angle_to(b.goal)
 	if left < 0.15 or flat.length() < 0.0001:
 		b.going = false
 		b.wait = _rng.randf_range(1.5, 7.0) if b.how != "air" else 0.3
@@ -279,7 +280,7 @@ func _choose(b: Beast) -> void:
 
 
 func _way_is_clear(from: Vector3, to: Vector3) -> bool:
-	var steps := maxi(1, ceili(Planet.RADIUS * from.angle_to(to) / 0.8))
+	var steps := maxi(1, ceili(_planet.ground_radius * from.angle_to(to) / 0.8))
 	for i in range(1, steps + 1):
 		if not world.may_walk(from.slerp(to, float(i) / steps).normalized()):
 			return false
@@ -291,9 +292,9 @@ func _show(b: Beast) -> void:
 	var at: Vector3
 	match b.how:
 		"water":
-			at = b.place * Planet.WATER_LEVEL
+			at = b.place * _planet.water_level
 		"air":
-			at = b.place * (Planet.RADIUS + b.lift + sin(b.age * 0.7) * 0.3)
+			at = b.place * (maxf(_planet.height(b.place), _planet.ground_radius) + b.lift + sin(b.age * 0.7) * 0.3)
 		_:
 			at = _planet.ground_point(b.place)
 	var facing := (b.facing - b.place * b.facing.dot(b.place)).normalized()
@@ -305,7 +306,7 @@ func _show(b: Beast) -> void:
 func _take_wing(b: Beast) -> void:
 	for attempt in 8:
 		var spot := _near(b.home, b.roam + 4.0)
-		if world.may_walk(spot) and Planet.RADIUS * spot.angle_to(b.place) > 4.0:
+		if world.may_walk(spot) and _planet.ground_radius * spot.angle_to(b.place) > 4.0:
 			b.from = b.place
 			b.goal = spot
 			b.flight = 0.0
@@ -317,7 +318,7 @@ func _take_wing(b: Beast) -> void:
 
 
 func _fly(b: Beast, delta: float) -> void:
-	var length := maxf(Planet.RADIUS * b.from.angle_to(b.goal), 1.0)
+	var length := maxf(_planet.ground_radius * b.from.angle_to(b.goal), 1.0)
 	b.flight = minf(b.flight + delta * 5.5 / length, 1.0)
 	b.place = b.from.slerp(b.goal, b.flight).normalized()
 	_turn(b, (b.goal - b.place * b.goal.dot(b.place)).normalized(), delta * 2.0)
@@ -335,7 +336,7 @@ func _leap(b: Beast, delta: float) -> void:
 	var axis: Vector3 = b.home
 	var east := axis.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	var south := axis.cross(east).normalized()
-	var round_it := Planet.RADIUS * sin(b.pool_radius / Planet.RADIUS)
+	var round_it := _planet.ground_radius * sin(b.pool_radius / _planet.ground_radius)
 	var angle := b.age * b.speed / round_it
 	var out := b.pool_radius + 3.0 * sin(b.age * 0.21)
 	b.place = _planet.offset_dir(axis, east, south, Vector2(cos(angle), sin(angle)) * out)
@@ -354,4 +355,4 @@ func _leap(b: Beast, delta: float) -> void:
 				Sfx.play("splash", -14.0)
 	var frame := Basis.looking_at(ahead, b.place)
 	frame = frame.rotated(frame.x, tip)
-	b.body.transform = Transform3D(frame, b.place * (Planet.WATER_LEVEL + height))
+	b.body.transform = Transform3D(frame, b.place * (_planet.water_level + height))
