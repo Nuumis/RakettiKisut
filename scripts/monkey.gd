@@ -10,6 +10,7 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Voices := preload("res://scripts/voices.gd")
 
 ## Each coat: [fur, face and tummy].
 const COATS := [
@@ -27,6 +28,8 @@ var pose := "sit"
 ## True makes it turn its head toward `watch_point` (a point in the world).
 var watching := false
 var watch_point := Vector3.ZERO
+## Whose voice it has (voices.gd).
+var voice := "Apina"
 ## A racer leans its head into the turns.
 var lean := 0.0
 
@@ -55,6 +58,11 @@ func _ready() -> void:
 
 ## A few words over its head.
 func say(text: String, seconds := 1.6) -> void:
+	var words := Voices.find(voice, text)
+	var camera := get_viewport().get_camera_3d()
+	if words != null and camera != null:
+		# Each has its own voice, a little higher or lower than the others.
+		Sfx.call_out(self, words, camera.global_position.distance_to(global_position), Voices.pitch(voice) * (0.92 + 0.04 * (get_instance_id() / 64 % 5)))
 	_bubble.text = text
 	_bubble.visible = true
 	_say_left = seconds

@@ -14,6 +14,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Critter := preload("res://scripts/critter.gd")
+const Voices := preload("res://scripts/voices.gd")
 
 ## How far the cat walks during one full swing of its legs, in metres.
 const STRIDE := 0.36
@@ -68,6 +69,8 @@ var ears: Array = []
 var stripes: Array = []
 ## Big blotches on the back, one colour pair for each (up to three).
 var patches: Array = []
+## Whose voice it has when it says something (voices.gd).
+var voice := "Kissa"
 ## True gives golden eyes that shine in the dark (and show up on dark fur);
 ## false gives plain dark eyes.
 var eyes_shine := false
@@ -219,6 +222,11 @@ func _leg(parent: Node3D, at: Vector3, coat: Material, paw: Material) -> Node3D:
 ## Shows `text` in a speech bubble above the cat for `seconds`, with a little
 ## lift of the head and a happy tail. Saying something new replaces the bubble.
 func say(text: String, seconds := 1.8) -> void:
+	var words := Voices.find(voice, text)
+	var camera := get_viewport().get_camera_3d()
+	if words != null and camera != null:
+		# Each has its own voice, a little higher or lower than the others.
+		Sfx.call_out(self, words, camera.global_position.distance_to(global_position), Voices.pitch(voice) * (0.92 + 0.04 * (get_instance_id() / 64 % 5)))
 	_bubble.text = text
 	_bubble.visible = true
 	_say_left = seconds

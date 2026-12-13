@@ -60,6 +60,7 @@ func _ready() -> void:
 		var k := Kitty.new()
 		var coat: Array = world.COATS[i % world.COATS.size()]
 		k.body = WalkingCat.new()
+		k.body.voice = "Marskissa"
 		k.body.fur = coat[0]
 		k.body.belly = coat[1]
 		k.body.feelers = true

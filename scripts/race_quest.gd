@@ -77,7 +77,7 @@ func _talk_to_lumi() -> void:
 	match step():
 		STEP.START, STEP.RACE:
 			say("Lumi", ["Miau! Tämä on loputon kelkkamäki!", "Nyt on kisa! Aja hyppyreihin ja lennä renkaiden läpi.",
-					"Kun olet mennyt %d renkaan läpi ennen kuin aika loppuu, voitat!" % WANTED, "Hyppää kelkkaan, niin kello alkaa."]
+					"Kun olet mennyt %d renkaan läpi ennen kuin aika loppuu, voitat!" % WANTED, "Hyppää kelkkaan, niin kello alkaa käydä."]
 					if step() == STEP.START else
 					["Aja hyppyreihin ja lennä renkaiden läpi!", "Tähdet näyttävät tien hyppyreille. Aikaa on %d sekuntia." % int(time_allowed())],
 					func() -> void: go_to(STEP.RACE))

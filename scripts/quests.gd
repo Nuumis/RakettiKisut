@@ -258,7 +258,7 @@ func has_landed(number: int) -> void:
 		Game.extra["visited"] = found
 		var land = world.space.lands[number - 1]
 		# "Sieniplaneetta" -> "Sieniplaneetan"
-		var title: String = land.title_found if land.title_found != "" else land.title.trim_suffix("ta") + "n"
+		var title: String = land.title_found if land.title_found != "" else land.title.trim_suffix("ta") + "an"
 		Sfx.play("catch")
 		if _all_found():
 			Game.toast.emit("Perillä! Nyt olet löytänyt kaikki planeetat!")

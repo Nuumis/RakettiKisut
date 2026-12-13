@@ -6,35 +6,66 @@
     python voices/make_voices.py --voice Raketti=Bill    another voice for somebody: fetches all their lines again
     python voices/make_voices.py --again Raketti         the same voice, but a new try
 
-What is said, and the names of the files, are in scripts/voices.gd. The key of
+Everything that is said is in voices/lines.txt. The key of
 the ElevenLabs account is asked for when it is needed. It is never written into
 the game or its folder.
 """
 import argparse
+import concurrent.futures
 import getpass
+import hashlib
 import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 GAME = HERE.parent
-TABLE = GAME / "scripts" / "voices.gd"
+TABLE = HERE / "lines.txt"
 CHOICES = HERE / "voices.json"  # the voices picked with --voice
 KEY_FILE = pathlib.Path.home() / ".elevenlabs_api_key"
 SERVER = "https://api.elevenlabs.io"
 MODEL = "eleven_v4"
 
 # Who sounds like what: the first of these names that the account has is used.
-# (On a free plan only ElevenLabs' own ready-made voices can be used from a script.)
+# (On a free plan only ElevenLabs' own ready-made voices can be used from a script.
+# How high each voice is played is in scripts/voices.gd.)
 VOICES = {
-    "Raketti": ["Brian", "Bill", "Adam", "George"],  # the narrator: deep and calm
-    "Mirri": ["Aurora", "Jessica", "Laura"],
+    "Kertoja": ["Brian"],  # the narrator: deep and calm
+    "Raketti": ["Brian", "Bill", "Adam", "George"],
+    "Mirri": ["Jessica", "Laura"],
+    "Nöpö": ["Will"],
+    "Unikki": ["River"],  # sleepy
+    "Nelli": ["Lily"],  # the seal
+    "Momo": ["Jessica"],  # the fawn, and its parents
+    "Yuki": ["Sarah"],
+    "Kaede": ["George"],
+    "Kiki": ["Liam"],  # the monkeys
+    "Mamma Manka": ["Matilda"],
+    "Bipsu": ["Chris"],  # the cats of Mars
+    "Verso": ["Alice"],
+    "Helmi": ["Bella"],  # the snail
+    "Lumi": ["Laura"],
+    "Viima": ["Bill"],  # the old penguin who runs the factory
+    "Kippari": ["Callum"],  # the sea captain
+    "Kioski": ["Eric"],
+    "Yökioski": ["River"],
+    "Tavarakauppa": ["Roger"],
+    "Sienikioski": ["Bella"],
+    "Mars-kioski": ["Will"],
+    "Banaanibaari": ["Charlie"],
+    "Vaatekauppa": ["Sarah"],
+    "Kissa": ["Laura"],  # those who call out: cats on sleds and in boats
+    "Marskissa": ["Jessica"],
+    "Pikku-Piip": ["Jessica"],
+    "Pikku-Uu": ["Jessica"],
+    "Apina": ["Liam"],
 }
 
 
@@ -43,25 +74,35 @@ def stop(message):
     sys.exit(1)
 
 
+def file_name(words):
+    """"Aiotko korjata raketin? Ihanaa!" -> "aiotko_korjata_raketin_ihanaa" (as in scripts/voices.gd)."""
+    plain = words.lower().replace("ä", "a").replace("ö", "o").replace("å", "a").replace("#", "x")
+    name = re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
+    if len(name) > 44:
+        name = name[:44].removesuffix("_") + "_" + hashlib.md5(name.encode()).hexdigest()[:4]
+    return name
+
+
 def read_lines():
-    """{who: {what is said: file name}}, from scripts/voices.gd."""
-    text = TABLE.read_text(encoding="utf-8")
-    body = text[text.index("const LINES := {"):]
-    body = body[:body.index("\n}")]
+    """{who: {what is said: file}}, from lines.txt."""
     lines, who = {}, None
-    for row in body.splitlines():
-        person = re.match(r'^\t"([^"]+)": \{\s*$', row)
-        said = re.match(r'^\t\t"((?:[^"\\]|\\.)*)": "([a-z0-9_]+)",\s*$', row)
-        if person:
-            who = person.group(1)
+    for row in TABLE.read_text(encoding="utf-8").splitlines():
+        row = row.strip()
+        if not row or row.startswith("# "):
+            continue
+        if row.startswith("["):
+            who = row.strip("[]")
             lines[who] = {}
-        elif said and who:
-            lines[who][said.group(1).replace('\\"', '"')] = said.group(2)
+            continue
+        written, _, said = row.partition(" => ")
+        lines[who][HERE / file_name(who) / (file_name(written) + ".mp3")] = said or written
     return lines
 
 
-def has_recording(name):
-    return any((HERE / (name + ending)).exists() for ending in (".mp3", ".ogg", ".wav"))
+def only_the_key(pasted):
+    """The key out of what was pasted, also if it was pasted twice in a row."""
+    found = re.search(r"sk_[0-9a-f]{20,}", pasted) or re.search(r"sk_[0-9A-Za-z]+", pasted)
+    return found.group(0) if found else re.sub(r"[^!-~]", "", pasted)
 
 
 def get_key():
@@ -69,14 +110,13 @@ def get_key():
     if key:
         return key
     if KEY_FILE.exists():
-        return KEY_FILE.read_text(encoding="utf-8").strip()
+        return only_the_key(KEY_FILE.read_text(encoding="utf-8"))
     if not sys.stdin.isatty():
         stop("There is no ElevenLabs key yet. Run this in a terminal window, and it asks for one.")
     print("Paste the key of your ElevenLabs account and press Enter. (It does not show while you paste.)")
     key = getpass.getpass("Key: ")
     # (Pasting can bring invisible characters with it.)
-    found = re.search(r"sk_[0-9A-Za-z]+", key)
-    key = found.group(0) if found else re.sub(r"[^!-~]", "", key)
+    key = only_the_key(key)
     if not key:
         stop("No key was given, so nothing was fetched.")
     print("Keep the key on this computer, so that it is not asked for again?")
@@ -86,7 +126,7 @@ def get_key():
     return key
 
 
-def ask(server, key, path, body=None):
+def ask(server, key, path, body=None, tries=6):
     request = urllib.request.Request(server + path, method="POST" if body is not None else "GET")
     request.add_header("xi-api-key", key)
     data = None
@@ -97,6 +137,9 @@ def ask(server, key, path, body=None):
         with urllib.request.urlopen(request, data, timeout=90) as answer:
             return answer.read()
     except urllib.error.HTTPError as error:
+        if error.code in (429, 500, 502, 503) and tries > 0:  # busy: wait a moment
+            time.sleep(4)
+            return ask(server, key, path, body, tries - 1)
         said = error.read().decode("utf-8", "replace")
         try:
             detail = json.loads(said).get("detail", said)
@@ -134,10 +177,11 @@ def find_voice(voices, names):
 
 
 def fetch(server, key, voice, text, goal):
-    sound = ask(server, key, f"/v1/text-to-speech/{urllib.parse.quote(voice['voice_id'])}?output_format=mp3_44100_64",
+    sound = ask(server, key, f"/v1/text-to-speech/{urllib.parse.quote(voice['voice_id'])}?output_format=mp3_24000_48",
                 {"text": text, "model_id": MODEL, "language_code": "fi"})
     if len(sound) < 1000 or not (sound[:3] == b"ID3" or (sound[0] == 0xFF and sound[1] & 0xE0 == 0xE0)):
         stop(f"What came for \"{text}\" is not a recording, so it was not saved.")
+    goal.parent.mkdir(exist_ok=True)
     part = goal.with_suffix(".part")
     part.write_bytes(sound)
     part.replace(goal)
@@ -186,8 +230,8 @@ def main():
         if who not in lines:
             stop(f"Nobody called {who} has lines. There are: {', '.join(lines)}")
 
-    wanted = [(who, text, name) for who in lines for text, name in lines[who].items()
-              if who in again or not has_recording(name)]
+    wanted = [(who, text, goal) for who in lines for goal, text in lines[who].items()
+              if who in again or not goal.exists()]
     if given.list or wanted:
         key = get_key()
         voices = all_voices(server, key)
@@ -202,9 +246,21 @@ def main():
                 stop(f"None of the voices for {who} is in this account. See what there is with --list,"
                      f"\nand choose one with --voice {who}=NAME")
         print(f"{len(wanted)} lines, {sum(len(text) for _, text, _ in wanted)} characters.")
-        for who, text, name in wanted:
-            print(f"  {who} ({used[who]['name']}): {text}")
-            fetch(server, key, used[who], text, HERE / (name + ".mp3"))
+        for who in used:
+            print(f"  {who}: {used[who]['name']}")
+        done = 0
+        with concurrent.futures.ThreadPoolExecutor(2) as helpers:
+            jobs = [helpers.submit(fetch, server, key, used[who], text, goal) for who, text, goal in wanted]
+            try:
+                for job in concurrent.futures.as_completed(jobs):
+                    job.result()
+                    done += 1
+                    if done % 25 == 0:
+                        print(f"  {done} / {len(wanted)}", flush=True)
+            except SystemExit:
+                print(f"{done} of {len(wanted)} were recorded. Run this again to go on from there.")
+                helpers.shutdown(cancel_futures=True)
+                raise
         if given.voice:
             CHOICES.write_text(json.dumps(picked, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print("The recordings are in the folder voices.")

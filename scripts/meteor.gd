@@ -103,7 +103,7 @@ func hit_by_dart(_point: Vector3) -> void:
 	if _lies_at == Vector3.ZERO:
 		_lies_at = world.night(world.METEOR_CRASH_AT)
 	Sfx.play("land", 2.0, 1.4)
-	Game.toast.emit("Osui! Meteori putoaa!")
+	Game.toast.emit("Osuma! Nyt meteori putoaa!")
 
 
 ## Where it is in its circle at `angle`, as a place on the planet.

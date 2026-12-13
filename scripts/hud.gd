@@ -48,6 +48,7 @@ var _toast_tween: Tween
 
 ## The open shop window or pause menu, if there is one.
 var _window: Control
+var _greeting: AudioStream  # what the shopkeeper says when the shop opens
 var _window_kind := ""
 var _shop_kind := ""
 var _tab := 0
@@ -170,6 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Shows a message at the top of the screen. Longer messages stay up longer,
 ## at a pace a child who is still learning to read can keep up with.
 func show_toast(text: String) -> void:
+	_narrate(text)
 	_toast.text = text
 	_toast_box.visible = true
 	_toast_box.modulate.a = 1.0
@@ -179,6 +181,20 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_interval(clampf(0.14 * text.length(), 2.6, 9.0))
 	_toast_tween.tween_property(_toast_box, "modulate:a", 0.0, 0.5)
 	_toast_tween.tween_callback(_toast_box.hide)
+
+
+## Reads a message aloud, unless somebody is talking to her just then. `at_once`
+## cuts off the message before it, for words that must come on time.
+func _narrate(text: String, at_once := false) -> void:
+	if _talk_box.visible:
+		return
+	var words := Voices.find(Voices.NARRATOR, text)
+	if words == null:
+		return
+	if at_once:
+		Sfx.speak(words)
+	else:
+		Sfx.speak_next(words)
 
 
 ## The clock of the sled race and what she has got so far, at the top of the
@@ -191,6 +207,7 @@ func show_race(text: String, hurry := false) -> void:
 
 ## Big letters in the middle of the screen for a moment: 3, 2, 1, NYT!
 func show_big(text: String) -> void:
+	_narrate(text, true)
 	_big.text = text
 	_big.visible = true
 	_big.modulate.a = 1.0
@@ -251,7 +268,7 @@ func _next_line() -> void:
 	_talk_text.text = _talk_lines.pop_front()
 	var words := Voices.find(_talk_name.text, _talk_text.text)
 	if words != null:
-		Sfx.speak(words)
+		Sfx.speak(words, Voices.pitch(_talk_name.text))
 	else:
 		Sfx.play("blip", -6.0, randf_range(0.9, 1.15))
 
@@ -337,6 +354,10 @@ func open_shop(kind: String) -> void:
 	_open_window("shop")
 	_fill_shop(-1)
 	Sfx.play("open")
+	var keeper: String = Items.SHOPS[kind]["title"]
+	_greeting = Voices.find(keeper, Items.SHOPS[kind]["greeting"])
+	if _greeting != null:
+		Sfx.speak(_greeting, Voices.pitch(keeper))
 
 
 func open_pause() -> void:
@@ -361,6 +382,7 @@ func open_pause() -> void:
 		get_tree().paused = false
 		Game.set_ui_open(false)
 		Game.slot = -1
+		Sfx.hush()
 		get_tree().reload_current_scene())
 	_music_button = _button(_music_label(), Sfx.toggle_music)
 	# All on one line, so that the menu is not too high for the screen.
@@ -618,6 +640,8 @@ func _choices(ids: Array, title: Callable, in_a_row: int) -> Dictionary:
 func close_window() -> void:
 	if _window == null:
 		return
+	Sfx.cut_short(_greeting)
+	_greeting = null
 	_window.queue_free()
 	_window = null
 	_list = null

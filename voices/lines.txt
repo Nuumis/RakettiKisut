@@ -1,0 +1,601 @@
+# What is said aloud in RakettiKisut, and by whom. [Name] starts a speaker; then one line of the
+# game on each row, exactly as it is in the code. After => stands what is said, where that is not
+# the same as what is written. # stands for any number. make_voices.py records what is new here.
+# What is left unsaid on purpose is listed as QUIET in scripts/voices.gd.
+
+[Raketti]
+Vanha raketti on rikki.
+Siitä puuttuu moottori ja ikkuna, ja taikakivi, joka saa sen lentämään.
+Ehkä kissat tietävät, mistä osia saa?
+Vielä puuttuu: moottori, ikkuna, taikakivi.
+Vielä puuttuu: taikakivi.
+Vielä puuttuu: moottori, ikkuna.
+Vielä puuttuu: moottori, taikakivi.
+Vielä puuttuu: ikkuna, taikakivi.
+Vielä puuttuu: moottori.
+Vielä puuttuu: ikkuna.
+
+[Mirri]
+Aiotko korjata raketin? Ihanaa!
+Minulla on raketin moottori ja ikkuna.
+Saat ne, jos tuot minulle kaksi kalaa.
+Mikä tahansa kala kelpaa!
+Hei! Oletko käynyt katsomassa vanhaa rakettia?
+Se on ollut rikki niin kauan kuin muistan.
+Kaksi kalaa! Nam, kiitos paljon!
+Tässä ovat raketin moottori ja ikkuna. Vie ne raketille!
+Taikakivestä tietää Unikki. Unikki asuu yökylässä.
+Tarvitset ongen. Sen saa tavarakaupasta.
+Sitten voit kalastaa vaikka tässä lammessa!
+Vielä yksi kala!
+Toisitko kaksi kalaa?
+Lammessa ja joessa on paljon kaloja.
+Miau! Raketti on korjattu!
+Lennä toiselle planeetalle ja kerro, millaista siellä on!
+Miau! Olet käynyt jokaisella planeetalla!
+Olet oikea avaruuden tutkija!
+Miau! Sinä lensit raketilla!
+Rengasplaneetan renkaalla voi laskea mäkeä,
+Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!
+Sakuraplaneetalla on kuulemma hohtavia peuroja,
+ja Marsissa asuu vihreitä kissoja!
+Viidakkoplaneetalla voi ajaa kilpaa apinoiden kanssa!
+Joka planeetalla joku kaipaa apuasi!
+Miau! Toivottavasti raketti lentää pian!
+
+[Nöpö]
+Mrrau! Korjaatko rakettia?
+Mirri lammen luona osaa auttaa!
+Mrrau! Sinulla on raketin osia!
+Vie ne raketille!
+Unikki asuu yökylässä.
+Mene junalla planeetan toiselle puolelle!
+Mrrau! Kivaa päivää!
+Metsissä kasvaa kantarelleja. Nam!
+
+[Unikki]
+Haukotus... En saa nukuttua. => Haaaah... En saa nukuttua.
+Joka yö meteori jyrisee taivaalla. Se pitää niin kovaa ääntä!
+Sinullahan on lelupyssy!
+Saat tämän lelupyssyn! Se ampuu pehmeitä nuolia.
+Jos ammut meteorin alas, saan vihdoin nukkua.
+Ammu meteori alas, niin saan nukkua.
+Ihanan hiljaista! Kiitos. Nyt nukun...
+Zzz... => Hrrr... püüh... Hrrr... püüh...
+Osuit! Nyt on ihanan hiljaista. Kiitos!
+Meteorin luona hohtaa jotain. Käy katsomassa!
+Kuuletko? Meteori jyrisee taas.
+Valitse lelupyssy, katso meteoria ja ammu!
+Zzz... miau... zzz... => Hrrr... miau... Hrrr...
+
+[Nelli]
+Hei! Minä olen Nelli. Voitko auttaa?
+Kalat ovat jääneet kiinni isoihin kupliin merellä!
+Tässä on surffilauta. Aja sillä kupliin, niin ne puhkeavat.
+Aallot vievät sinua eteenpäin. Vapauta 10 kalaa! => Aallot vievät sinua eteenpäin. Vapauta kymmenen kalaa!
+Kaikki kalat uivat taas vapaina. Kiitos!
+Maalasin lautaasi tähden. Nyt se on vielä nopeampi!
+Kuplia on vielä merellä. Olet vapauttanut yhden kalan.
+Kuplia on vielä merellä. Olet vapauttanut 0 kalaa. => Kuplia on vielä merellä. Kalat odottavat sinua!
+Kuplia on vielä merellä. Olet vapauttanut 2 kalaa. => Kuplia on vielä merellä. Olet vapauttanut kaksi kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 3 kalaa. => Kuplia on vielä merellä. Olet vapauttanut kolme kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 4 kalaa. => Kuplia on vielä merellä. Olet vapauttanut neljä kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 5 kalaa. => Kuplia on vielä merellä. Olet vapauttanut viisi kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 6 kalaa. => Kuplia on vielä merellä. Olet vapauttanut kuusi kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 7 kalaa. => Kuplia on vielä merellä. Olet vapauttanut seitsemän kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 8 kalaa. => Kuplia on vielä merellä. Olet vapauttanut kahdeksan kalaa.
+Kuplia on vielä merellä. Olet vapauttanut 9 kalaa. => Kuplia on vielä merellä. Olet vapauttanut yhdeksän kalaa.
+Lauta tulee luoksesi, kun uit ja painat neliötä.
+Hienoa surffausta!
+Uusia kuplia tulee aina lisää. Jokaisesta saa kolikon.
+
+[Momo]
+Nyyh... En löydä äitiä ja isää.
+Juoksin terälehtien perään ja eksyin.
+Viethän minut kotiin? He odottavat suurimman puun luona.
+Kivilyhdyt näyttävät tien!
+Minä tulen ihan perässäsi!
+Seurataan kivilyhtyjä.
+Kiitos, kun toit minut kotiin!
+Sinulla on yhtä hienot sarvet kuin isällä!
+Äidillä on sinulle jotain!
+
+[Yuki]
+Voi, pikku Momomme on kadonnut metsään...
+Oletko nähnyt häntä? Hän on pieni ja ruskea.
+Momo! Sinä toit hänet kotiin. Kiitos!
+Tässä, saat meiltä hohtavat sarvet.
+Nyt olet yksi meistä!
+
+[Kaede]
+Metsä hohtaa, kun sinä kuljet täällä.
+Tule käymään milloin vain!
+
+[Kiki]
+Uu-uu-aa! Minä olen Kiki. Tervetuloa viidakkoon!
+Tämä rata kiertää koko planeetan. Se ei lopu koskaan!
+Saat lainata crossipyörää. Kerää radalta 10 banaania! => Saat lainata krossipyörää. Kerää radalta kymmenen banaania!
+Pyörä odottaa tuossa radan vieressä.
+10 banaania! Nam nam, sinä ajat hienosti! => Kymmenen banaania! Nam nam, sinä ajat hienosti!
+Nyt kisataan! Kaksi kierrosta minun ystäviäni vastaan.
+Paikoillanne...
+Hyppää pyörän kyytiin ja aja banaaneja päin!
+Sinulla on nyt 0. Tarvitsen 10 banaania. => Tarvitsen kymmenen banaania.
+Sinulla on nyt 1. Tarvitsen 10 banaania. => Sinulla on nyt yksi. Tarvitsen kymmenen banaania.
+Sinulla on nyt 2. Tarvitsen 10 banaania. => Sinulla on nyt kaksi. Tarvitsen kymmenen banaania.
+Sinulla on nyt 3. Tarvitsen 10 banaania. => Sinulla on nyt kolme. Tarvitsen kymmenen banaania.
+Sinulla on nyt 4. Tarvitsen 10 banaania. => Sinulla on nyt neljä. Tarvitsen kymmenen banaania.
+Sinulla on nyt 5. Tarvitsen 10 banaania. => Sinulla on nyt viisi. Tarvitsen kymmenen banaania.
+Sinulla on nyt 6. Tarvitsen 10 banaania. => Sinulla on nyt kuusi. Tarvitsen kymmenen banaania.
+Sinulla on nyt 7. Tarvitsen 10 banaania. => Sinulla on nyt seitsemän. Tarvitsen kymmenen banaania.
+Sinulla on nyt 8. Tarvitsen 10 banaania. => Sinulla on nyt kahdeksan. Tarvitsen kymmenen banaania.
+Sinulla on nyt 9. Tarvitsen 10 banaania. => Sinulla on nyt yhdeksän. Tarvitsen kymmenen banaania.
+Uusi kisa! Kaksi kierrosta.
+Paina eteenpäin, niin pääset kovempaa. Keltaiset nuolet antavat vauhtia!
+Apua! Pikku-Uu kiipesi vanhan temppelin huipulle.
+Haetko vauvan alas ja viet hänet Mamma Mankalle?
+Uu-aa, uusi kisa! Kaksi kierrosta.
+Hieno ajo! Sinä olit 2. maalissa. => Hieno ajo! Sinä olit toinen maalissa.
+Hieno ajo! Sinä olit 3. maalissa. => Hieno ajo! Sinä olit kolmas maalissa.
+Hieno ajo! Sinä olit 4. maalissa. => Hieno ajo! Sinä olit neljäs maalissa.
+Hieno ajo! Sinä olit 5. maalissa. => Hieno ajo! Sinä olit viides maalissa.
+Hieno ajo! Sinä olit 6. maalissa. => Hieno ajo! Sinä olit kuudes maalissa.
+Ensi kerralla voitat! Juttele minulle, niin kisataan uudestaan.
+Uu-uu-aa! Sinä voitit!
+Palkinto on kisakypärä, jossa on kissankorvat!
+Mutta voi ei! Pikku-Uu on kiivennyt vanhan temppelin huipulle.
+
+[Mamma Manka]
+Hei kultaseni! Minä olen Mamma Manka.
+Minun vauvani Pikku-Uu kiipeilee aina jossain.
+Kiki järjestää kisoja radan vieressä. Käy katsomassa!
+Pikku-Uu! Siinähän sinä olet! Kiitos, kiitos!
+Voi, hän ei halua päästää sinusta irti.
+Pikku-Uu saa lähteä seikkailemaan sinun kanssasi. Pidä hänestä hyvää huolta!
+Rakettireppusi odottaa kotona naulakossa. Siellä voit vaihtaa!
+Voi voi! Pikku-Uu kiipesi vanhan temppelin huipulle.
+Nyt hän ei uskalla tulla alas. Haetko hänet?
+Kiipeä temppelin isoja portaita ylös!
+Miten Pikku-Uu voi? Onko hän ollut kiltti?
+Tulkaa käymään useasti, kultaseni!
+
+[Bipsu]
+Miau-piip! Minä olen Bipsu, Marsin mekaanikko.
+Voi ei! Mönkijästäni irtosi kaikki neljä rengasta.
+Ne vierivät ympäri Marsia! Löydätkö ne?
+Täällä hypätään tosi korkealle. Kokeile!
+Kaikki neljä rengasta! Miau-piip, kiitos!
+Nyt mönkijä kulkee taas. Saat sen kaukosäätimen!
+Valitse kaukosäädin L1- ja R1-napeilla ja paina kolmiota. => Valitse kaukosäädin ylänapeilla, ja paina kolmiota.
+Silloin mönkijä tulee luoksesi, joka planeetalla!
+Yksi rengas vieri isoon kraateriin ja yksi kivikaaren alle.
+Yksi jäi korkean kivitornin päälle. Hypi kiveltä kivelle!
+Ja neljäs on Pikku-Piipillä. Se leikkii piilosta!
+Hienoa! Sinulla on 1 rengas. => Hienoa! Sinulla on yksi rengas.
+Hienoa! Sinulla on 2 rengasta. => Hienoa! Sinulla on kaksi rengasta.
+Hienoa! Sinulla on 3 rengasta. => Hienoa! Sinulla on kolme rengasta.
+Yksi rengas on Pikku-Piipillä. Se leikkii piilosta!
+Seuraa nuolta, niin löydät loputkin!
+Seuraa nuolta, niin löydät viimeisenkin!
+Miten mönkijä kulkee?
+Se osaa hypätä, ja se kelluu vedessä!
+Miau-piip! Mönkijä on sinun.
+Valitse kaukosäädin ja paina kolmiota, niin se tulee!
+
+[Verso]
+Miau-piip... Kasvihuoneessani on ihan pimeää.
+Auta ensin Bipsua, sitten kerron lisää!
+Miau-piip! Minä olen Verso, Marsin puutarhuri.
+Kasvihuoneessani on pimeää, ja kasvit nukkuvat.
+Taivaalta putosi viisi hohtokiveä, jokainen omaan kraateriinsa.
+Haetko ne? Mönkijällä se käy nopeasti!
+Viisi hohtokiveä! Oi, miten ne loistavat!
+Katso, mitä nyt tapahtuu...
+Sinulla on 0 hohtokiveä. Tarvitsen viisi. => Tarvitsen viisi hohtokiveä.
+Sinulla on 1 hohtokivi. Tarvitsen viisi. => Sinulla on yksi hohtokivi. Tarvitsen viisi.
+Sinulla on 2 hohtokiveä. Tarvitsen viisi. => Sinulla on kaksi hohtokiveä. Tarvitsen viisi.
+Sinulla on 3 hohtokiveä. Tarvitsen viisi. => Sinulla on kolme hohtokiveä. Tarvitsen viisi.
+Sinulla on 4 hohtokiveä. Tarvitsen viisi. => Sinulla on neljä hohtokiveä. Tarvitsen viisi.
+Katso kraaterien pohjalta! Osa on Marsin pimeällä puolella.
+Kasvit heräsivät, ja Marsin mansikat kypsyvät!
+Kiitos sinulle. Tule katsomaan sisälle!
+
+[Helmi]
+Hei! Minä olen Helmi.
+Haluaisin leipoa hohtomarjapiirakan.
+Mutta hohtomarjat kasvavat jättisienten päällä, enkä minä ylety sinne!
+Tuosta kioskista saa rakettirepun. Sillä pääsee ylös!
+Sinulla on rakettireppu! Haetko minulle 6 hohtomarjaa jättisienten päältä? => Sinulla on rakettireppu! Haetko minulle kuusi hohtomarjaa jättisienten päältä?
+Kioskista saa rakettirepun.
+Kioski ostaa kaloja ja sieniä, jos tarvitset kolikoita.
+Ihania hohtomarjoja! Kiitos!
+Saat minulta isommat tankit rakettireppuun.
+Nyt jaksat lentää pidempään!
+Sinulla on 0 hohtomarjaa. Tarvitsen 6. => Tarvitsen kuusi hohtomarjaa.
+Sinulla on 1 hohtomarja. Tarvitsen 6. => Sinulla on yksi hohtomarja. Tarvitsen kuusi.
+Sinulla on 2 hohtomarjaa. Tarvitsen 6. => Sinulla on kaksi hohtomarjaa. Tarvitsen kuusi.
+Sinulla on 3 hohtomarjaa. Tarvitsen 6. => Sinulla on kolme hohtomarjaa. Tarvitsen kuusi.
+Sinulla on 4 hohtomarjaa. Tarvitsen 6. => Sinulla on neljä hohtomarjaa. Tarvitsen kuusi.
+Sinulla on 5 hohtomarjaa. Tarvitsen 6. => Sinulla on viisi hohtomarjaa. Tarvitsen kuusi.
+Hyppää ja pidä hyppynappi pohjassa, niin lennät!
+Mmm, piirakka tuoksuu hyvältä!
+Kiitos, että autoit minua!
+
+[Lumi]
+Miau! Tämä on loputon kelkkamäki!
+Nyt on kisa! Aja hyppyreihin ja lennä renkaiden läpi.
+Kun olet mennyt 6 renkaan läpi ennen kuin aika loppuu, voitat! => Kun olet mennyt kuuden renkaan läpi ennen kuin aika loppuu, voitat!
+Hyppää kelkkaan, niin kello alkaa käydä.
+Aja hyppyreihin ja lennä renkaiden läpi!
+Tähdet näyttävät tien hyppyreille. Aikaa on 60 sekuntia. => Tähdet näyttävät tien hyppyreille. Aikaa on kuusikymmentä sekuntia.
+Tähdet näyttävät tien hyppyreille. Aikaa on 75 sekuntia. => Tähdet näyttävät tien hyppyreille. Aikaa on seitsemänkymmentäviisi sekuntia.
+Tähdet näyttävät tien hyppyreille. Aikaa on 90 sekuntia. => Tähdet näyttävät tien hyppyreille. Aikaa on yhdeksänkymmentä sekuntia.
+Tähdet näyttävät tien hyppyreille. Aikaa on 120 sekuntia. => Tähdet näyttävät tien hyppyreille. Aikaa on satakaksikymmentä sekuntia.
+Tähdet näyttävät tien hyppyreille. Aikaa on 105 sekuntia. => Tähdet näyttävät tien hyppyreille. Aikaa on sataviisi sekuntia.
+Haluatko kisata uudestaan? Hyppää kelkkaan!
+Paras aikasi on # sekuntia. => Katso, tässä on paras aikasi!
+Viima odottaa lumitykkiä kelkkatehtaalla!
+Miau! Sinä voitit!
+Tässä on palkinto: lumitykki! Se ampuu lumipalloja.
+Viima-pingviini tarvitsee sitä kelkkatehtaalla. Siellä on kone, joka on aivan liian kuuma!
+Melkein! Pääsit 1 renkaan läpi. => Melkein! Pääsit yhden renkaan läpi.
+Melkein! Pääsit 2 renkaan läpi. => Melkein! Pääsit kahden renkaan läpi.
+Melkein! Pääsit 3 renkaan läpi. => Melkein! Pääsit kolmen renkaan läpi.
+Melkein! Pääsit 4 renkaan läpi. => Melkein! Pääsit neljän renkaan läpi.
+Melkein! Pääsit 5 renkaan läpi. => Melkein! Pääsit viiden renkaan läpi.
+Aika loppui kesken!
+Ensi kerralla saat lisää aikaa. Hyppää kelkkaan ja yritä uudestaan!
+Seuraa tähtiä, ne vievät hyppyreille! Hyppää kelkkaan ja yritä uudestaan!
+Melkein! Juttele minulle, jos haluat yrittää uudestaan.
+
+[Viima]
+Voi voi! Minä olen Viima, tehtaan johtaja.
+Kone on aivan liian kuuma, ja kelkkatehdas seisoo!
+Lumitykki auttaisi. Sellaisen saa palkinnoksi, kun voittaa Lumin kelkkakisan!
+Sinulla on lumitykki! Hienoa!
+Ammu lumipalloja kuumaan koneeseen, niin se jäähtyy.
+Valitse lumitykki L1- ja R1-napeilla, tähtää koneeseen ja ammu kolmiolla! => Valitse lumitykki ylänapeilla, tähtää koneeseen ja ammu kolmiolla!
+Kone hyrisee ja kelkkoja syntyy!
+Sinun kelkkasi on tehtaan nopein. Kiitos avusta!
+Kone on taas viileä, ja tehdas toimii!
+Laitoimme sinun kelkkaasi kultaiset jalakset. Nyt se on vielä nopeampi!
+
+[Kippari]
+Ahoi! Minä olen Kippari.
+Veneet ovat laiturissa. Ota niistä mikä tahansa!
+Merellä voi kalastaa suoraan veneestä.
+Siellä on muitakin kissoja kalassa. Käy moikkaamassa!
+Ja hylje Nelli tuolla rannalla etsii surffaajaa.
+
+[Kioski]
+Hei! Ostan kalasi ja myyn herkkuja.
+
+[Yökioski]
+Hyvää iltaa! Täältä saa limsaa ja tikkareita.
+
+[Tavarakauppa]
+Tervetuloa! Täältä saat kalastustarvikkeet.
+
+[Sienikioski]
+Hei! Katso, mitä hienoa minulla on.
+
+[Mars-kioski]
+Miau-piip! Katso, mitä minulla on!
+
+[Banaanibaari]
+Tervetuloa viidakkoon! Banaania vai limsaa?
+
+[Vaatekauppa]
+Moikka! Katso, mitä kaunista minulla on.
+
+[Kissa]
+Miau! Kala syö hyvin.
+Ahoi!
+Shh... kalat kuulevat.
+Kaunis päivä merellä!
+Mrrau! Moikka!
+Oletko nähnyt lohta?
+Kala!
+Sain sen!
+Nam!
+Jee, silakka!
+Ota silakka!
+Juhuu!
+Miauuu!
+Jee!
+Kovempaa!
+Hiii!
+Hei!
+Hups!
+Hihii!
+
+[Marskissa]
+Miau-piip!
+Piip puup miau!
+Marsissa on kaksi kuuta!
+Täällä auringonlasku on sininen!
+Hypitään yhdessä!
+Katso, minun tuntosarveni hohtavat!
+Tykkäätkö limsasta? Minä tykkään!
+Onko sinun planeettasi vihreä?
+Mrr-piip!
+Kraatereissa on kiva pyöriä!
+Piip piip!
+Tööt!
+
+[Pikku-Piip]
+Hihihi!
+Piip!
+Löysit minut!
+Sinä voitit!
+
+[Pikku-Uu]
+Uu-uu!
+Uu! Auta!
+
+[Apina]
+Uu-uu-aa!
+Juhuu!
+Viuuu!
+Banaani!
+Jee!
+Hei!
+Hups!
+Hihii!
+Uups!
+Odota!
+Vau, olet nopea!
+Uu-aa, hieno ajo!
+Saan sinut kiinni!
+
+[Kertoja]
+Tervetuloa! Osta onki tavarakaupasta.
+Tervetuloa takaisin!
+Uu-uu-aa! Tervetuloa takaisin viidakkoon!
+Miau-piip! Tervetuloa takaisin Marsiin!
+Tervetuloa takaisin Sieniplaneetalle!
+Tervetuloa takaisin Rengasplaneetalle!
+Tervetuloa takaisin sakurametsään!
+Tervetuloa takaisin Vesiplaneetalle!
+3 => Kolme!
+2 => Kaksi!
+1 => Yksi!
+4 => Neljä!
+5 => Viisi!
+6 => Kuusi!
+NYT! => Nyt!
+VOITTO! => Voitto!
+Viimeinen kierros!
+Aika loppui => Aika loppui!
+Maali! Sija 2 => Maali! Olit toinen!
+Maali! Sija 3 => Maali! Olit kolmas!
+Maali! Sija 4 => Maali! Olit neljäs!
+Maali! Sija 5 => Maali! Olit viides!
+Maali! Sija 6 => Maali! Olit kuudes!
+Perillä! Löysit Sieniplaneetan!
+Perillä! Löysit Rengasplaneetan!
+Perillä! Löysit Vesiplaneetan!
+Perillä! Löysit Sakuraplaneetan!
+Perillä! Löysit Marsin!
+Perillä! Löysit Viidakkoplaneetan!
+Perillä! Nyt olet löytänyt kaikki planeetat!
+Etsitään aukio puiden välistä…
+Etsitään tasainen paikka kraaterien välistä…
+Lennä ensin lähemmäs planeettaa!
+Polttoaine ei riitä kauemmas. Käännytään takaisin!
+Taikakivi hohtaa! Raketti on korjattu!
+Moottori ja ikkuna paikallaan!
+Sait lelupyssyn! Ammu △:lla. => Sait lelupyssyn! Ammu kolmiolla.
+Osuma! Nyt meteori putoaa!
+Meteori putosi! Siellä hohtaa jotain...
+Pieni meteori putosi. Siellä on tähtipölyä!
+Sait taikakiven! Vie se raketille.
+Tähtipölyä! Sait # kolikkoa. => Tähtipölyä! Sait kolikoita.
+Sait surffilaudan! Se odottaa rannassa.
+Sait tähtilaudan ja # kolikkoa! => Sait tähtilaudan ja kolikoita!
+Kaikki kalat ovat vapaina! Palaa Nellin luo.
+Poks! Kala on vapaa!
+Sait kissalta silakan!
+Brrrum! Rata ei lopu koskaan!
+Pidä nappia pohjassa, jos haluat lopettaa kisan.
+Mahtava voltti!
+Huh! # volttia! => Huh! Monta volttia!
+Hui, mikä hyppy!
+Kierros # valmis! => Kierros valmis!
+Hui! Pyörretuuli nosti sinut ilmaan!
+Sait hohtavat sarvet! Voit vaihtaa ne naulakolla.
+Momo löysi vanhempansa!
+Tarvitset ensin ongen!
+Odota, että koho uppoaa!
+Voi! Kala karkasi. Odota rauhassa, kun se riuhtoo.
+Hyvää yötä! Peli on tallennettu.
+Pikku-Uu tuli mukaan! Sait myös # kolikkoa. => Pikku-Uu tuli mukaan! Sait myös kolikoita.
+Hienoa! Aja lähtöportille ja juttele Kikin kanssa.
+Sait kisakypärän ja # kolikkoa! => Sait kisakypärän ja kolikoita!
+Voitit kisan! Sait # kolikkoa. => Voitit kisan! Sait kolikoita.
+Hieno kisa! Olit 2. ja sait # kolikkoa. => Hieno kisa! Olit toinen, ja sait kolikoita.
+Hieno kisa! Olit 3. ja sait # kolikkoa. => Hieno kisa! Olit kolmas, ja sait kolikoita.
+Hieno kisa! Olit 4. ja sait 1 kolikon. => Hieno kisa! Olit neljäs, ja sait kolikon.
+Hieno kisa! Olit 5. ja sait 1 kolikon. => Hieno kisa! Olit viides, ja sait kolikon.
+Hieno kisa! Olit 6. ja sait 1 kolikon. => Hieno kisa! Olit kuudes, ja sait kolikon.
+Pikku-Uu hyppäsi selkääsi! Vie hänet Mamma Mankalle.
+Sait mönkijän! Hyppää kyytiin.
+Sait hohtavan Mars-korun ja # kolikkoa! => Sait hohtavan Mars-korun ja kolikoita!
+Kaikki renkaat löytyivät! Vie ne Bipsulle.
+Löysit renkaan!
+Pikku-Piip antoi sinulle renkaan!
+Pikku-Piip antoi viimeisen renkaan! Vie renkaat Bipsulle.
+Löysit Pikku-Piipin! Se juoksi uuteen piiloon.
+Kaikki hohtokivet löytyivät! Vie ne Versolle.
+Hohtokivi!
+Kisa jäi kesken. Juttele Kikille, niin pääset uudestaan!
+Sait isommat tankit ja # kolikkoa! => Sait isommat tankit ja kolikoita!
+Hyppää ja pidä hyppynappi pohjassa, niin lennät!
+Nyt marjoja on tarpeeksi! Vie ne Helmille.
+Hohtomarja!
+Paina hyppy-nappia, niin lennät!
+Hiekkalinna on valmis!
+Jippii!
+Sinulla ei ole mitään syötävää. Kioskista saa!
+Syö taikabanaani ulkona!
+Sait kultaisen kelkan ja # kolikkoa! => Sait kultaisen kelkan ja kolikoita!
+Sait lumitykin!
+Hieno kisa! Sait # kolikkoa. => Hieno kisa! Sait kolikoita.
+Kone jäähtyi! Tehdas käynnistyy taas!
+Tsssh! Kone viilenee.
+Pallo nostaa sinut renkaalle!
+Juhuu! Ohjaa ja hyppää hyppyreistä!
+Läpi meni! Kaksi tähteä!
+Kissa söi taikabanaanin. Nyt kissoja on monta!
+Löysit kaikki tämän planeetan piilot! Sait # kolikkoa. => Löysit kaikki tämän planeetan piilot! Sait kolikoita.
+Mönkijä ei mahdu sisälle. Kutsu se ulkona!
+Nouse ensin pois kyydistä!
+Täällä ei ole tilaa mönkijälle. Kokeile vähän kauempana!
+Mene ensin ulos talosta!
+Peli tallennettu!
+Kolikot eivät riitä. Myy kaloja kioskille!
+Kolikot eivät riitä. Mene ensin kalaan!
+Sait yhden kolikon!
+Osuma! Kaverisi osui sinuun.
+Kaverisi on täällä samalla planeetalla!
+Olet kaverisi luona!
+Kaverisi lähti. Voit jatkaa yksin.
+Ostit karkin!
+Nam! Karkki oli hyvää!
+Ostit limsan!
+Limsa kuplii! Nyt hyppäät korkealle.
+Ostit tikkarin!
+Tikkari! Nyt sinä hohdat.
+Ostit taikabanaanin!
+Taikabanaani! Nyt teitä on monta!
+Ostit maton! Se on nyt kotonasi.
+Ostit valaisimen! Se on nyt kotonasi.
+Ostit kasvin! Se on nyt kotonasi.
+Ostit nojatuolin! Se on nyt kotonasi.
+Nam! Kantarelli oli hyvä.
+Nam! Paistettu kantarelli oli herkullinen!
+Hyi! Se oli valevahvero. Masua kipristää!
+Hyi! Paistettu valevahvero. Masua kipristää!
+Taikasieni! Nyt hohdat violettina.
+Ostit ongen! Mene lammelle kalaan.
+Sait ongen lahjaksi! Mene lammelle kalaan.
+Ostit kelavavan!
+Ostit kultavavan!
+Ostit lusikkauistimen!
+Ostit perhon!
+Ostit hohtouistimen!
+Ostit banaaniuistimen!
+Nam! Paistettu kala oli hyvää!
+Ostit keltaisen sadetakin!
+Ostit farkkutakin!
+Ostit vihreän toppatakin!
+Ostit pinkin toppatakin!
+Ostit ruskean nahkatakin!
+Ostit vaalean villatakin!
+Ostit violetin hupparin!
+Ostit punaisen talvitakin!
+Ostit sinivihreän tuulitakin!
+Ostit rusetin!
+Ostit punaisen pipon!
+Ostit olkihatun!
+Ostit vihreän lippiksen!
+Ostit kukkaseppeleen!
+Ostit tuntosarvet! Miau-piip!
+Ostit rakettirepun! Hyppää ja pidä hyppynappi pohjassa.
+Sait rakettirepun lahjaksi! Hyppää ja pidä hyppynappi pohjassa.
+Ostit punaisen huivin!
+Ostit vihreän huivin!
+Ostit raidallisen huivin!
+Ostit karkkihelmet!
+Ostit helminauhan!
+Ostit sydänkorun!
+Ostit tähtikorun!
+Ostit kuukorun!
+Ostit kukkakorun!
+Ostit tassukorun!
+Ostit vihreän mekon!
+Ostit keltaisen mekon!
+Ostit violetin mekon!
+Ostit vaalean mekon!
+Ostit keltaiset kumisaappaat!
+Ostit punaiset saappaat!
+Uusi kala kalakirjaan: ahven!
+Uusi kala kalakirjaan: särki!
+Uusi kala kalakirjaan: kiiski!
+Uusi kala kalakirjaan: taimen!
+Uusi kala kalakirjaan: lahna!
+Uusi kala kalakirjaan: hauki!
+Uusi kala kalakirjaan: marskala!
+Uusi kala kalakirjaan: piraija!
+Uusi kala kalakirjaan: neonkala!
+Uusi kala kalakirjaan: hohtokala!
+Uusi kala kalakirjaan: kultakala!
+Uusi kala kalakirjaan: silakka!
+Uusi kala kalakirjaan: makrilli!
+Uusi kala kalakirjaan: kampela!
+Uusi kala kalakirjaan: lohi!
+Poimit sienen: kantarelli.
+Poimit sienen: valevahvero.
+Poimit sienen: taikasieni.
+Paistettu kala on valmis!
+Paistettu kantarelli on valmis!
+Paistettu valevahvero on valmis!
+Tonttu! Se vilkuttaa sinulle.
+Kop kop! Pikkuinen hiiri kurkistaa ovesta.
+Aarrearkku! Sisällä kimaltelee.
+Pullopostia: ”Hei löytäjä! Terveisin merirosvokissa.”
+Vanha soittorasia soittaa pienen sävelen.
+Kurnau! Sammakko, jolla on kruunu!
+Etanan postilaatikko. Kirje on ollut matkalla vuoden!
+Kristalli soi, kun siihen koskee.
+Pienenpieni sienitalo. Ikkunaan syttyi valo!
+Purkillinen pikkuisia tähtiä!
+Piip puup! Pieni robotti heräsi.
+Kaukoputki! Näet kaukana hohtavan metsän.
+Joku on hukannut lapasen. Se on lämmin!
+Lumisadepallo! Sisällä sataa lunta.
+Pieni tähdenlento. Se on vielä vähän lämmin.
+Simpukka! Sisällä on helmi.
+Jonkun hieno hiekkalinna. Ravut asuvat siinä!
+”Laiva ohoi! Laiva ohoi!” sanoo papukaija.
+Vanha ankkuri. Kenen laivasta se on?
+Onnenkissa heiluttaa sinulle tassua!
+Kilin kilin! Tuulikello soi.
+Paperikurki! Se räpyttää siipiään.
+Teepannu höyryää. Kukahan sen keitti?
+Se keinuu, muttei kaadu!
+Valtava lankakerä! Joku kissa on leikkinyt sillä.
+Lippu, jossa on tassun kuva. Kissat ovat käyneet täällä!
+Piip... piip... Vanha luotain vilkuttaa sinulle!
+Avaruuskypärä! Sisällä nukkuu pikkuinen hiiri.
+Kivessä on ikivanha kissan tassunjälki!
+Rum-pum-pum! Viidakkorumpu kaikuu kauas.
+Kultainen banaani! Mikähän apina sen piilotti?
+Tutkimusmatkailijan hattu! Alla asuu sammakko.
+Ikivanha kissapatsas. Sen silmät syttyivät!
+Kop kop! Kookospähkinä, jolla on hassu naama.
+Etsitään aukea puiden välistä…
+Etsitään hyvä laskeutumispaikka…
+Täällä on vain merta! Lennetään saarelle.
+Kierros # valmis! Tähdistä # kolikkoa. => Kierros valmis! Tähdistä tuli kolikoita.
+Kierros # valmis! Tähdistä # kolikko. => Kierros valmis! Tähdistä tuli kolikko.
+Kierros # valmis! Mäki ei lopu koskaan! => Kierros valmis! Mäki ei lopu koskaan!
+Tähdistä tuli # kolikkoa! => Tähdistä tuli kolikoita!
+Tähdistä tuli # kolikko! => Tähdistä tuli kolikko!
+Sait # kolikkoa! => Sait kolikoita!
+Musiikki päällä => Musiikki päällä.
+Musiikki pois => Musiikki pois.
+Toinen peli avautuu ihan kohta!
+Toinen peli ei auennut.
+Ohjaimet vaihtuivat!
+Ostit rakettirepun! Hyppää ja pidä hyppynappi pohjassa. Pikku-Uu odottaa kotona naulakossa.
+Kaverisi on nyt sellaisessa paikassa, johon et pääse.
+Lennä ensin itse raketilla toiselle planeetalle!
+Korjaa ensin raketti ja lennä sillä!
+Kaverisi on nyt toisella planeetalla: Kotiplaneetta
+Kaverisi on nyt toisella planeetalla: Sieniplaneetta
+Kaverisi on nyt toisella planeetalla: Rengasplaneetta
+Kaverisi on nyt toisella planeetalla: Vesiplaneetta
+Kaverisi on nyt toisella planeetalla: Sakuraplaneetta
+Kaverisi on nyt toisella planeetalla: Mars
+Kaverisi on nyt toisella planeetalla: Viidakkoplaneetta

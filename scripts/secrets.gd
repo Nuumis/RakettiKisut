@@ -53,7 +53,7 @@ const THINGS := {
 	"helmet": ["Kurkista", "Avaruuskypärä! Sisällä nukkuu pikkuinen hiiri.", "blip"],
 	"paw_stone": ["Kosketa", "Kivessä on ikivanha kissan tassunjälki!", "chime"],
 	"drum": ["Rummuta", "Rum-pum-pum! Viidakkorumpu kaikuu kauas.", "drum"],
-	"gold_banana": ["Nosta", "Kultainen banaani! Kukahan apina sen piilotti?", "sparkle"],
+	"gold_banana": ["Nosta", "Kultainen banaani! Mikähän apina sen piilotti?", "sparkle"],
 	"explorer_hat": ["Kurkista", "Tutkimusmatkailijan hattu! Alla asuu sammakko.", "plop"],
 	"carved_cat": ["Kosketa", "Ikivanha kissapatsas. Sen silmät syttyivät!", "chime"],
 	"coconut": ["Koputa", "Kop kop! Kookospähkinä, jolla on hassu naama.", "blip"],

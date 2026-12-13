@@ -73,6 +73,7 @@ func _ready() -> void:
 	_hide_wheels()
 	_hide_stones()
 	_piip = WalkingCat.new()
+	_piip.voice = "Pikku-Piip"
 	for part in _coat(3):
 		_piip.set(part, _coat(3)[part])
 	_piip.scale = Vector3.ONE * 0.85

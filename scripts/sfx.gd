@@ -17,7 +17,11 @@ var music_on := true
 
 var _sounds := {}
 var _voices: Array[AudioStreamPlayer] = []
-var _speaker: AudioStreamPlayer  # what somebody says
+var _speaker: AudioStreamPlayer  # what somebody says to her, or the narrator reads
+var _callers: Array[AudioStreamPlayer] = []  # what is shouted round about
+var _next_words: AudioStream  # a message that waits for its turn
+var _calling: AudioStreamPlayer  # who called out last near her, and when
+var _called_at := 0
 var _next_voice := 0
 var _chimes: Array[AudioStreamPlayer] = []
 var _beat := 0
@@ -34,6 +38,12 @@ func _ready() -> void:
 
 	_speaker = AudioStreamPlayer.new()
 	add_child(_speaker)
+	_speaker.finished.connect(_say_next)
+	for i in 3:
+		var caller := AudioStreamPlayer.new()
+		add_child(caller)
+		caller.finished.connect(_say_next)
+		_callers.append(caller)
 
 	# Each note is [start pitch, end pitch, start time, length, loudness].
 	_sounds["blip"] = _tones([[700.0, 700.0, 0.0, 0.06, 0.3]])
@@ -97,17 +107,70 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 
 
 ## Somebody says something: one voice at a time. The music box plays more softly meanwhile.
-func speak(words: AudioStream) -> void:
+func speak(words: AudioStream, pitch := 1.0) -> void:
+	_next_words = null
 	_speaker.stream = words
+	_speaker.pitch_scale = pitch
 	_speaker.play()
 
 
+## Reads a message when what is being said has been said. If several messages
+## come meanwhile, only the newest of them is read.
+func speak_next(words: AudioStream) -> void:
+	if speaking() and _speaker.stream == words:
+		return
+	# The very end of a recording is silence, and need not be waited for.
+	var busy := speaking() and _speaker.stream.get_length() - _speaker.get_playback_position() > 0.25
+	var called_just_now := _calling != null and _calling.playing and Time.get_ticks_msec() - _called_at < 100
+	if busy or called_just_now:
+		_next_words = words
+	else:
+		speak(words)
+
+
+func _say_next() -> void:
+	if _next_words != null and not speaking():
+		speak(_next_words)
+
+
 func hush() -> void:
+	_next_words = null
 	_speaker.stop()
+
+
+## Stops these words, if they are being said. A message that waits is then read.
+func cut_short(words: AudioStream) -> void:
+	if words != null and speaking() and _speaker.stream == words:
+		_speaker.stop()
+		_say_next()
 
 
 func speaking() -> bool:
 	return _speaker.playing
+
+
+## Somebody (`who`) calls out `away` metres from the camera. It is heard over the
+## others, but softly while somebody is talking to her. Nobody talks over themselves.
+func call_out(who: Node, words: AudioStream, away: float, pitch := 1.0) -> void:
+	if away > 45.0:
+		return
+	var free: AudioStreamPlayer = null
+	for caller in _callers:
+		if caller.playing and caller.get_meta("who", 0) == who.get_instance_id():
+			free = caller
+			break
+		if free == null and not caller.playing:
+			free = caller
+	if free == null:
+		return
+	free.set_meta("who", who.get_instance_id())
+	free.stream = words
+	free.volume_db = -2.0 - 0.45 * away - (9.0 if speaking() else 0.0)
+	free.pitch_scale = pitch
+	free.play()
+	if away < 12.0:
+		_calling = free
+		_called_at = Time.get_ticks_msec()
 
 
 ## Turns the music on or off without a word.

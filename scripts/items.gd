@@ -499,7 +499,7 @@ const SHOPS := {
 	# sorted onto the racks in WARDROBE. The rack shows only what she owns.
 	"clothes": {
 		"title": "Vaatekauppa",
-		"greeting": "Moi! Katso, mitä kaunista minulla on.",
+		"greeting": "Moikka! Katso, mitä kaunista minulla on.",
 		"clothes": true,
 	},
 	"wardrobe": {

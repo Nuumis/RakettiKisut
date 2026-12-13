@@ -1,36 +1,69 @@
 extends RefCounted
-## Recorded voices for what the characters say. Each line that has a recording
-## is listed here with the name of its file in the folder `voices` (mp3, ogg or
-## wav). A line that is not listed, or whose file is missing, is shown as text
-## with a little blip, as before. So if the words of a line are changed, it is
-## silent until it has been recorded again.
-##
-## The recordings are made beforehand with voices/make_voices.py, which reads
-## this list; the game needs no internet for them.
+## The recorded voices. Everything that is said aloud is listed in
+## voices/lines.txt, and voices/make_voices.py records it beforehand; the game
+## needs no internet for it. The recording of a line is found by who says it and
+## the words: voices/mirri/aiotko_korjata_raketin_ihanaa.mp3. A line without a
+## recording is only text, as before. So if the words of a line are changed, it
+## is silent until it has been recorded again.
 
 const FOLDER := "res://voices/"
+## Reads the messages at the top of the screen.
+const NARRATOR := "Kertoja"
 
-## {who says it: {the words exactly as in the story: the file, without its ending}}
-const LINES := {
-	"Raketti": {
-		"Vanha raketti on rikki.": "raketti_01",
-		"Siitä puuttuu moottori ja ikkuna, ja taikakivi, joka saa sen lentämään.": "raketti_02",
-		"Ehkä kissat tietävät, mistä osia saa?": "raketti_03",
-		"Vielä puuttuu: moottori, ikkuna, taikakivi.": "raketti_04",
-		"Vielä puuttuu: taikakivi.": "raketti_05",
-	},
-	"Mirri": {
-		"Aiotko korjata raketin? Ihanaa!": "mirri_01",
-		"Minulla on raketin moottori ja ikkuna.": "mirri_02",
-	},
+## How high each voice is played, where not as it was recorded (1.0). Higher is
+## also a little faster: children and small animals.
+const PITCH := {
+	"Mirri": 1.04, "Nöpö": 1.1, "Nelli": 1.08, "Momo": 1.2, "Kiki": 1.1, "Bipsu": 1.14, "Verso": 1.08, "Helmi": 1.06,
+	"Lumi": 1.14, "Kippari": 0.96, "Mars-kioski": 1.14, "Banaanibaari": 1.1,
+	"Kissa": 1.16, "Marskissa": 1.26, "Pikku-Piip": 1.4, "Pikku-Uu": 1.4, "Apina": 1.2,
 }
 
+## Messages that are shown without reading them aloud: some come too often to be
+## nice to hear, and the countdown of the rocket is better without words.
+const QUIET: Array[String] = ["Sait kalan:", "Kolme...", "Kaksi...", "Yksi...", "Lähtö!", "Pehmeä lasku!"]
 
-## The recording of a line, or null if there is none.
-static func find(speaker: String, line: String) -> AudioStream:
-	var file: String = LINES.get(speaker, {}).get(line, "")
-	if file != "":
-		for ending in [".mp3", ".ogg", ".wav"]:
-			if ResourceLoader.exists(FOLDER + file + ending):
-				return load(FOLDER + file + ending) as AudioStream
+## Lines that somebody has said without a recording (for the self-test): "who: words".
+static var silent := {}
+
+static var _count_at_end: RegEx
+static var _number: RegEx
+
+
+## The recording of a line, or null if there is none. A count at the end of a
+## message ("3/10") is not read out, and other numbers may have a recording of
+## their own or one that fits them all.
+static func find(who: String, line: String) -> AudioStream:
+	if who == NARRATOR:
+		for start in QUIET:
+			if line.begins_with(start):
+				return null
+	if _number == null:
+		_number = RegEx.create_from_string("\\d+")
+		_count_at_end = RegEx.create_from_string("\\s+\\(?\\d+/\\d+\\)?$")
+	var words := _count_at_end.sub(line.strip_edges(), "")
+	for name in [file_name(words), file_name(_number.sub(words, "x", true))]:
+		var path: String = FOLDER + file_name(who) + "/" + name + ".mp3"
+		if ResourceLoader.exists(path):
+			return load(path) as AudioStream
+	silent["%s: %s" % [who, line]] = true
 	return null
+
+
+static func pitch(who: String) -> float:
+	return PITCH.get(who, 1.0)
+
+
+## "Aiotko korjata raketin? Ihanaa!" -> "aiotko_korjata_raketin_ihanaa".
+## (make_voices.py has the same.)
+static func file_name(words: String) -> String:
+	var plain := words.to_lower().replace("ä", "a").replace("ö", "o").replace("å", "a")
+	var name := ""
+	for letter in plain:
+		if (letter >= "a" and letter <= "z") or (letter >= "0" and letter <= "9"):
+			name += letter
+		elif name != "" and not name.ends_with("_"):
+			name += "_"
+	name = name.trim_suffix("_")
+	if name.length() > 44:
+		name = name.left(44).trim_suffix("_") + "_" + name.md5_text().left(4)
+	return name

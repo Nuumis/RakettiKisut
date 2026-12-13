@@ -806,22 +806,44 @@ func _selftest_story(world: Node) -> void:
 	quests.use_rocket()
 	await _finish_talk(hud)
 	_check(quests.step() == steps.MEET_MIRRI, "looking at the rocket starts the story")
-	# The lines that have a recording are heard, one at a time, and cut off when she goes on.
+	# What somebody says is heard, one line at a time, and cut off when she goes on.
 	var voices: GDScript = load("res://scripts/voices.gd")
 	quests._talk_mirri()
 	await _ticks(5)
-	_check(voices.find("Mirri", hud._talk_text.text) == null or Sfx.speaking() and Sfx._speaker.stream == voices.find("Mirri", hud._talk_text.text), "Mirri says it aloud (%.1f s)" % (Sfx._speaker.stream.get_length() if Sfx._speaker.stream != null else 0.0))
-	hud._next_line()
-	await _ticks(5)
-	_check(voices.find("Mirri", hud._talk_text.text) == null or Sfx.speaking() and Sfx._speaker.stream == voices.find("Mirri", hud._talk_text.text), "and the next line too")
-	hud._next_line()
-	await _ticks(5)
-	_check(not Sfx.speaking(), "a line without a recording is only text")
-	for who in voices.LINES:
-		for line in voices.LINES[who]:
-			if voices.find(who, line) == null:
-				print("  note  %s's line %s has no recording yet (voices/make_voices.py)" % [who, voices.LINES[who][line]])
+	for which in ["Mirri says it aloud", "and the next line too"]:
+		_check(Sfx.speaking() and Sfx._speaker.stream == voices.find("Mirri", hud._talk_text.text), which)
+		hud._next_line()
+		await _ticks(5)
+	Game.toast.emit("Tervetuloa takaisin!")
+	_check(Sfx._speaker.stream != voices.find(voices.NARRATOR, "Tervetuloa takaisin!"), "a message does not talk over her")
 	await _finish_talk(hud)
+	hud.say("Mirri", ["Testi."])
+	await _ticks(3)
+	_check(not Sfx.speaking(), "a line without a recording is only text")
+	await _finish_talk(hud)
+	Game.toast.emit("Tervetuloa takaisin!")
+	await _ticks(3)
+	Game.toast.emit("Jippii!")
+	_check(Sfx._speaker.stream == voices.find(voices.NARRATOR, "Tervetuloa takaisin!"), "a message is read to its end")
+	Sfx._speaker.stop()
+	Sfx._speaker.finished.emit()
+	_check(Sfx._speaker.stream == voices.find(voices.NARRATOR, "Jippii!"), "and then the next one")
+	Sfx.hush()
+	hud.open_shop("kiosk")
+	await _ticks(3)
+	_check(Sfx.speaking(), "a shopkeeper says hello")
+	hud.close_window()
+	_check(not Sfx.speaking(), "and stops when she leaves")
+	voices.silent.clear()
+	Game.toast.emit("Hohtokivi!  3/5")
+	await _ticks(3)
+	_check(Sfx.speaking() and voices.silent.is_empty(), "the narrator reads a message, without the count at its end")
+	Sfx.hush()
+	Game.toast.emit("Sait kalan: ahven! Myy se kioskille.")
+	Game.toast.emit("Lähtö!")
+	_check(not Sfx.speaking(), "some messages are not read aloud")
+	_check(voices.find("Lumi", "Paras aikasi on 47 sekuntia.") != null, "one recording for any number")
+	voices.silent.clear()
 	_check(quests.step() == steps.FISH, "Mirri asks for two fish")
 	Game.add("ruffe")
 	quests._talk_mirri()
@@ -3522,6 +3544,9 @@ func _selftest(world: Node) -> void:
 
 ## Says how the tests went, and quits.
 func _report() -> void:
+	# Who has said something that has no recording in the folder voices?
+	for line in load("res://scripts/voices.gd").silent:
+		print("  note  not read aloud: " + String(line).replace("\n", " / "))
 	if _fails.is_empty():
 		print("SELFTEST PASS  (%d checks)" % _checks)
 	else:

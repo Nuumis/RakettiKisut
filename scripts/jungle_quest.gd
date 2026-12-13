@@ -50,6 +50,7 @@ func _ready() -> void:
 		Build.sphere(mother, 0.028, Mat.pair(Pal.ROSE), Vector3(0.16 + cos(a) * 0.03, 0.6 + sin(a) * 0.03, -0.07), Vector3(1.0, 1.0, 0.5), 6)
 	Build.sphere(mother, 0.02, Mat.pair(Pal.YELLOW), Vector3(0.16, 0.6, -0.085), Vector3.ONE, 6)
 	_baby = _little_one("sit")
+	_baby.voice = "Pikku-Uu"
 	add_child(_baby)
 	_baby.transform = world.temple_top
 	_baby.scale = Vector3.ONE * 0.78

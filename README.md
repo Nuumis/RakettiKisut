@@ -7,7 +7,7 @@ All in-game text is in Finnish.
 ## Pelaa / Play
 
 **In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
-keyboard and mouse or a controller. Nothing to install; about 11 MB is downloaded the first time.
+keyboard and mouse or a controller. Nothing to install; about 21 MB is downloaded the first time.
 Saved games stay in that browser.
 
 **On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
@@ -128,7 +128,7 @@ high above it; and six save slots.
 
 ## For developers
 
-Everything is built from code at start-up: there are no art or sound files.
+Everything is built from code at start-up, apart from the voices: there are no other art or sound files.
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
 moved so that the next one is. `scripts/world.gd` builds the home planet, and
@@ -141,6 +141,10 @@ everything that can be bought, eaten and worn. Run the self-test with:
 ```
 godot --headless --path . --fixed-fps 60 -- --nosave --selftest
 ```
+
+Everyone speaks Finnish. The voices are AI voices, recorded beforehand with ElevenLabs: what is said, and by
+whom, is in `voices/lines.txt`, `voices/make_voices.py` records the lines that have no recording yet (with your
+own ElevenLabs key), and `scripts/voices.gd` finds them in the game. A line without a recording is only text.
 
 For two players the first copy of the game starts a second one, and they talk over UDP inside the
 computer (`twin.gd`; `friend.gd` shows the other girl). `--twintest` tests that with two real copies
