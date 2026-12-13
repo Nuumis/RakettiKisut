@@ -27,6 +27,8 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Uistimet (vaihda tai ota pois) | ristiohjain ylös | U |
 | Tauko | Options | Esc |
 
+The pause menu has *Grafiikka*: three ways to draw the world (picture book, ordinary and glowing) and the size of the pixels.
+
 Raketin lentäminen / Flying the rocket:
 
 | | Ohjain (PlayStation) | Näppäimistö |

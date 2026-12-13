@@ -74,6 +74,7 @@ void fragment() {
 		}
 	}
 
+	paint_over(v_pos, length(VERTEX), 0.6, lit, shade);
 	v_lit = lit;
 	v_shade = shade;
 	ALBEDO = vec3(1.0);
@@ -83,5 +84,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += cel_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, v_lit, v_shade, LIGHT_IS_DIRECTIONAL);
+	DIFFUSE_LIGHT += cel_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, v_lit, v_shade, LIGHT_IS_DIRECTIONAL, 0.0, 0.0);
 }

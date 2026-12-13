@@ -1,5 +1,6 @@
 extends Node
-## All sound is made here from simple tones, so the game needs no audio files.
+## All sound is made here from simple tones, so the game needs no audio files
+## (other than the recorded voices of the characters, see voices.gd).
 ## Short effects are played by name with `Sfx.play("coin")`. A quiet music box
 ## plays gentle, slowly wandering notes in the background.
 
@@ -16,6 +17,7 @@ var music_on := true
 
 var _sounds := {}
 var _voices: Array[AudioStreamPlayer] = []
+var _speaker: AudioStreamPlayer  # what somebody says
 var _next_voice := 0
 var _chimes: Array[AudioStreamPlayer] = []
 var _beat := 0
@@ -29,6 +31,9 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
+
+	_speaker = AudioStreamPlayer.new()
+	add_child(_speaker)
 
 	# Each note is [start pitch, end pitch, start time, length, loudness].
 	_sounds["blip"] = _tones([[700.0, 700.0, 0.0, 0.06, 0.3]])
@@ -91,6 +96,20 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	voice.play()
 
 
+## Somebody says something: one voice at a time. The music box plays more softly meanwhile.
+func speak(words: AudioStream) -> void:
+	_speaker.stream = words
+	_speaker.play()
+
+
+func hush() -> void:
+	_speaker.stop()
+
+
+func speaking() -> bool:
+	return _speaker.playing
+
+
 ## Turns the music on or off without a word.
 func set_music(on: bool) -> void:
 	music_on = on
@@ -121,7 +140,7 @@ func _process(delta: float) -> void:
 
 func _chime(index: int, volume_db: float) -> void:
 	var chime := _chimes[index]
-	chime.volume_db = -20.0 + volume_db
+	chime.volume_db = -20.0 + volume_db - (8.0 if speaking() else 0.0)
 	chime.play()
 
 

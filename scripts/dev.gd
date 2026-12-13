@@ -21,7 +21,9 @@ extends Node
 ##   --offscreen     keep the window off the screen (for taking pictures quietly);
 ##                   also start Godot itself with: --position 4000,3000
 ##   --shop=NAME     open a shop window: kiosk, goods or clothes; --tab=N: its rack number N
-##   --pause         open the pause menu; --lures: the lures
+##   --pause         open the pause menu; --lures: the lures; --graphics: the graphics menu
+##   --style=NAME    draw in this look (LOOKS in looks.gd); --pixels=big, middle, small or none
+##   --clean         hide the texts and menus
 ##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5),
 ##                   on Mars (6) or on the jungle planet (7) (--at=x,y then means its metres)
 ##   --height=M      start flying the rocket, this high above --at (or above its
@@ -283,6 +285,10 @@ func _run() -> void:
 			get_tree().root.find_child("Hud", true, false)._show_rack(int(_args["tab"]))
 	if _args.has("lures"):
 		get_tree().root.find_child("Hud", true, false).open_lures()
+	if _args.has("graphics"):
+		get_tree().root.find_child("Hud", true, false).open_graphics()
+	if _args.has("clean"):
+		get_tree().root.find_child("Hud", true, false).visible = false
 	if _args.has("pause"):
 		get_tree().root.find_child("Hud", true, false).open_pause()
 	if _args.has("book"):
@@ -800,7 +806,21 @@ func _selftest_story(world: Node) -> void:
 	quests.use_rocket()
 	await _finish_talk(hud)
 	_check(quests.step() == steps.MEET_MIRRI, "looking at the rocket starts the story")
+	# The lines that have a recording are heard, one at a time, and cut off when she goes on.
+	var voices: GDScript = load("res://scripts/voices.gd")
 	quests._talk_mirri()
+	await _ticks(5)
+	_check(voices.find("Mirri", hud._talk_text.text) == null or Sfx.speaking() and Sfx._speaker.stream == voices.find("Mirri", hud._talk_text.text), "Mirri says it aloud (%.1f s)" % (Sfx._speaker.stream.get_length() if Sfx._speaker.stream != null else 0.0))
+	hud._next_line()
+	await _ticks(5)
+	_check(voices.find("Mirri", hud._talk_text.text) == null or Sfx.speaking() and Sfx._speaker.stream == voices.find("Mirri", hud._talk_text.text), "and the next line too")
+	hud._next_line()
+	await _ticks(5)
+	_check(not Sfx.speaking(), "a line without a recording is only text")
+	for who in voices.LINES:
+		for line in voices.LINES[who]:
+			if voices.find(who, line) == null:
+				print("  note  %s's line %s has no recording yet (voices/make_voices.py)" % [who, voices.LINES[who][line]])
 	await _finish_talk(hud)
 	_check(quests.step() == steps.FISH, "Mirri asks for two fish")
 	Game.add("ruffe")
@@ -1440,6 +1460,11 @@ func _aim_near(space: Node, target: Node3D) -> void:
 		space.rig.pitch = minf(asin(to.normalized().dot(up)) - 0.2, space.rig.AIM_PITCH)
 		space.rig.global_basis = space.rig.global_basis.rotated(up, 0.12)
 		await _ticks(3)
+
+
+## Just the first story, with its spoken lines (--questtest=story).
+func _quest_story(space: Node) -> void:
+	await _selftest_story(space.home)
 
 
 ## Many single shots at the meteor, wherever in its circle it happens to be.
@@ -2612,6 +2637,29 @@ func _selftest_lands(world: Node) -> void:
 	await _pad(JOY_BUTTON_A)
 	_check(hud._window == null and not get_tree().paused, "one more press closes the window, and the game goes on")
 	Game.owned.clear()
+
+	# The graphics menu: every look, then the pixels, and what she chose stays.
+	var looks: Node = hud.get_parent().looks
+	hud.open_graphics()
+	await _ticks(3)
+	_check(hud._window_kind == "graphics" and get_tree().paused, "the graphics menu opens, and the game waits")
+	_check(looks.look_name == "book" and hud.get_viewport().gui_get_focus_owner() == hud._buttons[0], "it starts from the look in use, the picture book")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_check(looks.look_name == "plain" and looks._picture.material == null and not looks._brush.visible, "the controller picks the next look (%s)" % looks.look_name)
+	for button in hud._buttons.slice(0, looks.LOOKS.size()):
+		button.pressed.emit()
+		await _ticks(2)
+		_check(button.button_pressed and looks.LOOKS[looks.look_name]["title"] == button.text and looks.pixels == looks._suits(looks.look_name), "%s is chosen, with the pixels that suit it" % button.text)
+	for button in hud._buttons.slice(looks.LOOKS.size(), -1):
+		button.pressed.emit()
+		await _ticks(2)
+		_check(looks.PIXELS[looks.pixels][0] == button.text and looks.look_name == "glow", "pixels: %s, %d rows" % [button.text, looks._world.size.y])
+	hud._buttons[0].pressed.emit()
+	_check(looks.look_name == "book" and looks._picture.material != null and looks._brush.visible, "the picture book comes back")
+	hud.close_window()
+	await _ticks(5)
+	_check(hud._window == null and not get_tree().paused, "closing it lets the game go on")
 
 	# The same home behind the door of every planet.
 	var room: Node3D = space.room

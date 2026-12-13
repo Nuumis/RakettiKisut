@@ -6,6 +6,7 @@ extends CanvasLayer
 const Pal := preload("res://scripts/pal.gd")
 const Items := preload("res://scripts/items.gd")
 const Icon := preload("res://scripts/icon.gd")
+const Voices := preload("res://scripts/voices.gd")
 
 ## The button guide along the bottom: [button picture, what it does]. The
 ## pictures are PlayStation buttons whatever is used to play; the keyboard
@@ -240,6 +241,7 @@ func say(speaker: String, lines: Array, done := Callable()) -> void:
 
 
 func _next_line() -> void:
+	Sfx.hush()
 	if _talk_lines.is_empty():
 		_talk_box.visible = false
 		Game.set_ui_open(false)
@@ -247,7 +249,11 @@ func _next_line() -> void:
 			_talk_done.call()
 		return
 	_talk_text.text = _talk_lines.pop_front()
-	Sfx.play("blip", -6.0, randf_range(0.9, 1.15))
+	var words := Voices.find(_talk_name.text, _talk_text.text)
+	if words != null:
+		Sfx.speak(words)
+	else:
+		Sfx.play("blip", -6.0, randf_range(0.9, 1.15))
 
 
 ## Fills the task list in the corner: each entry is [text, done]. An empty
@@ -357,11 +363,11 @@ func open_pause() -> void:
 		Game.slot = -1
 		get_tree().reload_current_scene())
 	_music_button = _button(_music_label(), Sfx.toggle_music)
-	# Both on one line, so that the menu is not too high for the screen.
+	# All on one line, so that the menu is not too high for the screen.
 	var fishing := HBoxContainer.new()
 	fishing.add_theme_constant_override("separation", 10)
 	_list.add_child(fishing)
-	for pair in [["Kalakirja", open_book], ["Uistimet", open_lures]]:
+	for pair in [["Kalakirja", open_book], ["Uistimet", open_lures], ["Grafiikka", open_graphics]]:
 		var open: Callable = pair[1]
 		var button := _button(pair[0], func() -> void:
 			close_window()
@@ -542,6 +548,73 @@ func _may_change_lure() -> bool:
 	return space != null and space.fishing.state in [space.fishing.State.IDLE, space.fishing.State.WAIT]
 
 
+## How the world is drawn (looks.gd). The window stands at the side, so that she
+## sees each look behind it as soon as she picks it.
+func open_graphics() -> void:
+	if _window != null:
+		return
+	var looks: Node = get_tree().root.find_child("Looks", true, false)
+	if looks == null:
+		return
+	_open_window("graphics")
+	_window.anchor_right = 0.0
+	_window.offset_left = 20.0
+	_window.offset_right = 500.0
+	_window.get_child(0).custom_minimum_size.x = 480.0
+	get_tree().paused = true
+	Game.set_prompt("")
+	_heading("Grafiikka")
+	var about := Label.new()
+	var styles := _choices(looks.LOOKS.keys(), func(id: String) -> String: return looks.LOOKS[id]["title"], 1)
+	_list.add_child(about)
+	var sub := Label.new()
+	sub.text = "Pikselit"
+	sub.add_theme_font_size_override("font_size", 28)
+	_list.add_child(sub)
+	var sizes := _choices(looks.PIXELS.keys(), func(id: String) -> String: return looks.PIXELS[id][0], 2)
+	var show_chosen := func() -> void:
+		for id in styles:
+			styles[id].set_pressed_no_signal(id == looks.look_name)
+		for id in sizes:
+			sizes[id].set_pressed_no_signal(id == looks.pixels)
+		about.text = looks.LOOKS[looks.look_name]["about"]
+	for id in styles:
+		styles[id].pressed.connect(func() -> void:
+			looks.choose(id)
+			show_chosen.call()
+			Sfx.play("blip"))
+	for id in sizes:
+		sizes[id].pressed.connect(func() -> void:
+			looks.choose_pixels(id)
+			show_chosen.call()
+			Sfx.play("blip"))
+	show_chosen.call()
+	_buttons.append(_button("Sulje", close_window))
+	_shop_guide(false)
+	styles[looks.look_name].grab_focus()
+	Sfx.play("open")
+
+
+## Buttons, some in a row, of which one is chosen: id -> Button.
+func _choices(ids: Array, title: Callable, in_a_row: int) -> Dictionary:
+	var grid := GridContainer.new()
+	grid.columns = in_a_row
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_list.add_child(grid)
+	var made := {}
+	for id in ids:
+		var button := Button.new()
+		button.text = title.call(id)
+		button.toggle_mode = true
+		button.custom_minimum_size = Vector2(0.0, 48.0)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(button)
+		made[id] = button
+		_buttons.append(button)
+	return made
+
+
 func close_window() -> void:
 	if _window == null:
 		return
@@ -552,7 +625,7 @@ func close_window() -> void:
 	_scroll = null
 	_music_button = null
 	_buttons.clear()
-	if _window_kind in ["pause", "book", "lures"]:
+	if _window_kind in ["pause", "book", "lures", "graphics"]:
 		get_tree().paused = false
 	_window_kind = ""
 	Game.set_ui_open(false)

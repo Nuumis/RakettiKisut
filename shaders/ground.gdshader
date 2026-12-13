@@ -42,6 +42,7 @@ uniform vec4 crater_rim_shade : source_color = vec4(0.6, 0.6, 0.6, 1.0);
 varying vec3 v_pos;
 varying vec3 v_lit;
 varying vec3 v_shade;
+varying float v_wobble;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -114,6 +115,7 @@ void fragment() {
 		shade = sand_shade.rgb;
 	}
 
+	v_wobble = paint_over(v_pos, length(VERTEX), 0.8, lit, shade) * 0.45;
 	v_lit = lit;
 	v_shade = shade;
 	ALBEDO = vec3(1.0);
@@ -123,5 +125,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += cel_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, v_lit, v_shade, LIGHT_IS_DIRECTIONAL);
+	DIFFUSE_LIGHT += cel_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, v_lit, v_shade, LIGHT_IS_DIRECTIONAL, v_wobble, 0.0);
 }

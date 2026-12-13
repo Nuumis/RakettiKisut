@@ -325,6 +325,11 @@ func _place_sun(up: Vector3) -> void:
 	_sky.set_shader_parameter("sun_dir", toward)
 
 
+## Which way the sun is.
+func sun_way() -> Vector3:
+	return _sun.global_basis.z
+
+
 # ------------------------------------------------------------ building
 
 func _build_girl() -> void:

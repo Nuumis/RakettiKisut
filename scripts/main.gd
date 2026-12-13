@@ -1,21 +1,20 @@
 extends Control
-## The root of the game. It draws the 3D world small and scales it up with
-## hard-edged pixels (the chunky look), while menus and text on top stay sharp.
+## The root of the game. It draws the 3D world small and scales it up (usually
+## with hard-edged pixels, see looks.gd), while menus and text on top stay sharp.
 
 const Space := preload("res://scripts/space.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Title := preload("res://scripts/title.gd")
 const Friend := preload("res://scripts/friend.gd")
-
-## Roughly how many rows of big pixels the 3D picture has. Lower is chunkier;
-## set it very high (say 4000) to switch the chunky look off.
-const TARGET_ROWS := 400
+const Looks := preload("res://scripts/looks.gd")
 
 ## All the planets and everything on them, and the first planet.
 var space: Space
 var world: World
 var hud: Hud
+## How the world is drawn, as she has chosen in the graphics menu.
+var looks: Looks
 
 var _world_view: SubViewport
 var _picture: TextureRect
@@ -33,6 +32,7 @@ func _ready() -> void:
 	if Game.slot < 0:
 		# Nobody has chosen a save slot yet: show the start screen first.
 		Controls.release()
+		Looks.plain_light()
 		var title := Title.new()
 		title.name = "Title"
 		title.straight_to_slots = OS.get_cmdline_user_args().has("--title=slots") or Twin.role == Twin.Role.SECOND
@@ -55,17 +55,19 @@ func _start_game() -> void:
 	_world_view.name = "WorldView"
 	_world_view.own_world_3d = true
 	_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_world_view.msaa_3d = Viewport.MSAA_DISABLED
 	add_child(_world_view)
 
 	_picture = TextureRect.new()
 	_picture.name = "Picture"
-	_picture.texture = _world_view.get_texture()
-	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_SCALE
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
+
+	looks = Looks.new()
+	looks.name = "Looks"
+	add_child(looks)
+	looks.begin(self, _world_view, _picture)
 
 	space = Space.new()
 	space.name = "Space"
@@ -81,27 +83,10 @@ func _start_game() -> void:
 	hud.name = "Hud"
 	add_child(hud)
 
-	get_tree().root.size_changed.connect(_fit)
-	_fit()
+	looks.fit()
+	get_tree().root.size_changed.connect(looks.fit)
 	Controls.capture()
 	Twin.space = space
 	Twin.say_busy(false)
 	if Controls.testing:
 		print("built in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
-
-
-## Sizes the small 3D picture so that every one of its pixels covers a whole
-## number of screen pixels, whatever size the window is.
-func _fit() -> void:
-	var canvas := get_viewport_rect().size
-	var screen := Vector2(DisplayServer.window_get_size())
-	if screen.x < 1.0 or screen.y < 1.0:
-		screen = canvas
-	if canvas.y < 1.0:
-		return
-	var screen_per_canvas := screen.y / canvas.y
-	var block := clampi(roundi(screen.y / TARGET_ROWS), 1, 8)
-	var small := Vector2i(ceili(screen.x / block), ceili(screen.y / block))
-	_world_view.size = small
-	_picture.position = Vector2.ZERO
-	_picture.size = Vector2(small * block) / screen_per_canvas

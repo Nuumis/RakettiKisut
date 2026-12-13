@@ -10,3 +10,7 @@ build/
 
 # Settings of the tools used for making the game
 .claude/
+
+# The script that fetches the voices can leave these behind
+__pycache__/
+*.part
