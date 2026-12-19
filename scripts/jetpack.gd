@@ -5,12 +5,16 @@ extends Node3D
 ## another planet, but it reaches the top of the biggest mushrooms. With it on
 ## she also falls softly.
 ##
+## With it chosen in the action bar, △ calls it: it comes flying and lands on
+## her back, wherever she is. △ again sends it away.
+##
 ## player.gd makes this and asks lift() for her speed up or down on every step.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Planet := preload("res://scripts/planet.gd")
+const Outfit := preload("res://scripts/outfit.gd")
 
 ## How long it can burn in one go, in seconds: at first, and with the bigger
 ## tanks from the snail (mushroom_quest.gd).
@@ -21,11 +25,17 @@ const LIMIT := 13.0
 const CLIMB := 5.2
 const PUSH := 34.0
 const SOFT_FALL := 5.5
+## How long it takes to fly to her, or away, in seconds.
+const COMING := 0.55
 ## Full again after this many seconds on the ground.
 const FILLING := 1.2
 
 ## Set by player.gd.
 var player
+## What it is called in items.gd, and what is said indoors. (The butterfly wings
+## are used in just the same way, see wings.gd.)
+var item := "jetpack"
+var only_outside := "Rakettireppu lentää vain ulkona!"
 
 var fuel := FUEL
 var burning := false
@@ -37,9 +47,15 @@ var _gauge: Gauge
 var _time := 0.0
 var _hiss := 0.0
 var _was_worn := false
+## The jetpack on its way to her (+) or from her (-), and how far it has come (0 to 1).
+var _flying: Node3D
+var _way := 0.0
+var _come := 0.0
+var _said := -99.0
 
 
 func _ready() -> void:
+	add_to_group("jetpack")
 	var screen := CanvasLayer.new()
 	screen.layer = 8
 	screen.custom_viewport = get_tree().root
@@ -48,8 +64,49 @@ func _ready() -> void:
 	screen.add_child(_gauge)
 
 
+## △ with the jetpack chosen: onto her back, or off it again.
+func call_here() -> void:
+	if not Game.has(item) or _flying != null:
+		return
+	if player.indoors:
+		Sfx.play("nope")
+		Game.toast.emit(only_outside)
+		return
+	if player.riding:
+		Sfx.play("nope")
+		Game.toast.emit("Nouse ensin pois kyydistä!")
+		return
+	_way = -1.0 if Game.is_wearing(item) else 1.0
+	_come = 1.0 if _way < 0.0 else 0.0
+	_flying = Outfit.piece(item)
+	for side: float in [-1.0, 1.0] if item == "jetpack" else []:
+		var flame := Build.cylinder(_flying, 0.045, 0.0, 0.34, Mat.glow(Color("f7a83c")), Vector3(0.08 * side, -0.2, 0.02), Vector3.ZERO, 8)
+		Build.no_shadows(flame)
+	player.add_child(_flying)
+	Sfx.play("whoosh", -4.0, 1.1)
+	if _way < 0.0:
+		Game.take_off(item)
+	_fly_in(0.0)
+
+
+## Moves it along an arc between the sky behind her and her back.
+func _fly_in(delta: float) -> void:
+	_come = clampf(_come + _way * delta / COMING, 0.0, 1.0)
+	var left := 1.0 - _come
+	var rest: Transform3D = player.girl.transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.46, 0.18))
+	_flying.transform = rest * Transform3D(Basis(Vector3.RIGHT, -0.9 * left) * Basis(Vector3.UP, 5.0 * left * left), Vector3(0.0, 4.2 * left * left, 2.6 * left * (1.0 - 0.3 * left)))
+	if delta <= 0.0 or (_way > 0.0 and _come < 1.0) or (_way < 0.0 and _come > 0.0):
+		return
+	_flying.queue_free()
+	_flying = null
+	if _way > 0.0:
+		Game.wear(item)
+		Sfx.play("blip", -2.0, 1.6)
+		player.girl.land(0.5)
+
+
 func worn() -> bool:
-	return Game.is_wearing("jetpack") and not player.indoors
+	return Game.is_wearing(item) and not player.indoors
 
 
 func tank() -> float:
@@ -65,8 +122,11 @@ func lift(delta: float, rising: float, airborne: bool, held: bool) -> float:
 		return rising
 	if not airborne:
 		fuel = minf(tank(), fuel + tank() / FILLING * delta)
-	var up: Vector3 = player.global_position.normalized()
-	height = player.global_position.length() - maxf(player.planet.ground_point(up).length(), player.planet.water_level)
+	height = above_ground()
+	var world: Node = player.get_parent().get("here")
+	if airborne and held and world != null and not world.may_fly():
+		_grumble(world.why_no_flying())
+		return maxf(rising, -SOFT_FALL)
 	if airborne and held and fuel > 0.0 and rising < CLIMB:
 		burning = true
 		fuel = maxf(0.0, fuel - delta)
@@ -77,8 +137,27 @@ func lift(delta: float, rising: float, airborne: bool, held: bool) -> float:
 	return rising
 
 
+## How high her feet are above the ground or the water.
+func above_ground() -> float:
+	var planet: Planet = player.planet
+	if planet.cube_edge > 0.0:
+		return planet.high(player.global_position)
+	var dir: Vector3 = player.global_position.normalized()
+	return player.global_position.length() - maxf(planet.height(dir), planet.water_level)
+
+
+## Says why it does not burn here, now and then.
+func _grumble(why: String) -> void:
+	if _time - _said > 12.0:
+		_said = _time
+		Sfx.play("nope")
+		Game.toast.emit(why)
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if _flying != null:
+		_fly_in(delta)
 	var on := worn()
 	if on and not _was_worn:
 		fuel = tank()

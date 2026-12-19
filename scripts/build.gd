@@ -29,6 +29,24 @@ static func sphere(parent: Node3D, radius: float, mat: Material, pos := Vector3.
 	return add(parent, _sphere_mesh(radius, segments, maxi(int(segments * 0.5), 4)), mat, pos, Vector3.ZERO, scl)
 
 
+## A ball or a rod as a bare mesh, for things that come and go all the time.
+static func sphere_mesh(radius: float, segments: int) -> Mesh:
+	return _sphere_mesh(radius, segments, maxi(int(segments * 0.5), 4))
+
+
+static func cylinder_mesh(top: float, bottom: float, height: float, segments: int) -> Mesh:
+	var key := ["cylinder", top, bottom, height, segments]
+	if not _meshes.has(key):
+		var m := CylinderMesh.new()
+		m.top_radius = top
+		m.bottom_radius = bottom
+		m.height = height
+		m.radial_segments = segments
+		m.rings = 1
+		_meshes[key] = m
+	return _meshes[key]
+
+
 static func _sphere_mesh(radius: float, segments: int, rings: int) -> SphereMesh:
 	var key := ["sphere", radius, segments, rings]
 	var m: SphereMesh = _meshes.get(key)
@@ -101,6 +119,213 @@ static func torus(parent: Node3D, inner: float, outer: float, mat: Material,
 	return add(parent, m, mat, pos, rot_deg, scl)
 
 
+## Something round like a vase, turned on a lathe. `profile` is its outline from
+## the top down as Vector3(radius, height, how deep its folds are); with `folds`
+## it has that many folds all the way round, like a skirt. Radius 0 closes an end.
+static func lathe(parent: Node3D, profile: Array, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO,
+		segments := 20, folds := 0, turn := 0.0) -> MeshInstance3D:
+	var key := ["lathe", profile, segments, folds, turn]
+	if not _meshes.has(key):
+		var rows := []
+		for ring: Vector3 in profile:
+			var row := PackedVector3Array()
+			for i in segments:
+				var a := i * TAU / segments
+				var r := ring.x + ring.z * cos(a * folds + turn)
+				row.append(Vector3(sin(a) * r, ring.y, cos(a) * r))
+			rows.append(row)
+		_meshes[key] = _skin(rows)
+	return add(parent, _meshes[key], mat, pos, rot_deg)
+
+
+## A soft rope through `points`, `thick` metres from its middle at each of them:
+## a lock of hair, the end of a scarf, an eyebrow. `flat` below 1 presses it
+## flat along Z. Thickness 0 makes a pointed end, any other a round one.
+static func rope(parent: Node3D, points: Array, thick: Array, mat: Material, sides := 8, smooth := 3, flat := 1.0) -> MeshInstance3D:
+	var key := ["rope", points, thick, sides, smooth, flat]
+	if not _meshes.has(key):
+		var line := PackedVector3Array()
+		var wide := PackedFloat32Array()
+		for i in points.size() - 1:
+			var before: Vector3 = points[maxi(i - 1, 0)]
+			var a: Vector3 = points[i]
+			var b: Vector3 = points[i + 1]
+			var after: Vector3 = points[mini(i + 2, points.size() - 1)]
+			for k in smooth:
+				var t := float(k) / smooth
+				line.append(a.cubic_interpolate(b, before, after, t))
+				wide.append(lerpf(thick[i], thick[i + 1], t))
+		line.append(points[-1])
+		wide.append(thick[-1])
+		# Round ends: two smaller rings beyond each.
+		for end in 2:
+			var tip := line[-1] if end == 0 else line[0]
+			var inner := line[-2] if end == 0 else line[1]
+			var r := wide[-1] if end == 0 else wide[0]
+			if r > 0.001:
+				var out := (tip - inner).normalized()
+				for step: Array in [[0.5, 0.87], [0.87, 0.5]]:
+					if end == 0:
+						line.append(tip + out * r * float(step[0]))
+						wide.append(r * float(step[1]))
+					else:
+						line.insert(0, tip + out * r * float(step[0]))
+						wide.insert(0, r * float(step[1]))
+		var rows := []
+		var side := Vector3.ZERO
+		for i in line.size():
+			var along := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+			if side == Vector3.ZERO:
+				side = along.cross(Vector3.BACK)
+				if side.length() < 0.1:
+					side = along.cross(Vector3.RIGHT)
+			side = (side - along * side.dot(along)).normalized()
+			var other := along.cross(side)
+			var row := PackedVector3Array()
+			for k in sides:
+				var a := k * TAU / sides
+				var out := side * cos(a) + other * sin(a)
+				row.append(line[i] + out * Vector3(1.0, 1.0, flat) * wide[i])
+			rows.append(row)
+		_meshes[key] = _skin(rows)
+	return add(parent, _meshes[key], mat)
+
+
+## Puts a closed skin over rings of points, each with the same number of them.
+static func _skin(rows: Array) -> ArrayMesh:
+	var sides: int = rows[0].size()
+	var points := PackedVector3Array()
+	var corners := PackedInt32Array()
+	for row: PackedVector3Array in rows:
+		points.append_array(row)
+	for j in rows.size() - 1:
+		for i in sides:
+			var a := j * sides + i
+			var b := j * sides + (i + 1) % sides
+			corners.append_array([a, b, a + sides, b, b + sides, a + sides])
+	# Lids on both ends.
+	for end in 2:
+		var first := 0 if end == 0 else (rows.size() - 1) * sides
+		var middle := Vector3.ZERO
+		for i in sides:
+			middle += points[first + i] / sides
+		var hub := points.size()
+		points.append(middle)
+		for i in sides:
+			var a := first + i
+			var b := first + (i + 1) % sides
+			corners.append_array([hub, b, a] if end == 0 else [hub, a, b])
+	# Which way round the corners go is checked by the volume they hold: Godot
+	# wants them clockwise seen from outside, which makes it negative.
+	var volume := 0.0
+	for t in range(0, corners.size(), 3):
+		volume += points[corners[t]].dot(points[corners[t + 1]].cross(points[corners[t + 2]]))
+	if volume > 0.0:
+		for t in range(0, corners.size(), 3):
+			var swap := corners[t + 1]
+			corners[t + 1] = corners[t + 2]
+			corners[t + 2] = swap
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	for t in range(0, corners.size(), 3):
+		var a := points[corners[t]]
+		var out := (points[corners[t + 2]] - a).cross(points[corners[t + 1]] - a)
+		for k in 3:
+			normals[corners[t + k]] += out
+	for i in normals.size():
+		normals[i] = normals[i].normalized() if normals[i].length() > 0.0 else Vector3.UP
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_points[mesh] = arrays
+	return mesh
+
+
+## A pipe standing on end, open at both ends: `inner` and `outer` are its radii.
+static func pipe(parent: Node3D, inner: float, outer: float, height: float, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO, sides := 24) -> MeshInstance3D:
+	var key := ["pipe", inner, outer, height, sides]
+	if not _meshes.has(key):
+		var quads := []
+		var h := height * 0.5
+		for i in sides:
+			var a := Vector3(sin(i * TAU / sides), 0.0, cos(i * TAU / sides))
+			var b := Vector3(sin((i + 1) * TAU / sides), 0.0, cos((i + 1) * TAU / sides))
+			var up := Vector3.UP * h
+			quads.append([[a * outer - up, b * outer - up, b * outer + up, a * outer + up], [a, b, b, a]])
+			quads.append([[b * inner - up, a * inner - up, a * inner + up, b * inner + up], [-b, -a, -a, -b]])
+			quads.append([[a * inner + up, a * outer + up, b * outer + up, b * inner + up], []])
+			quads.append([[a * outer - up, a * inner - up, b * inner - up, b * outer - up], []])
+		_meshes[key] = _patch(quads)
+	return add(parent, _meshes[key], mat, pos, rot_deg)
+
+
+## A board (`size` wide, high and thick) with a round hole of this `radius`, `up`
+## metres above its lower edge. The board stands on `pos`.
+static func board_with_hole(parent: Node3D, size: Vector3, radius: float, up: float, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+	var key := ["hole", size, radius, up]
+	if not _meshes.has(key):
+		var corners := [Vector2(-size.x * 0.5, -up), Vector2(size.x * 0.5, -up), Vector2(size.x * 0.5, size.y - up), Vector2(-size.x * 0.5, size.y - up)]
+		var angles := []
+		for c: Vector2 in corners:
+			angles.append(c.angle())
+		for i in 20:
+			angles.append(wrapf(i * TAU / 20.0 + 0.07, -PI, PI))
+		angles.sort()
+		var z := Vector3(0.0, 0.0, size.z * 0.5)
+		var quads := []
+		for i in angles.size():
+			var ends := []
+			for a: float in [angles[i], angles[(i + 1) % angles.size()]]:
+				var way := Vector2(cos(a), sin(a))
+				# Where this way leaves the board.
+				var far := INF
+				if absf(way.x) > 0.0001:
+					far = minf(far, size.x * 0.5 / absf(way.x))
+				if absf(way.y) > 0.0001:
+					far = minf(far, (size.y - up if way.y > 0.0 else up) / absf(way.y))
+				var out := way * far
+				ends.append([Vector3(way.x * radius, way.y * radius + up, 0.0), Vector3(out.x, out.y + up, 0.0), Vector3(way.x, way.y, 0.0)])
+			var a0: Vector3 = ends[0][0]
+			var a1: Vector3 = ends[0][1]
+			var b0: Vector3 = ends[1][0]
+			var b1: Vector3 = ends[1][1]
+			quads.append([[a0 + z, a1 + z, b1 + z, b0 + z], []])
+			quads.append([[b0 - z, b1 - z, a1 - z, a0 - z], []])
+			quads.append([[a0 - z, a0 + z, b0 + z, b0 - z], [-ends[0][2], -ends[0][2], -ends[1][2], -ends[1][2]]])
+			quads.append([[a1 + z, a1 - z, b1 - z, b1 + z], []])
+		_meshes[key] = _patch(quads)
+	return add(parent, _meshes[key], mat, pos, rot_deg)
+
+
+## Flat pieces with four corners each, as [[a, b, c, d], [a normal for each, or
+## none]]. The corners go anticlockwise seen from the side that shows.
+static func _patch(quads: Array) -> ArrayMesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var corners := PackedInt32Array()
+	for quad in quads:
+		var at: Array = quad[0]
+		var flat: Vector3 = ((at[1] as Vector3) - (at[0] as Vector3)).cross((at[2] as Vector3) - (at[0] as Vector3))
+		var first := points.size()
+		for k in 4:
+			points.append(at[k])
+			normals.append((quad[1][k] as Vector3) if not (quad[1] as Array).is_empty() else flat.normalized())
+		corners.append_array([first, first + 2, first + 1, first, first + 3, first + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_points[mesh] = arrays
+	return mesh
+
+
 ## An empty node to hang other shapes on, e.g. a shoulder that an arm swings from.
 static func pivot(parent: Node3D, pos := Vector3.ZERO, rot_deg := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()
@@ -127,7 +352,7 @@ static func bake(node: Node, scenery := false) -> void:
 	var groups := {}
 	for child in node.get_children():
 		var shape := child as MeshInstance3D
-		if shape != null and shape.get_child_count() == 0 and shape.mesh is PrimitiveMesh and shape.material_override != null \
+		if shape != null and shape.get_child_count() == 0 and (shape.mesh is PrimitiveMesh or _points.has(shape.mesh)) and shape.material_override != null \
 				and not shape.has_meta("keep"):
 			var kind := [shape.material_override, shape.cast_shadow]
 			if not groups.has(kind):

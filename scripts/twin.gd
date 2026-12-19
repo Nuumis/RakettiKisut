@@ -380,6 +380,7 @@ func _my_state() -> Dictionary:
 		"shown": not player.indoors,
 		"at": girl.global_position, "turn": girl.global_basis.get_rotation_quaternion(),
 		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting, "cheer": girl._cheer > 0.0,
+		"tricks": girl.tricks, "trick": girl.trick_name, "glide": girl.gliding, "rope": [girl.roped, girl.rope_slope],
 		"wear": wear, "held": girl._held_id, "rod": girl._has_rod, "fish": girl._holding,
 		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still,
 		"craft": craft[0], "craft_at": craft[1],
@@ -399,8 +400,8 @@ func _my_craft() -> Array:
 		return ["sled", space.sled._model.global_transform]
 	if space.bike() != null:
 		return ["bike", space.bike()._model.global_transform]
-	if space.rover.is_ridden():
-		return ["rover", space.rover._shell.global_transform]
+	if space.vehicle() != null:
+		return ["bike" if space.vehicle() == space.my_bike else "rover", space.vehicle()._shell.global_transform]
 	if player.boat != null:
 		var number := get_tree().get_nodes_in_group("boat").find(player.boat)
 		if number >= 0:
@@ -558,7 +559,7 @@ func _beside_friend() -> Vector3:
 	var dir := at.normalized()
 	var side := dir.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	# (If she is out at sea, that is the beach nearest to her, however far.)
-	return space.open_ground((dir + side * 1.6 / space.here.planet.ground_radius).normalized(), 0.4, 126.0, false)
+	return space.open_ground((dir + side * 1.6 / space.here.planet.ground_radius).normalized(), 0.4, 126.0, false, at)
 
 
 func _cannot(words: String) -> void:

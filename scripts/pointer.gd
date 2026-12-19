@@ -87,8 +87,11 @@ class Signs extends Control:
 
 	func _add(info: Dictionary, girl: Vector3, camera: Camera3D, small: Vector2, whole: Vector2) -> void:
 		var point: Vector3 = info["point"]
-		var up := girl.normalized()
-		if info.get("on_ground", false) and space.here.planet.ground_radius * up.angle_to(point) > ROUND_THE_BEND:
+		var up: Vector3 = space.here.planet.up_at(girl)
+		var far: bool = space.here.planet.ground_radius * up.angle_to(point) > ROUND_THE_BEND
+		if space.here.planet.cube_edge > 0.0:
+			far = up.dot(space.here.planet.up_at(point)) < 0.9  # on another side of the cube
+		if info.get("on_ground", false) and far:
 			# Far round the planet: point along the ground, the way she would walk there.
 			var along := point - up * point.dot(up)
 			if along.length() < 0.01:
@@ -187,7 +190,7 @@ class Signs extends Control:
 		# Keep the whole name on the screen.
 		var x := clampf(centre.x - wide * 0.5, 12.0, size.x - wide - 12.0)
 		var at := Vector2(x, centre.y + 6.0)
-		for i in 4:
+		for i in 10:  # (there are many planets in the sky)
 			var mine := Rect2(at - Vector2(4.0, 18.0), Vector2(wide + 8.0, 25.0))
 			if not _taken.any(func(other: Rect2) -> bool: return other.intersects(mine)):
 				break

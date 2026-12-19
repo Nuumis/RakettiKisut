@@ -293,6 +293,17 @@ static func held(id: String) -> Node3D:
 			Build.sphere(h, 0.075, Mat.pair(Pal.WHITE), Vector3(0.0, 0.07, -0.05), Vector3.ONE, 9)
 			Build.cylinder(h, 0.04, 0.065, 0.18, Mat.pair(Pal.WHITE), Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 10)
 			Build.box(h, Vector3(0.05, 0.12, 0.06), Mat.cel(Color("4a8fd0"), Color("2f6aa0")), Vector3(0.0, -0.09, 0.0))
+		"grapple":
+			# A plum-coloured launcher with a reel of rope, and the paw hook at its end.
+			Build.cylinder(h, 0.035, 0.045, 0.24, Mat.pair(Pal.PLUM), Vector3(0.0, 0.0, -0.1), Vector3(90.0, 0.0, 0.0), 10)
+			Build.torus(h, 0.035, 0.052, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.0, -0.2), Vector3(90.0, 0.0, 0.0))
+			Build.cylinder(h, 0.065, 0.065, 0.06, Mat.pair(Pal.WHITE), Vector3(0.0, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
+			Build.cylinder(h, 0.075, 0.075, 0.015, Mat.pair(Pal.PLUM), Vector3(0.037, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
+			Build.cylinder(h, 0.075, 0.075, 0.015, Mat.pair(Pal.PLUM), Vector3(-0.037, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
+			var paw: Node3D = load("res://scripts/hook.gd").head()
+			paw.position = Vector3(0.0, 0.0, -0.27)
+			paw.scale = Vector3.ONE * 0.8
+			h.add_child(paw)
 		"rover_remote":
 			# A little box with a big red button and a feeler.
 			Build.box(h, Vector3(0.1, 0.035, 0.15), Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, -0.05), Vector3(14.0, 0.0, 0.0))
@@ -301,6 +312,26 @@ static func held(id: String) -> Node3D:
 				Build.cylinder(h, 0.011, 0.011, 0.02, Mat.pair(Pal.YELLOW), Vector3(0.025 * side, 0.004, -0.085), Vector3(14.0, 0.0, 0.0), 7)
 			Build.cylinder(h, 0.005, 0.006, 0.13, Mat.pair(Pal.GREY), Vector3(0.035, 0.06, -0.12), Vector3(-10.0, 0.0, 0.0), 5)
 			Build.sphere(h, 0.016, Mat.glow(Color("ffe98a")), Vector3(0.035, 0.13, -0.132), Vector3.ONE, 7)
+		"magic_yarn":
+			Build.sphere(h, 0.06, Mat.pair(Pal.RED), Vector3(0.0, -0.02, -0.05), Vector3.ONE, 12)
+			for k in 5:
+				Build.torus(h, 0.055, 0.063, Mat.pair(Pal.ROSE), Vector3(0.0, -0.02, -0.05), Vector3(k * 51.0, k * 77.0, k * 23.0))
+		"builder_hammer":
+			# A toy hammer with a big square head, held up.
+			Build.box(h, Vector3(0.035, 0.035, 0.34), Mat.pair(Pal.GINGER), Vector3(0.0, -0.02, -0.1))
+			Build.box(h, Vector3(0.1, 0.22, 0.1), Mat.pair(Pal.DENIM), Vector3(0.0, -0.01, -0.28))
+			for side: float in [-1.0, 1.0]:
+				Build.box(h, Vector3(0.115, 0.035, 0.115), Mat.pair(Pal.WHITE), Vector3(0.0, -0.01 + 0.1 * side, -0.28))
+			Build.box(h, Vector3(0.045, 0.045, 0.08), Mat.pair(Pal.RED), Vector3(0.0, -0.02, 0.05))
+		"bike_remote":
+			# A little pair of handlebars with a button between them.
+			Build.cylinder(h, 0.011, 0.011, 0.22, Mat.pair(Pal.DARK), Vector3(0.0, -0.02, -0.05), Vector3(0.0, 0.0, 90.0), 8)
+			for side: float in [-1.0, 1.0]:
+				Build.cylinder(h, 0.018, 0.018, 0.06, Mat.pair(Pal.ROSE), Vector3(0.09 * side, -0.02, -0.05), Vector3(0.0, 0.0, 90.0), 9)
+			Build.box(h, Vector3(0.085, 0.034, 0.11), Mat.pair(Pal.YELLOW), Vector3(0.0, -0.028, -0.06), Vector3(14.0, 0.0, 0.0))
+			Build.cylinder(h, 0.022, 0.022, 0.02, Mat.pair(Pal.RED), Vector3(0.0, -0.006, -0.05), Vector3(14.0, 0.0, 0.0), 10)
+			Build.cylinder(h, 0.005, 0.006, 0.12, Mat.pair(Pal.GREY), Vector3(0.0, 0.05, -0.11), Vector3(-10.0, 0.0, 0.0), 5)
+			Build.sphere(h, 0.016, Mat.glow(Color("ffe98a")), Vector3(0.0, 0.115, -0.121), Vector3.ONE, 7)
 		"lollipop":
 			Build.cylinder(h, 0.006, 0.006, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.0, 0.0), Vector3.ZERO, 5)
 			Build.cylinder(h, 0.05, 0.05, 0.02, Mat.pair(Pal.RED), Vector3(0.0, 0.07, 0.0), Vector3(90.0, 0.0, 0.0), 10)
@@ -378,6 +409,20 @@ static func reeds(rng: RandomNumberGenerator) -> Node3D:
 
 
 ## Makes something solid so the girl cannot walk through it.
+## A big golden coin with a paw on both sides, standing on its edge round its middle.
+static func paw_coin() -> Node3D:
+	var gold := Mat.cel(Color("ffd75a"), Color("d59a2c"))
+	var pale := Mat.cel(Color("fff0b0"), Color("eec25a"))
+	var node := Node3D.new()
+	Build.cylinder(node, 0.34, 0.34, 0.07, gold, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), 20)
+	for face: float in [-1.0, 1.0]:
+		Build.sphere(node, 0.11, pale, Vector3(0.0, -0.06, 0.035 * face), Vector3(1.15, 0.9, 0.25), 10)
+		for k in 3:
+			Build.sphere(node, 0.045, pale, Vector3((k - 1) * 0.11, 0.1 - absf(k - 1) * 0.03, 0.035 * face), Vector3(1.0, 1.1, 0.4), 8)
+	Build.bake(node)
+	return node
+
+
 static func solid_cylinder(parent: Node3D, radius: float, height: float) -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

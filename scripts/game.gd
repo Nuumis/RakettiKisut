@@ -53,6 +53,8 @@ var _bar_id := ""
 
 ## True while a shop window or the pause menu is open.
 var ui_open := false
+## True while she is putting pieces together on the cube planet (build_mode.gd).
+var building := false
 ## False when started with --nosave (used for testing, so tests never touch a real save).
 var save_enabled := true
 
@@ -62,6 +64,9 @@ var _prompt := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The signs of the buttons (△ □ ○ ✕) and the tick are not in the font of the
+	# game. Windows would find them somewhere, but a browser shows empty boxes.
+	ThemeDB.fallback_font.fallbacks = [load("res://fonts/symbols.ttf")] as Array[Font]
 	for arg in OS.get_cmdline_user_args():
 		var word: String = arg
 		if word == "--nosave":
@@ -522,7 +527,8 @@ func load_game() -> void:
 		for part in saved_wearing:
 			var worn = saved_wearing[part]
 			if typeof(worn) == TYPE_STRING and owned.has(worn):
-				wearing[part] = worn
+				# (The jetpack has a place of its own now.)
+				wearing[Items.ITEMS[worn].get("wear", part)] = worn
 	var saved_extra = data.get("extra")
 	extra = saved_extra.duplicate(true) if typeof(saved_extra) == TYPE_DICTIONARY else {}
 

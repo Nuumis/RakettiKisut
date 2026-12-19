@@ -51,6 +51,14 @@ VOICES = {
     "Bipsu": ["Chris"],  # the cats of Mars
     "Verso": ["Alice"],
     "Helmi": ["Bella"],  # the snail
+    "Siiri": ["Sarah"],  # the hedgehog mother, and her little one
+    "Nappi": ["Jessica"],
+    "Tiuku": ["Charlie"],  # the Christmas elf
+    "Palikka": ["Will"],  # the cube cat who needs a house
+    "Mestari Tassu": ["Daniel", "George"],  # the ninja master
+    "Kipa": ["Laura"],  # three cats of the climbing planet
+    "Raapa": ["Liam"],
+    "Uninen": ["River"],
     "Lumi": ["Laura"],
     "Viima": ["Bill"],  # the old penguin who runs the factory
     "Kippari": ["Callum"],  # the sea captain

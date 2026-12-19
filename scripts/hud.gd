@@ -21,8 +21,11 @@ const SLED_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_cross", "hyppää"], ["ps_cir
 const BOAT_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_square", "kalasta tai maihin"], ["ps_cross", "hyppää veteen"]]
 const ROVER_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_triangle", "tööttää"], ["ps_square", "nouse pois"]]
 const BIKE_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "kovempaa"], ["ps_cross", "hyppää"], ["ps_triangle", "voltti ilmassa"], ["ps_square", "nouse pois"]]
+const MY_BIKE_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "kovempaa"], ["ps_cross", "hyppää"], ["ps_triangle", "temppu"], ["ps_square", "nouse pois"]]
+## ...and while she builds on the cube planet.
+const BUILD_GUIDE := [["ps_l1", ""], ["ps_r1", "valitse"], ["ps_square", "laita"], ["ps_triangle", "väri"], ["ps_cross", "hyppää"], ["ps_up", "lopeta"]]
 const SURF_GUIDE := [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_square", "pois laudalta"]]
-const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö · Q ja R valitse · 1–9 syö suoraan · U uistimet · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nRakettireppu: hyppää ja pidä hyppynappi pohjassa"
+const HINT_TWO_LINES := "Näppäimistö: W A S D liiku · Hiiri katso · Välilyönti hyppää · Shift juokse\nE käytä · F syö, kutsu, ammu tai rakenna valitulla · Q ja R valitse · 1–9 syö suoraan · U uistimet · Rulla zoomaa · Esc tauko\nRaketti: W A S D lennä · Hiiri käänny · Välilyönti ylös · Shift nopeammin · E laskeudu\nIlmassa: hyppynappi tekee kuperkeikan, Shift syöksyn · Rakettireppu ja siivet: pidä hyppynappi pohjassa"
 ## Which picture stands for each effect in the timers at the top.
 const EFFECT_ICONS := {"jump": "soda", "glow": "lollipop"}
 ## A shop window shows at most this many rows before it starts to scroll.
@@ -70,7 +73,7 @@ var _prompt_more: HBoxContainer
 ## The task list in the top right corner.
 var _task_box: PanelContainer
 var _task_list: VBoxContainer
-var _guides := {}  # "rocket", "sled", "boat", "surf", "rover" or "bike" -> its row of buttons
+var _guides := {}  # "rocket", "sled", "boat", "surf", "rover", "bike", "my_bike" or "build" -> its row of buttons
 var _hint_box: PanelContainer
 ## The clock of the sled race (show_race), and big letters in the middle (show_big).
 var _race_box: PanelContainer
@@ -110,7 +113,7 @@ func _ready() -> void:
 	_toast_box = _banner(true)
 	_toast = _banner_label(_toast_box, 26)
 	_build_hint()
-	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE], ["rover", ROVER_GUIDE], ["bike", BIKE_GUIDE]]:
+	for pair in [["rocket", FLIGHT_GUIDE], ["sled", SLED_GUIDE], ["boat", BOAT_GUIDE], ["surf", SURF_GUIDE], ["rover", ROVER_GUIDE], ["bike", BIKE_GUIDE], ["my_bike", MY_BIKE_GUIDE], ["build", BUILD_GUIDE]]:
 		_guides[pair[0]] = _guide_box(pair[1])
 		_guides[pair[0]].visible = false
 	_build_talk()
@@ -130,6 +133,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# A long action bar would run under the "press a button" line, which then moves up.
+	if _prompt_box.visible:
+		var crowded := _bar_column.visible and _bar_box.visible and _bar_box.get_global_rect().end.x > _prompt_box.global_position.x - 8.0
+		var holder: Control = _prompt_box.get_parent()
+		holder.offset_top = -244.0 if crowded else -150.0
+		holder.offset_bottom = -172.0 if crowded else -78.0
 	if _window_kind == "book" and _scroll != null:
 		# Nothing in the fish book can be chosen, so up and down move the list itself.
 		_scroll.scroll_vertical += roundi(Input.get_axis("ui_up", "ui_down") * 420.0 * delta)
@@ -152,7 +161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			open_pause()
 		get_viewport().set_input_as_handled()
-	elif _window == null and event.is_action_pressed("lures") and _may_change_lure():
+	elif _window == null and not Game.building and event.is_action_pressed("lures") and _may_change_lure():
 		open_lures()
 		get_viewport().set_input_as_handled()
 	elif _window != null and event.is_action_pressed("back"):
@@ -867,7 +876,7 @@ func _fill_clothes(owned_only: bool) -> void:
 	_start_rows(maxi(ids.size(), 1))
 	if ids.is_empty():
 		var none := Label.new()
-		none.text = {"back": "Ei vielä reppua. Sieniplaneetalta saa rakettirepun!", "necklace": "Ei vielä koruja. Vaatekaupasta saa!"}.get(
+		none.text = {"back": "Kukaan ei ole vielä selässäsi. Käy viidakossa!", "necklace": "Ei vielä koruja. Vaatekaupasta saa!"}.get(
 				part, "Ei vielä vaatteita. Vaatekaupasta saa!")
 		none.custom_minimum_size = Vector2(0.0, ROW_HEIGHT - 10.0)
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -967,12 +976,9 @@ func _buy(id: String, index: int) -> void:
 		return  # the window was closed in the same instant the button was pressed
 	var item: Dictionary = Items.ITEMS[id]
 	var gift := Game.price(id) == 0
-	var monkey := Game.is_wearing("monkey_pal")
 	if Game.buy(id):
 		Sfx.play("buy")
 		var text: String = item.get("gifted", item["bought"]) if gift else item["bought"]
-		if monkey and not Game.is_wearing("monkey_pal"):
-			text += "\nPikku-Uu odottaa kotona naulakossa."  # there is room for only one thing on her back
 		show_toast(text)
 	elif Game.fish_total() + Game.count("cooked_fish") > 0:
 		Sfx.play("nope")
@@ -1200,7 +1206,9 @@ func _refresh() -> void:
 	_icon(_bar_row, "ps_r1", 34.0)
 	var verb := "syö"
 	if Items.ITEMS[chosen].get("tool", false):
-		verb = "kutsu" if Items.ITEMS[chosen].get("gadget", false) else "ammu"
+		verb = Items.ITEMS[chosen].get("verb", "kutsu") if Items.ITEMS[chosen].get("gadget", false) else "ammu"
+		if Items.ITEMS[chosen].has("wear"):
+			verb = "pois selästä" if Game.is_wearing(chosen) else "selkään"
 	_bar_name.text = "%s   (△ %s)" % [Items.ITEMS[chosen]["name"], verb]
 
 

@@ -7,6 +7,7 @@ extends Node3D
 ## name floats and the sound it makes.
 
 const Pal := preload("res://scripts/pal.gd")
+const Planet := preload("res://scripts/planet.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
 var cat_name := ""
 var coat := {}
@@ -62,7 +63,7 @@ func _process(delta: float) -> void:
 	if player != null:
 		var near := global_position.distance_to(player.global_position) < 6.0
 		_model.set("watching", near)
-		_model.set("watch_point", player.global_position + player.global_position.normalized() * 0.8)
+		_model.set("watch_point", player.global_position + Planet.up(player.global_position) * 0.8)
 
 func reach_distance(from: Vector3) -> float:
 	return from.distance_to(global_position) - 0.3 if listening else INF

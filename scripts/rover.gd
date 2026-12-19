@@ -10,6 +10,8 @@ extends CharacterBody3D
 ##   △            toot (with the remote control chosen)
 ## It floats, so water does not stop it. It has no fuel and cannot break.
 ##
+## Her own dirt bike (my_bike.gd) is made of this too, and changes a few things.
+##
 ## space.gd makes one and sets `space` to itself. When she flies to another
 ## planet it is put away until she calls it again.
 
@@ -19,18 +21,10 @@ const Build := preload("res://scripts/build.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Critter := preload("res://scripts/critter.gd")
 
-const CRUISE := 8.0
-const FAST := 13.0
-const ACCEL := 9.0
 const BRAKE := 14.0
 ## On water it is slower.
 const FLOATING := 0.45
-## How fast it turns, in radians per second.
-const TURN := 3.0
 const GRAVITY := 19.0
-const HOP := 6.6
-## The ball it rolls on, as far as bumping into things goes.
-const GIRTH := 0.72
 ## Water deeper than this lifts it, and this much of it is then under the surface.
 const FLOAT_DEPTH := 0.45
 ## It comes down from this high, this fast, in metres (per second).
@@ -40,6 +34,22 @@ const DROP_SPEED := 4.2
 ## or out the same button does nothing here.
 const REST := 45
 const WHEEL := 0.34
+
+## Its name, for the row of buttons on the screen and the group it is in.
+var kind := "rover"
+## How fast it goes, and with ○; how fast it speeds up and turns (radians per second).
+var cruise := 8.0
+var fast := 13.0
+var accel := 9.0
+var turn_rate := 3.0
+var hop := 6.6
+## The ball it rolls on, as far as bumping into things goes.
+var girth := 0.72
+## How well it sticks to the ground where that falls away under it.
+var hold := 0.45
+## What it says: in the house, when she sits on something else, when there is no room, and to get in.
+var words := {"inside": "Mönkijä ei mahdu sisälle. Kutsu se ulkona!", "busy": "Nouse ensin pois kyydistä!",
+		"full": "Täällä ei ole tilaa mönkijälle. Kokeile vähän kauempana!", "get_in": "[E]  Hyppää mönkijään"}
 
 ## Set by space.gd.
 var space
@@ -72,27 +82,33 @@ var _since_splash := 0.0
 func _ready() -> void:
 	process_physics_priority = -1  # it moves before she does, as she sits in it
 	add_to_group("interactable")
-	add_to_group("rover")
+	add_to_group("ride")
+	add_to_group(kind)
 	collision_mask = 1 | 4
-	floor_snap_length = 0.45
+	floor_snap_length = hold
 	floor_max_angle = deg_to_rad(52.0)
 	floor_constant_speed = true
 	wall_min_slide_angle = 0.0
 	var ball := SphereShape3D.new()
-	ball.radius = GIRTH
+	ball.radius = girth
 	var shape := CollisionShape3D.new()
 	shape.shape = ball
-	shape.position = Vector3(0.0, GIRTH, 0.0)
+	shape.position = Vector3(0.0, girth, 0.0)
 	add_child(shape)
+	_make()
+	_build_chute()
+	_build_dust()
+	put_away()
+
+
+## Its shape, its seat and its wheels.
+func _make() -> void:
 	_shell = model()
 	add_child(_shell)
 	_seat = Build.pivot(_shell, Vector3(0.0, 0.62, 0.22))
 	for k in 4:
 		_wheels.append(_shell.get_node("Wheel%d/Spin" % k))
 	_steering = [_shell.get_node("Wheel0"), _shell.get_node("Wheel1")]
-	_build_chute()
-	_build_dust()
-	put_away()
 
 
 func put_away() -> void:
@@ -110,40 +126,43 @@ func is_ridden() -> bool:
 
 # ------------------------------------------------------------ calling it
 
-## △ with the remote control. (A toot if she is already sitting in it.)
+## △ at the wheel: it toots.
+func show_off() -> void:
+	Sfx.play("whistle", -5.0, 1.45)
+	for cat in get_tree().get_nodes_in_group("hears_toots"):
+		cat.call("hear_toot", global_position)
+
+
+## △ with the remote control.
 func call_here() -> void:
 	var player = space.player
 	if is_ridden():
-		Sfx.play("whistle", -5.0, 1.45)
-		for cat in get_tree().get_nodes_in_group("hears_toots"):
-			cat.call("hear_toot", global_position)
 		return
 	if player.indoors:
-		_refuse("Mönkijä ei mahdu sisälle. Kutsu se ulkona!")
+		_refuse(words["inside"])
 		return
 	if player.riding or space.sled != null or space.rocket.in_flight():
-		_refuse("Nouse ensin pois kyydistä!")
+		_refuse(words["busy"])
 		return
-	var up: Vector3 = player.global_position.normalized()
 	var planet: Planet = space.here.planet
-	var ahead: Vector3 = (up + player.facing * 3.0 / planet.ground_radius).normalized()
+	var ahead: Vector3 = (player.global_position + player.facing * 3.0).normalized()
 	var spot := Vector3.ZERO
 	if planet.water_depth(ahead) > FLOAT_DEPTH and player.swimming:
 		spot = ahead
 	else:
 		collision_layer = 0  # (its old place does not count as taken)
-		spot = space.open_ground(ahead, 1.15, 14.0, false)
+		spot = space.open_ground(ahead, 1.15, 14.0, false, player.global_position)
 	if spot == Vector3.ZERO:
-		_refuse("Täällä ei ole tilaa mönkijälle. Kokeile vähän kauempana!")
+		_refuse(words["full"])
 		collision_layer = 1 if out else 0
 		return
 	Sfx.play("blip", -2.0, 1.5)
 	arrive(spot, player.facing, DROP_FROM)
 
 
-func _refuse(words: String) -> void:
+func _refuse(why: String) -> void:
 	Sfx.play("nope")
-	Game.toast.emit(words)
+	Game.toast.emit(why)
 
 
 ## Puts it at `dir`, pointing along `ahead`, `high` metres up with the parachute open.
@@ -152,9 +171,10 @@ func arrive(dir: Vector3, ahead: Vector3, high: float) -> void:
 	visible = true
 	collision_layer = 1
 	set_physics_process(true)
-	heading = (ahead - dir * ahead.dot(dir)).normalized()
+	var up := _up_there(dir)
+	heading = (ahead - up * ahead.dot(up)).normalized()
 	if not heading.is_normalized():
-		heading = dir.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+		heading = up.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	speed = 0.0
 	velocity = Vector3.ZERO
 	_rising = 0.0
@@ -163,9 +183,14 @@ func arrive(dir: Vector3, ahead: Vector3, high: float) -> void:
 	_high = high
 	_chute.visible = high > 0.0
 	_chute.scale = Vector3.ONE
-	_normal = dir
-	global_position = _ground(dir) + dir * high
+	_normal = up
+	global_position = _ground(dir) + up * high
 	_pose(0.0)
+
+
+## Which way is up on the ground at `dir`.
+func _up_there(dir: Vector3) -> Vector3:
+	return space.here.planet.up_at(space.here.planet.ground_point(dir))
 
 
 ## Where it stands at `dir`: on the ground, or floating.
@@ -190,7 +215,7 @@ func reach_distance(from: Vector3) -> float:
 
 func prompt() -> String:
 	if not is_ridden():
-		return "[E]  Hyppää mönkijään"
+		return words["get_in"]
 	# (Not over the view while she drives; the line at the bottom tells it too.)
 	return "[E]  Nouse pois" if _rested() and speed < 1.0 else ""
 
@@ -211,15 +236,20 @@ func interact(who: Node) -> void:
 	set_physics_process(true)  # (it may have been parked)
 	_who.board(_seat)
 	space.rig.let_through(get_rid(), true)
-	space.rig.glide_to(_seat.global_position + global_position.normalized() * 0.95)
-	_guide("rover")
+	space.rig.glide_to(_seat.global_position + Planet.up(global_position) * 0.95)
+	_guide(kind)
 	Sfx.play("chug", -4.0, 1.2)
+	_got_in()
 
 
-func _guide(kind: String) -> void:
+func _got_in() -> void:
+	pass
+
+
+func _guide(which: String) -> void:
 	var hud := get_tree().root.find_child("Hud", true, false)
 	if hud != null:
-		hud.call("show_guide", kind)
+		hud.call("show_guide", which)
 
 
 ## She is out of it, one way or another.
@@ -228,6 +258,7 @@ func _let_go() -> CharacterBody3D:
 	_who = null
 	_boarded_at = Engine.get_physics_frames()
 	space.rig.by_water = false
+	space.rig.rush = 0.0
 	space.rig.let_through(get_rid(), false)
 	_guide("")
 	return who
@@ -235,7 +266,7 @@ func _let_go() -> CharacterBody3D:
 
 ## A little hop down on whichever side there is room.
 func _step_out() -> void:
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	var right := heading.cross(up)
 	var who := _let_go()
 	var room := CapsuleShape3D.new()
@@ -267,7 +298,8 @@ func toss(shove: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	var planet: Planet = space.here.planet
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
+	var place := planet.beneath(global_position)
 	if _high > 0.0:
 		_come_down(up, delta)
 		return
@@ -277,8 +309,8 @@ func _physics_process(delta: float) -> void:
 	up_direction = up
 	heading = (heading - up * heading.dot(up)).normalized()
 
-	var depth := planet.water_depth(up)
-	var float_at := planet.water_level - FLOAT_DEPTH + planet.swell(up)
+	var depth := planet.water_depth(place)
+	var float_at := planet.water_level - FLOAT_DEPTH + planet.swell(place)
 	# (Not while it is on its way up in a hop.)
 	var floating := depth > FLOAT_DEPTH and global_position.length() < float_at + 0.3 and _rising < 3.0
 	space.rig.by_water = is_ridden() and depth > FLOAT_DEPTH
@@ -288,14 +320,14 @@ func _physics_process(delta: float) -> void:
 	if wish.length() > 0.05:
 		var turn := heading.signed_angle_to(wish.normalized(), up)
 		_turning = clampf(turn, -1.0, 1.0)
-		heading = heading.rotated(up, clampf(turn, -TURN * delta, TURN * delta)).normalized()
-		want = (FAST if Input.is_action_pressed("run") else CRUISE) * minf(wish.length(), 1.0) * maxf(0.12, cos(turn))
+		heading = heading.rotated(up, clampf(turn, -turn_rate * delta, turn_rate * delta)).normalized()
+		want = (fast if Input.is_action_pressed("run") else cruise) * minf(wish.length(), 1.0) * maxf(0.12, cos(turn))
 		if floating:
 			want *= FLOATING
 	if on_ground:
-		speed = move_toward(speed, want, (ACCEL if want > speed else BRAKE) * delta)
+		speed = move_toward(speed, want, (accel if want > speed else BRAKE) * delta)
 	elif want > speed:
-		speed = move_toward(speed, want, ACCEL * 0.4 * delta)
+		speed = move_toward(speed, want, accel * 0.4 * delta)
 
 	if floating:
 		if _rising < -3.0:
@@ -307,14 +339,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		_rising -= GRAVITY * planet.pull * delta
 	if is_ridden() and on_ground and not Game.input_blocked() and Input.is_action_just_pressed("jump"):
-		_rising = HOP
+		_rising = hop
 		Sfx.play("jump", -5.0, 0.75)
 	velocity = heading * speed + up * _rising
 	if _push != Vector3.ZERO:
 		velocity += _push
 		_rising += _push.dot(up)
 		_push = Vector3.ZERO
-	floor_snap_length = 0.0 if _rising > 0.5 else 0.45
+	floor_snap_length = 0.0 if _rising > 0.5 else hold
 	var was := global_position
 	move_and_slide()
 
@@ -324,6 +356,7 @@ func _physics_process(delta: float) -> void:
 	speed = minf(speed, maxf(0.8, gone.dot(heading) + 1.0))
 	if is_on_floor() or floating:
 		if _air > 0.35:
+			_landed()
 			_squash = minf(1.0, _air)
 			Sfx.play("land", -3.0, 0.8)
 			_dust.restart()
@@ -341,11 +374,16 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	_noises(floating, delta)
 	if not is_ridden() and (is_on_floor() or floating) and speed < 0.02 and _squash < 0.01:
-		if _by_the_rails(up):
+		if _by_the_rails(place):
 			if Engine.get_physics_frames() - _boarded_at > 90:
-				_off_the_rails(up)
+				_off_the_rails(place)
 		elif planet.waves == null:
 			set_physics_process(false)  # parked: nothing to work out until she gets in
+
+
+## It has come down after a jump.
+func _landed() -> void:
+	pass
 
 
 ## True where a train would run into it.
@@ -380,7 +418,7 @@ func _wish(up: Vector3) -> Vector3:
 
 func _come_down(up: Vector3, delta: float) -> void:
 	_high = maxf(0.0, _high - DROP_SPEED * delta)
-	global_position = _ground(up) + up * _high
+	global_position = _ground(space.here.planet.beneath(global_position)) + up * _high
 	_pose(0.0)  # (level, whatever the ground was like where it last stood)
 	if _high > 0.0:
 		return
@@ -395,12 +433,13 @@ func _come_down(up: Vector3, delta: float) -> void:
 func _process(delta: float) -> void:
 	if is_ridden():
 		# The view swings round behind it by itself, when she is not turning it.
-		space.rig.swing_behind(heading, delta, clampf(absf(speed) / CRUISE, 0.0, 1.0))
+		space.rig.swing_behind(heading, delta, clampf(absf(speed) / cruise, 0.0, 1.0))
+		space.rig.rush = smoothstep(cruise * 0.8, fast, speed)
 
 
 ## Stands it along the slope, spins the wheels and lets it bounce.
 func _pose(delta: float) -> void:
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	# (Under the parachute is_on_floor() still tells of the place where it last stood.)
 	var under := get_floor_normal() if _high <= 0.0 and is_on_floor() else up
 	_normal = _normal.slerp(under, 1.0 - exp(-9.0 * delta)).normalized() if delta > 0.0 else up

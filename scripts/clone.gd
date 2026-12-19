@@ -92,7 +92,8 @@ func _process(delta: float) -> void:
 func _show() -> void:
 	var floats := planet.water_depth(_place) > FLOAT_DEPTH
 	var height := planet.water_level - FLOAT_DEPTH + planet.swell(_place) if floats else planet.height(_place)
-	transform = Transform3D(Basis.looking_at(_facing, _place).scaled(scale), _place * height)
+	var up := planet.up_at(_place * height)
+	transform = Transform3D(Basis.looking_at((_facing - up * _facing.dot(up)).normalized(), up).scaled(scale), _place * height)
 	if not _is_cat:
 		model.call("swim", floats)
 

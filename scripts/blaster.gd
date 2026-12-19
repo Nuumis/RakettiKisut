@@ -14,6 +14,7 @@ extends Node3D
 ## space.gd makes this and sets `world` to itself, so it works on both planets.
 
 const Pal := preload("res://scripts/pal.gd")
+const Planet := preload("res://scripts/planet.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 
@@ -61,7 +62,7 @@ func clear() -> void:
 
 func held() -> bool:
 	# In a boat she can shoot too, but not in the train, the swing, the sled or the rocket.
-	return Game.holding_tool() and not Game.ui_open and (not world.player.riding or world.player.boat != null)
+	return Game.holding_tool() and Game.bar_selected() != "grapple" and not Game.ui_open and (not world.player.riding or world.player.boat != null)
 
 
 ## Shoots one dart, if the blaster is in her hand and has had time to reload.
@@ -72,7 +73,7 @@ func fire() -> void:
 	var camera: Camera3D = world.rig.camera
 	var aim := -camera.global_basis.z
 	# Forgiving aim: pointing roughly at a target (within AIM_HELP) sends the dart straight at it.
-	var start_point: Vector3 = world.player.global_position + world.player.global_position.normalized() * 1.0
+	var start_point: Vector3 = world.player.global_position + Planet.up(world.player.global_position) * 1.0
 	var chosen: Node3D = null
 	var snowy := Game.bar_selected() == "snow_cannon"
 	for target in _targets(snowy):
@@ -83,10 +84,10 @@ func fire() -> void:
 		if to.length() < 60.0 and minf(aim.angle_to(to), aim.angle_to(seen)) < AIM_HELP:
 			# Darts fall a little on the way, so aim as much higher.
 			var flight := to.length() / SPEED
-			aim = (to + start_point.normalized() * (0.5 * FALL * flight * flight - 0.8 * flight)).normalized()
+			aim = (to + Planet.up(start_point) * (0.5 * FALL * flight * flight - 0.8 * flight)).normalized()
 			chosen = target
 			break
-	var up: Vector3 = world.player.global_position.normalized()
+	var up: Vector3 = Planet.up(world.player.global_position)
 	var start: Vector3 = world.player.global_position + up * 1.0 + aim * 0.6
 	var velocity := aim * SPEED + up * 0.8
 	_send_off(start, velocity, chosen, snowy, false)
@@ -118,7 +119,7 @@ func _hits_girl(from: Vector3, to: Vector3, theirs: bool) -> bool:
 		return true
 	if world.player.indoors or world.rocket.in_flight():
 		return false
-	var middle: Vector3 = world.player.global_position + world.player.global_position.normalized() * 0.65
+	var middle: Vector3 = world.player.global_position + Planet.up(world.player.global_position) * 0.65
 	if Geometry3D.get_closest_point_to_segment(middle, from, to).distance_to(middle) > 0.65:
 		return false
 	world.player.girl.celebrate()
@@ -145,7 +146,7 @@ func _physics_process(delta: float) -> void:
 			_pop(i)
 			continue
 		var velocity: Vector3 = d["velocity"]
-		velocity -= node.global_position.normalized() * FALL * delta
+		velocity -= Planet.up(node.global_position) * FALL * delta
 		if not is_instance_valid(d["target"]) or not d["target"].can_be_hit():
 			d["target"] = null  # somebody else got it first
 		var chosen: Node3D = d["target"]
@@ -187,7 +188,7 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("plop", -10.0, 1.2)
 			continue
 		node.global_position = to
-		node.look_at(to + velocity, node.global_position.normalized())
+		node.look_at(to + velocity, Planet.up(node.global_position))
 
 
 ## Everything that can be hit right now with a dart, or with a snowball if `snowy`.
@@ -241,7 +242,7 @@ func _make_snowball() -> Node3D:
 ## A burst of snow where a snowball hits.
 func _puff(at: Vector3) -> void:
 	Sfx.play("snow", -6.0, randf_range(0.9, 1.2))
-	var up := at.normalized()
+	var up := Planet.up(at)
 	var snow := Mat.glow(Color("f4fbff"))
 	for k in 9:
 		var flake := Build.sphere(self, randf_range(0.04, 0.09), snow, Vector3.ZERO, Vector3.ONE, 6)

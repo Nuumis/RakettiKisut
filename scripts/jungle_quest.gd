@@ -132,9 +132,6 @@ func _talk_mamma() -> void:
 				Game.coins += COINS
 				var lines := ["Pikku-Uu! Siinähän sinä olet! Kiitos, kiitos!", "Voi, hän ei halua päästää sinusta irti.",
 						"Pikku-Uu saa lähteä seikkailemaan sinun kanssasi. Pidä hänestä hyvää huolta!"]
-				if Game.is_wearing("jetpack"):
-					# There is room for only one of them on her back.
-					lines.append("Rakettireppusi odottaa kotona naulakossa. Siellä voit vaihtaa!")
 				Game.add("monkey_pal")
 				say("Mamma Manka", lines, _thanks)
 			else:
@@ -174,7 +171,7 @@ func refresh() -> void:
 	_baby.visible = s < STEP.BABY or (s == STEP.BABY and not carrying())
 	_carried.visible = carrying()
 	# It sits behind whatever she has on her back already.
-	_carried.position.z = 0.36 if Game.wearing.has("back") else 0.2
+	_carried.position.z = 0.36 if Game.wearing.has("pack") else 0.2
 
 
 # ------------------------------------------------------------ bananas
@@ -183,6 +180,9 @@ func _banana() -> void:
 	if step() != STEP.BANANAS or bananas() >= WANTED:
 		return
 	Game.extra["jungle_bananas"] = bananas() + 1
+	if bananas() >= WANTED:
+		# Picked from the rover they count as a ride too: Kiki gives her bike for that.
+		Game.extra["bike_rides"] = maxi(1, int(Game.extra.get("bike_rides", 0)))
 	Game.save_game()
 	Game.changed.emit()
 	if bananas() >= WANTED:
@@ -229,7 +229,7 @@ func tell_result(place: int) -> void:
 # ------------------------------------------------------------ the baby
 
 func _process(delta: float) -> void:
-	if step() == STEP.BANANAS and bananas() < WANTED and not world.bike.is_ridden() and bananas() > 0 and not world.track.racing():
+	if step() == STEP.BANANAS and bananas() < WANTED and not world.bike.is_ridden() and world.space.vehicle() == null and bananas() > 0 and not world.track.racing():
 		hud().show_race("")
 	if step() != STEP.BABY or carrying() or not on_foot():
 		return
@@ -274,6 +274,8 @@ func pointer_info() -> Dictionary:
 		STEP.BANANAS:
 			if bananas() >= WANTED:
 				return _sign(_kiki.global_position, 2.4, "Kiki", 7.0)
+			if world.space.vehicle() != null:
+				return {}  # (she can pick them on her own bike too)
 			return _sign(world.bike.global_position, 1.7, "Crossipyörä", 4.0)
 		STEP.BABY:
 			if carrying():

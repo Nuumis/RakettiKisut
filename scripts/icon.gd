@@ -105,6 +105,35 @@ func _draw() -> void:
 			draw_circle(sweet, s * 0.26, Pal.SCARLET)
 			draw_arc(sweet, s * 0.14, 0.0, TAU, 20, Pal.LEMON, s * 0.06)
 			draw_circle(sweet, s * 0.05, Pal.LEMON)
+		"magic_yarn":
+			# A red ball of yarn with its end hanging out.
+			draw_arc(c + Vector2(0.2, 0.22) * s, s * 0.2, -0.2, 1.9, 12, Pal.COFFEE, s * 0.1)
+			draw_arc(c + Vector2(0.2, 0.22) * s, s * 0.2, -0.2, 1.9, 12, Pal.SCARLET, s * 0.05)
+			draw_circle(c + Vector2(-0.04, -0.04) * s, s * 0.36, Pal.COFFEE)
+			draw_circle(c + Vector2(-0.04, -0.04) * s, s * 0.31, Pal.SCARLET)
+			for k in 3:
+				draw_arc(c + Vector2(-0.3 + k * 0.05, -0.28 + k * 0.02) * s, s * (0.24 + k * 0.1), 0.1, 1.5, 14, Pal.ROSE[0], s * 0.035)
+		"builder_hammer":
+			# A hammer with a blue head, and a star beside it.
+			draw_line(c + Vector2(-0.3, 0.4) * s, c + Vector2(0.1, -0.1) * s, Pal.COFFEE, s * 0.18)
+			draw_line(c + Vector2(-0.28, 0.375) * s, c + Vector2(0.1, -0.1) * s, Pal.GINGER[0], s * 0.1)
+			_shape(s, c, [Vector2(-0.2, -0.26), Vector2(0.03, -0.46), Vector2(0.42, -0.02), Vector2(0.2, 0.18)], Pal.DENIM[0])
+			_flat(s, c, [Vector2(-0.12, -0.25), Vector2(0.02, -0.37), Vector2(0.08, -0.3), Vector2(-0.06, -0.18)], Pal.WHITE[0])
+			for k in 2:
+				var at: Vector2 = c + [Vector2(0.34, 0.34), Vector2(-0.36, -0.12)][k] * s
+				for way: Vector2 in [Vector2(0.1, 0.0), Vector2(0.0, 0.1)]:
+					draw_line(at - way * s, at + way * s, Pal.GOLD, s * 0.05)
+		"bike_remote":
+			# A yellow handlebar with a button: two grips, a board in the middle and a feeler.
+			draw_line(c + Vector2(0.0, -0.12) * s, c + Vector2(0.14, -0.4) * s, Pal.COFFEE, s * 0.07)
+			draw_circle(c + Vector2(0.14, -0.4) * s, s * 0.085, Pal.COFFEE)
+			draw_circle(c + Vector2(0.14, -0.4) * s, s * 0.05, Color("ffe98a"))
+			draw_line(c + Vector2(-0.44, -0.06) * s, c + Vector2(0.44, -0.06) * s, Pal.COFFEE, s * 0.15)
+			for side: float in [-1.0, 1.0]:
+				draw_line(c + Vector2(0.24 * side, -0.06) * s, c + Vector2(0.42 * side, -0.06) * s, Pal.ROSE[0], s * 0.09)
+			_shape(s, c, [Vector2(-0.2, -0.18), Vector2(0.2, -0.18), Vector2(0.16, 0.36), Vector2(-0.16, 0.36)], Pal.GOLD)
+			draw_circle(c + Vector2(0.0, 0.1) * s, s * 0.13, Pal.COFFEE)
+			draw_circle(c + Vector2(0.0, 0.1) * s, s * 0.09, Pal.SCARLET)
 		"rover_remote":
 			# A white box with a big red button, two small ones and a feeler.
 			draw_line(c + Vector2(0.17, -0.2) * s, c + Vector2(0.28, -0.4) * s, Pal.COFFEE, s * 0.07)
@@ -180,6 +209,17 @@ func _draw() -> void:
 			var letter_size := int(s * 0.46)
 			var letter_wide := letter_font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, letter_size).x
 			draw_string(letter_font, c + Vector2(-letter_wide * 0.5, s * 0.17), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, letter_size, Pal.LEMON)
+		"grapple":
+			# A golden hook with three claws on a rope.
+			for pass_number in 2:
+				var ink: Color = Pal.COFFEE if pass_number == 0 else Pal.PLUM[0]
+				draw_polyline(PackedVector2Array([c + Vector2(-0.4, 0.42) * s, c + Vector2(-0.22, 0.12) * s, c + Vector2(-0.12, 0.22) * s, c + Vector2(0.06, -0.06) * s]), ink, s * (0.16 if pass_number == 0 else 0.08))
+			for claw: Array in [[Vector2(0.04, -0.06), Vector2(-0.2, -0.14), Vector2(-0.14, -0.4)], [Vector2(0.08, -0.08), Vector2(0.24, -0.26), Vector2(0.18, -0.46)], [Vector2(0.06, -0.04), Vector2(0.16, 0.18), Vector2(0.42, 0.1)]]:
+				var line := PackedVector2Array(claw.map(func(v: Vector2) -> Vector2: return c + v * s))
+				draw_polyline(line, Pal.COFFEE, s * 0.17)
+				draw_polyline(line, Pal.YELLOW[0], s * 0.09)
+			draw_circle(c + Vector2(0.06, -0.06) * s, s * 0.11, Pal.COFFEE)
+			draw_circle(c + Vector2(0.06, -0.06) * s, s * 0.07, Pal.YELLOW[0])
 		"blaster":
 			_shape(s, c, [Vector2(-0.4, -0.18), Vector2(0.2, -0.18), Vector2(0.2, 0.06), Vector2(-0.4, 0.06)], Color("4a8fd0"))
 			_shape(s, c, [Vector2(0.2, -0.12), Vector2(0.46, -0.12), Vector2(0.46, 0.0), Vector2(0.2, 0.0)], Color("f08a3c"))
@@ -274,7 +314,15 @@ func _garment(s: float, c: Vector2, item: Dictionary) -> void:
 			for side: float in [-1.0, 1.0]:
 				draw_circle(c + Vector2(0.1 * side, -0.02) * s, s * 0.04, Pal.COFFEE)
 			draw_arc(c + Vector2(0.0, 0.1) * s, s * 0.08, 0.3, PI - 0.3, 10, Pal.COFFEE, s * 0.035)
-		"back":
+		"pack" when style == "wings":
+			# Butterfly wings.
+			for side: float in [-1.0, 1.0]:
+				_shape(s, c, [Vector2(0.02 * side, 0.04), Vector2(0.14 * side, -0.24), Vector2(0.34 * side, -0.4), Vector2(0.45 * side, -0.3), Vector2(0.4 * side, -0.06), Vector2(0.2 * side, 0.06)], main)
+				_shape(s, c, [Vector2(0.02 * side, 0.0), Vector2(0.24 * side, 0.02), Vector2(0.36 * side, 0.14), Vector2(0.3 * side, 0.34), Vector2(0.14 * side, 0.26)], main)
+				draw_circle(c + Vector2(0.29 * side, -0.2) * s, s * 0.08, trim)
+				draw_circle(c + Vector2(0.22 * side, 0.14) * s, s * 0.06, trim)
+			draw_line(c + Vector2(0.0, -0.14) * s, c + Vector2(0.0, 0.2) * s, Pal.COFFEE, s * 0.09)
+		"pack":
 			# A jetpack: two little tanks side by side, with flames.
 			for x: float in [-0.17, 0.17]:
 				_flat(s, c, [Vector2(x - 0.09, 0.26), Vector2(x + 0.09, 0.26), Vector2(x, 0.48)], Color("f7a83c"))
@@ -369,6 +417,11 @@ func _hat(s: float, c: Vector2, style: String, main: Color, dark: Color, trim: C
 			for x in [-0.17, 0.0, 0.17]:
 				draw_line(c + Vector2(x * 0.5, -0.1) * s, c + Vector2(x, 0.1) * s, dark, s * 0.035)
 			_shape(s, c, [Vector2(-0.36, 0.1), Vector2(0.36, 0.1), Vector2(0.36, 0.26), Vector2(-0.36, 0.26)], trim)
+		"santa":
+			_shape(s, c, [Vector2(-0.32, 0.16), Vector2(-0.2, -0.18), Vector2(0.06, -0.38), Vector2(0.36, -0.14), Vector2(0.18, -0.12), Vector2(0.32, 0.16)], main)
+			draw_circle(c + Vector2(0.36, -0.08) * s, s * 0.12, Pal.COFFEE)
+			draw_circle(c + Vector2(0.36, -0.08) * s, s * 0.08, trim)
+			_shape(s, c, [Vector2(-0.38, 0.12), Vector2(0.38, 0.12), Vector2(0.38, 0.3), Vector2(-0.38, 0.3)], trim)
 		"straw":
 			# A wide brim with a ribbon round the crown.
 			draw_colored_polygon(_ellipse(c + Vector2(0.0, 0.14) * s, s * 0.48, s * 0.17), Pal.COFFEE)
@@ -415,6 +468,22 @@ func _hat(s: float, c: Vector2, style: String, main: Color, dark: Color, trim: C
 			_shape(s, c, [Vector2(0.02, -0.08), Vector2(0.32, -0.08), Vector2(0.35, 0.18), Vector2(0.02, 0.18)], Color("8fe4ea"))
 			_shape(s, c, [Vector2(0.06, -0.17), Vector2(0.46, -0.25), Vector2(0.44, -0.16), Vector2(0.06, -0.08)], dark)
 			_flat(s, c, [Vector2(-0.33, -0.06), Vector2(-0.02, -0.06), Vector2(-0.02, 0.03), Vector2(-0.34, 0.03)], trim)
+		"band":
+			# A red band with a golden paw, tied at one side.
+			_shape(s, c, [Vector2(0.28, -0.1), Vector2(0.48, 0.16), Vector2(0.4, 0.24), Vector2(0.24, 0.04)], main)
+			_shape(s, c, [Vector2(0.26, 0.0), Vector2(0.36, 0.36), Vector2(0.24, 0.38), Vector2(0.2, 0.06)], main)
+			_shape(s, c, [Vector2(-0.44, -0.2), Vector2(0.0, -0.1), Vector2(0.32, -0.2), Vector2(0.32, 0.06), Vector2(0.0, 0.16), Vector2(-0.44, 0.06)], main)
+			draw_circle(c + Vector2(-0.07, 0.06) * s, s * 0.085, trim)
+			for k in 3:
+				draw_circle(c + Vector2(-0.07 + (k - 1) * 0.09, -0.06 - (0.02 if k == 1 else 0.0)) * s, s * 0.04, trim)
+		"builder":
+			# A yellow helmet with a peak and three white ridges.
+			draw_circle(c + Vector2(0.0, 0.08) * s, s * 0.36, Pal.COFFEE)
+			draw_circle(c + Vector2(0.0, 0.08) * s, s * 0.31, main)
+			_shape(s, c, [Vector2(-0.46, 0.1), Vector2(0.46, 0.1), Vector2(0.42, 0.24), Vector2(-0.42, 0.24)], main)
+			_flat(s, c, [Vector2(-0.42, 0.25), Vector2(0.42, 0.25), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)], Color(0.0, 0.0, 0.0, 0.0))
+			for x: float in [-0.15, 0.0, 0.15]:
+				draw_line(c + Vector2(x, -0.2 + absf(x) * 0.4) * s, c + Vector2(x * 1.2, 0.07) * s, trim, s * 0.06)
 		"antlers":
 			# A pink band with a pair of glowing antlers.
 			for pass_number in 2:
@@ -463,6 +532,15 @@ func _necklace(s: float, c: Vector2, style: String, main: Color, trim: Color) ->
 				else:
 					@warning_ignore("integer_division")
 					draw_circle(loop[i], big, sweets[(i / 2) % 5] if style == "candy" else main)
+		return
+	if style == "lights":
+		var bulbs := [Color("ff5a4e"), Color("ffd84a"), Color("6fe07a"), Color("6fb8ff"), Color("ff8fd0")]
+		draw_polyline(loop, Pal.COFFEE, s * 0.07)
+		draw_polyline(loop, main, s * 0.035)
+		for i in range(1, 25, 3):
+			draw_circle(loop[i], s * 0.085, Pal.COFFEE)
+			@warning_ignore("integer_division")
+			draw_circle(loop[i], s * 0.055, bulbs[(i / 3) % 5])
 		return
 	draw_polyline(loop, Pal.COFFEE, s * 0.11)
 	draw_polyline(loop, Pal.GOLD, s * 0.05)

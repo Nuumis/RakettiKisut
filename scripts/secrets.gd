@@ -57,6 +57,26 @@ const THINGS := {
 	"explorer_hat": ["Kurkista", "Tutkimusmatkailijan hattu! Alla asuu sammakko.", "plop"],
 	"carved_cat": ["Kosketa", "Ikivanha kissapatsas. Sen silmät syttyivät!", "chime"],
 	"coconut": ["Koputa", "Kop kop! Kookospähkinä, jolla on hassu naama.", "blip"],
+	"sundial": ["Katso", "Aurinkokello! Se näyttää, että on leikkiaika.", "chime"],
+	"bee_house": ["Koputa", "Bzzz! Pörriäinen kurkistaa pesästään.", "blip"],
+	"watering_can": ["Kurkista", "Vanha kastelukannu. Sammakko kylpee siinä!", "plop"],
+	"chess_cat": ["Kosketa", "Shakkinappula, jolla on viikset!", "blip"],
+	"giant_carrot": ["Vedä", "Valtava porkkana! Se ei irtoa millään.", "plop"],
+	"tiny_snowman": ["Moikkaa", "Pikkuinen lumiukko vilkuttaa sinulle!", "chirp"],
+	"ice_fish": ["Katso", "Kala jääpalan sisällä! Se iski silmää.", "plop"],
+	"gingerbread": ["Koputa", "Piparkakkutalo! Se tuoksuu joululta.", "sparkle"],
+	"nutcracker": ["Moikkaa", "Pähkinänsärkijä nostaa kätensä tervehdykseen!", "bite"],
+	"sleigh_bell": ["Helistä", "Kilin kulin! Pukin reen tiuku.", "chime"],
+	"toy_brick": ["Kosketa", "Jättiläisen rakennuspalikka! Kuka sen pudotti?", "plop"],
+	"cube_egg": ["Koputa", "Nelikulmainen muna! Sisältä kuuluu: piip.", "chirp"],
+	"toolbox": ["Avaa", "Työkalupakki! Sisällä on pikkuinen vasara.", "open"],
+	"puzzle_cube": ["Pyöritä", "Värikäs pulmakuutio! Saatko sen valmiiksi?", "blip"],
+	"cube_snail": ["Moikkaa", "Kuutioetana! Sen kuorikin on kuutio.", "chirp"],
+	"golden_claw": ["Kosketa", "Kultainen kynsi! Joku mestari on raapinut täällä.", "chime"],
+	"cat_scroll": ["Lue", "Vanha kirjakäärö: ”Ninja nukkuu kaksikymmentä tuntia.”", "open"],
+	"nap_box": ["Kurkista", "Laatikko! Sisällä nukkuu kissanpentu.", "meow"],
+	"wind_up_mouse": ["Vedä", "Vetohiiri! Surr, surr, se tärisee.", "blip"],
+	"tiny_ninja": ["Moikkaa", "Pikkuinen ninja! Hups, se luuli olevansa näkymätön.", "chirp"],
 }
 
 ## Set by the planet before this is added to it.
@@ -204,7 +224,7 @@ func _act(thing: Dictionary) -> void:
 		if surprise != null:
 			surprise.visible = true  # (the mouse that was asleep, the lamp that comes on)
 			surprise.scale = Vector3.ONE
-		var up := node.global_position.normalized()
+		var up: Vector3 = world.planet.up_at(node.global_position)
 		var rest := node.position
 		t.tween_property(node, "position", rest + up * 0.22, 0.16).set_ease(Tween.EASE_OUT)
 		t.tween_property(node, "position", rest, 0.2).set_ease(Tween.EASE_IN)
@@ -216,7 +236,7 @@ func _act(thing: Dictionary) -> void:
 
 
 func _sparkle(node: Node3D) -> void:
-	var up := node.global_position.normalized()
+	var up: Vector3 = world.planet.up_at(node.global_position)
 	var gold := Mat.glow(Pal.GOLD.lerp(Color.WHITE, 0.4))
 	for k in 8:
 		var a := k * TAU / 8.0
@@ -277,6 +297,87 @@ func _model(id: String) -> Node3D:
 	var gold := Mat.cel(Color("f0c75e"), Color("c4953a"))
 	var eye := Mat.glow(Pal.COFFEE)
 	match id:
+		"toy_brick":
+			var yellow := Mat.pair(Pal.YELLOW)
+			Build.box(m, Vector3(0.62, 0.3, 0.34), yellow, Vector3(0.0, 0.15, 0.0))
+			for k in 8:
+				Build.cylinder(m, 0.052, 0.052, 0.07, yellow, Vector3((k % 4 - 1.5) * 0.15, 0.33, 0.08 if k < 4 else -0.08), Vector3.ZERO, 10)
+		"cube_egg":
+			Build.box(m, Vector3(0.3, 0.36, 0.3), cream, Vector3(0.0, 0.18, 0.0), Vector3(0.0, 20.0, 0.0))
+			for k in 5:
+				Build.box(m, Vector3(0.07, 0.07, 0.02), Mat.pair(Pal.ROSE), Vector3(0.0, 0.18, 0.0) + Basis(Vector3.UP, deg_to_rad(20.0)) * Vector3((k % 3 - 1) * 0.09, (k / 2 - 1) * 0.11, -0.152), Vector3(0.0, 20.0, 0.0))
+			for k in 9:
+				var a := k * TAU / 9.0
+				Critter.stick(m, Vector3(sin(a) * 0.34, 0.03, cos(a) * 0.34), Vector3(sin(a + 0.9) * 0.3, 0.09, cos(a + 0.9) * 0.3), 0.022, 0.018, wood)
+		"toolbox":
+			Build.box(m, Vector3(0.5, 0.22, 0.26), red, Vector3(0.0, 0.11, 0.0))
+			var lid := _lid(m, Vector3(0.0, 0.22, 0.13), Vector3(95.0, 0.0, 0.0))
+			Build.box(lid, Vector3(0.5, 0.07, 0.26), red, Vector3(0.0, 0.035, -0.13))
+			Build.torus(lid, 0.05, 0.08, dark, Vector3(0.0, 0.07, -0.13), Vector3(90.0, 0.0, 0.0))
+			var tool := _surprise(m, Vector3(0.0, 0.24, 0.0))
+			Build.cylinder(tool, 0.015, 0.015, 0.24, wood, Vector3(0.0, 0.07, 0.0), Vector3(0.0, 0.0, 24.0), 6)
+			Build.box(tool, Vector3(0.14, 0.06, 0.06), Mat.pair(Pal.DENIM), Vector3(-0.05, 0.19, 0.0), Vector3(0.0, 0.0, 24.0))
+		"puzzle_cube":
+			var inks := [red, Mat.pair(Pal.YELLOW), Mat.pair(Pal.LEAF), Mat.pair(Pal.DENIM), white, Mat.pair(Pal.ROSE)]
+			var tilt := Build.pivot(m, Vector3(0.0, 0.22, 0.0), Vector3(0.0, 28.0, 0.0))
+			Build.box(tilt, Vector3(0.4, 0.4, 0.4), dark)
+			for side in 5:
+				var face := Build.pivot(tilt, Vector3.ZERO, Vector3(0.0, side * 90.0, 0.0) if side < 4 else Vector3(90.0, 0.0, 0.0))
+				for k in 9:
+					Build.box(face, Vector3(0.112, 0.112, 0.02), inks[(k * 5 + side * 7 + k / 3) % 6], Vector3((k % 3 - 1) * 0.127, (k / 3 - 1) * 0.127, -0.2))
+		"cube_snail":
+			Build.box(m, Vector3(0.16, 0.12, 0.5), Mat.pair(Pal.LEAF), Vector3(0.0, 0.06, 0.0))
+			Build.box(m, Vector3(0.15, 0.2, 0.14), Mat.pair(Pal.LEAF), Vector3(0.0, 0.14, -0.22))
+			Build.box(m, Vector3(0.24, 0.32, 0.32), Mat.pair(Pal.ROSE), Vector3(0.0, 0.28, 0.07))
+			Build.box(m, Vector3(0.25, 0.16, 0.16), Mat.pair(Pal.PLUM), Vector3(0.0, 0.28, 0.07))
+			for side: float in [-1.0, 1.0]:
+				Build.box(m, Vector3(0.025, 0.12, 0.025), Mat.pair(Pal.LEAF), Vector3(0.045 * side, 0.3, -0.25))
+				Build.box(m, Vector3(0.045, 0.045, 0.045), eye, Vector3(0.045 * side, 0.37, -0.25))
+		"golden_claw":
+			Build.box(m, Vector3(0.34, 0.1, 0.34), wood, Vector3(0.0, 0.05, 0.0))
+			Build.rope(m, [Vector3(0.0, 0.08, 0.08), Vector3(0.0, 0.3, 0.1), Vector3(0.0, 0.48, -0.02), Vector3(0.0, 0.5, -0.2)], [0.09, 0.08, 0.05, 0.0], gold, 10, 4)
+		"cat_scroll":
+			Build.cylinder(m, 0.05, 0.05, 0.4, cream, Vector3(0.0, 0.06, -0.12), Vector3(0.0, 0.0, 90.0), 10)
+			Build.cylinder(m, 0.05, 0.05, 0.4, cream, Vector3(0.0, 0.06, 0.14), Vector3(0.0, 0.0, 90.0), 10)
+			Build.box(m, Vector3(0.34, 0.012, 0.26), cream, Vector3(0.0, 0.025, 0.01))
+			Build.sphere(m, 0.04, red, Vector3(0.0, 0.034, 0.03), Vector3(1.0, 0.2, 0.8), 8)
+			for k in 3:
+				Build.sphere(m, 0.018, red, Vector3((k - 1) * 0.04, 0.034, -0.02), Vector3(1.0, 0.3, 1.0), 6)
+		"nap_box":
+			var card := Mat.cel(Color("dcaa6c"), Color("ad7b46"))
+			for k in 4:
+				var side := Build.pivot(m, Vector3.ZERO, Vector3(0.0, k * 90.0, 0.0))
+				Build.box(side, Vector3(0.5, 0.26, 0.03), card, Vector3(0.0, 0.13, 0.25))
+				Build.box(side, Vector3(0.48, 0.02, 0.16), card, Vector3(0.0, 0.24, 0.32), Vector3(30.0, 0.0, 0.0))
+			var ginger := Mat.pair(Pal.GINGER)
+			Build.sphere(m, 0.17, ginger, Vector3(0.02, 0.12, 0.05), Vector3(1.15, 0.7, 0.9), 12)
+			Build.sphere(m, 0.1, ginger, Vector3(-0.07, 0.17, -0.09), Vector3(1.0, 0.85, 1.0), 10)
+			for side: float in [-1.0, 1.0]:
+				Build.cylinder(m, 0.0, 0.04, 0.08, ginger, Vector3(-0.07 + 0.055 * side, 0.27, -0.08), Vector3(0.0, 0.0, -16.0 * side), 6)
+				Build.box(m, Vector3(0.035, 0.008, 0.01), eye, Vector3(-0.07 + 0.04 * side, 0.18, -0.185))
+		"wind_up_mouse":
+			var fur := Mat.pair(Pal.GREY)
+			Build.sphere(m, 0.16, fur, Vector3(0.0, 0.13, 0.02), Vector3(0.85, 0.8, 1.35), 12)
+			Build.sphere(m, 0.022, Mat.pair(Pal.PINK), Vector3(0.0, 0.12, -0.2), Vector3.ONE, 6)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(m, 0.055, Mat.pair(Pal.PINK), Vector3(0.08 * side, 0.25, -0.08), Vector3(1.0, 1.0, 0.3), 8)
+				Build.sphere(m, 0.014, eye, Vector3(0.045 * side, 0.16, -0.17), Vector3.ONE, 5)
+				Build.torus(m, 0.02, 0.04, gold, Vector3(0.035 * side, 0.37, 0.06), Vector3(90.0, 0.0, 0.0))
+			Build.cylinder(m, 0.01, 0.01, 0.12, gold, Vector3(0.0, 0.3, 0.06), Vector3.ZERO, 5)
+			Build.rope(m, [Vector3(0.0, 0.08, 0.2), Vector3(0.06, 0.03, 0.34), Vector3(-0.04, 0.03, 0.46)], [0.014, 0.012, 0.008], Mat.pair(Pal.PINK), 5)
+		"tiny_ninja":
+			var night := Mat.pair(Pal.NIGHT)
+			Build.cylinder(m, 0.07, 0.11, 0.2, night, Vector3(0.0, 0.1, 0.0), Vector3.ZERO, 10)
+			Build.sphere(m, 0.1, night, Vector3(0.0, 0.27, 0.0), Vector3.ONE, 12)
+			Build.box(m, Vector3(0.15, 0.05, 0.05), Mat.pair(Pal.SKIN), Vector3(0.0, 0.285, -0.075))
+			Build.torus(m, 0.07, 0.112, red, Vector3(0.0, 0.33, 0.0), Vector3.ZERO, Vector3(1.0, 0.5, 1.0))
+			for side: float in [-1.0, 1.0]:
+				Build.cylinder(m, 0.0, 0.035, 0.08, night, Vector3(0.055 * side, 0.385, 0.0), Vector3(0.0, 0.0, -16.0 * side), 6)
+				Build.sphere(m, 0.014, eye, Vector3(0.035 * side, 0.29, -0.1), Vector3.ONE, 5)
+			Build.rope(m, [Vector3(0.0, 0.33, 0.1), Vector3(0.05, 0.31, 0.2), Vector3(0.03, 0.27, 0.3)], [0.016, 0.02, 0.014], red, 5, 3, 0.4)
+			var arm := Build.pivot(m, Vector3(0.08, 0.16, 0.0))
+			arm.name = "Wave"
+			Build.capsule(arm, 0.024, 0.14, night, Vector3(0.05, 0.045, 0.0), Vector3(0.0, 0.0, -50.0))
 		"gnome":
 			Build.cylinder(m, 0.09, 0.16, 0.26, Mat.pair(Pal.GREY), Vector3(0.0, 0.13, 0.0), Vector3.ZERO, 10)
 			Build.sphere(m, 0.1, Mat.pair(Pal.SKIN), Vector3(0.0, 0.32, 0.0), Vector3.ONE, 10)
@@ -492,6 +593,110 @@ func _model(id: String) -> Node3D:
 			var lights := _surprise(m, Vector3(0.0, 0.585, -0.152))
 			for side: float in [-1.0, 1.0]:
 				Build.sphere(lights, 0.032, Mat.glow(Color("9ffbe0")), Vector3(0.062 * side, 0.0, 0.0), Vector3(1.0, 1.2, 0.5), 7)
+		"sundial":
+			var stone := Mat.pair(Pal.ROCK)
+			Build.cylinder(m, 0.1, 0.17, 0.5, stone, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, 10)
+			Build.cylinder(m, 0.28, 0.24, 0.07, stone, Vector3(0.0, 0.5, 0.0), Vector3.ZERO, 18)
+			Build.cylinder(m, 0.24, 0.24, 0.02, cream, Vector3(0.0, 0.54, 0.0), Vector3.ZERO, 18)
+			for k in 8:
+				var a := k * TAU / 8.0
+				Build.sphere(m, 0.018, dark, Vector3(cos(a) * 0.19, 0.552, sin(a) * 0.19), Vector3(1.0, 0.4, 1.0), 6)
+			Build.box(m, Vector3(0.015, 0.16, 0.2), gold, Vector3(0.0, 0.6, 0.02), Vector3(32.0, 0.0, 0.0))
+		"bee_house":
+			Build.cylinder(m, 0.035, 0.045, 0.5, wood, Vector3(0.0, 0.2, 0.0), Vector3.ZERO, 7)
+			for k in 4:
+				Build.sphere(m, 0.2 - absf(k - 1.2) * 0.035, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.5 + k * 0.1, 0.0), Vector3(1.0, 0.42, 1.0), 14)
+			Build.sphere(m, 0.05, eye, Vector3(0.0, 0.52, -0.18), Vector3(1.0, 1.0, 0.4), 9)
+			var bee := _surprise(m, Vector3(0.0, 0.52, -0.23))
+			Build.sphere(bee, 0.045, Mat.pair(Pal.YELLOW), Vector3.ZERO, Vector3(0.9, 0.9, 1.2), 8)
+			Build.torus(bee, 0.03, 0.048, dark, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(bee, 0.035, white, Vector3(0.035 * side, 0.045, 0.01), Vector3(1.0, 0.4, 0.8), 7)
+				Build.sphere(bee, 0.008, eye, Vector3(0.018 * side, 0.015, -0.05), Vector3.ONE, 5)
+		"watering_can":
+			var tin := Mat.pair(Pal.DENIM)
+			Build.cylinder(m, 0.16, 0.19, 0.3, tin, Vector3(0.0, 0.14, 0.0), Vector3.ZERO, 14)
+			Critter.stick(m, Vector3(0.15, 0.08, 0.0), Vector3(0.42, 0.34, 0.0), 0.04, 0.025, tin)
+			Build.cylinder(m, 0.07, 0.03, 0.06, tin, Vector3(0.44, 0.36, 0.0), Vector3(0.0, 0.0, -46.0), 10)
+			Build.torus(m, 0.11, 0.14, tin, Vector3(-0.18, 0.2, 0.0), Vector3(90.0, 0.0, 0.0))
+			var bather := _surprise(m, Vector3(0.0, 0.3, 0.0))
+			Build.sphere(bather, 0.09, Mat.pair(Pal.GRASS), Vector3.ZERO, Vector3(1.1, 0.8, 1.1), 10)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(bather, 0.032, Mat.pair(Pal.GRASS), Vector3(0.045 * side, 0.07, -0.04), Vector3.ONE, 7)
+				Build.sphere(bather, 0.014, eye, Vector3(0.047 * side, 0.077, -0.066), Vector3.ONE, 5)
+		"chess_cat":
+			Build.cylinder(m, 0.17, 0.2, 0.08, dark, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, 16)
+			Build.lathe(m, [Vector3(0.06, 0.4, 0.0), Vector3(0.075, 0.3, 0.0), Vector3(0.14, 0.1, 0.0), Vector3(0.15, 0.06, 0.0)], dark)
+			Build.torus(m, 0.05, 0.1, dark, Vector3(0.0, 0.39, 0.0))
+			Build.sphere(m, 0.14, dark, Vector3(0.0, 0.53, 0.0), Vector3(1.1, 0.95, 1.0), 14)
+			for side: float in [-1.0, 1.0]:
+				Build.cylinder(m, 0.0, 0.05, 0.12, dark, Vector3(0.085 * side, 0.67, 0.0), Vector3(0.0, 0.0, -14.0 * side), 6)
+				for k in 2:
+					Critter.stick(m, Vector3(0.05 * side, 0.5 - k * 0.025, -0.13), Vector3(0.22 * side, 0.53 - k * 0.06, -0.15), 0.006, 0.004, white)
+		"giant_carrot":
+			Build.sphere(m, 0.34, Mat.pair(Pal.WOOD), Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.35, 1.0), 12)
+			Build.lathe(m, [Vector3(0.0, 0.46, 0.0), Vector3(0.12, 0.44, 0.0), Vector3(0.19, 0.36, 0.0), Vector3(0.2, 0.2, 0.0), Vector3(0.17, 0.02, 0.0)], Mat.pair(Pal.GINGER))
+			for k in 7:
+				var a := k * TAU / 7.0
+				Build.rope(m, [Vector3(0.0, 0.42, 0.0), Vector3(cos(a) * 0.1, 0.66, sin(a) * 0.1), Vector3(cos(a) * 0.24, 0.8 + 0.05 * (k % 2), sin(a) * 0.24)], [0.025, 0.035, 0.012], Mat.pair(Pal.LEAF), 6)
+		"tiny_snowman":
+			Build.sphere(m, 0.17, white, Vector3(0.0, 0.14, 0.0), Vector3(1.0, 0.95, 1.0), 12)
+			Build.sphere(m, 0.12, white, Vector3(0.0, 0.36, 0.0), Vector3.ONE, 12)
+			Build.sphere(m, 0.09, white, Vector3(0.0, 0.53, 0.0), Vector3.ONE, 12)
+			Build.cylinder(m, 0.0, 0.015, 0.08, Mat.pair(Pal.GINGER), Vector3(0.0, 0.53, -0.12), Vector3(-90.0, 0.0, 0.0), 6)
+			Build.torus(m, 0.06, 0.1, red, Vector3(0.0, 0.455, 0.0))
+			Build.cylinder(m, 0.06, 0.07, 0.1, dark, Vector3(0.0, 0.65, 0.0), Vector3.ZERO, 12)
+			Build.cylinder(m, 0.11, 0.11, 0.015, dark, Vector3(0.0, 0.6, 0.0), Vector3.ZERO, 12)
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(m, 0.011, eye, Vector3(0.032 * side, 0.555, -0.083), Vector3.ONE, 5)
+			Critter.stick(m, Vector3(-0.1, 0.38, 0.0), Vector3(-0.25, 0.46, 0.0), 0.012, 0.008, wood)
+			var arm := Build.pivot(m, Vector3(0.1, 0.38, 0.0))
+			arm.name = "Wave"
+			Critter.stick(arm, Vector3.ZERO, Vector3(0.15, 0.1, 0.0), 0.012, 0.008, wood)
+		"ice_fish":
+			var ice := Mat.cel(Color("bfe6f7"), Color("8fc3e2"))
+			Build.box(m, Vector3(0.46, 0.1, 0.3), ice, Vector3(0.0, 0.03, 0.0))
+			Build.box(m, Vector3(0.46, 0.34, 0.05), ice, Vector3(0.0, 0.22, 0.13))
+			for x: float in [-0.21, 0.21]:
+				Build.box(m, Vector3(0.05, 0.34, 0.3), ice, Vector3(x, 0.22, 0.0))
+			Build.box(m, Vector3(0.46, 0.05, 0.3), ice, Vector3(0.0, 0.4, 0.0))
+			Build.sphere(m, 0.1, Mat.pair(Pal.GINGER), Vector3(-0.02, 0.23, -0.02), Vector3(1.25, 0.85, 0.6), 12)
+			Build.cylinder(m, 0.0, 0.07, 0.1, Mat.pair(Pal.GINGER), Vector3(0.13, 0.23, -0.02), Vector3(0.0, 0.0, 90.0), 5)
+			Build.sphere(m, 0.016, eye, Vector3(-0.085, 0.25, -0.07), Vector3.ONE, 6)
+		"gingerbread":
+			var ginger := Mat.pair(Pal.GINGER)
+			Build.box(m, Vector3(0.42, 0.32, 0.36), ginger, Vector3(0.0, 0.14, 0.0))
+			for side: float in [-1.0, 1.0]:
+				Build.box(m, Vector3(0.32, 0.04, 0.46), ginger, Vector3(0.125 * side, 0.39, 0.0), Vector3(0.0, 0.0, -42.0 * side))
+				for k in 4:
+					Build.sphere(m, 0.03, [red, Mat.pair(Pal.GRASS), Mat.pair(Pal.YELLOW), Mat.pair(Pal.ROSE)][k], Vector3(0.14 * side, 0.41, -0.17 + k * 0.115), Vector3.ONE, 7)
+			Build.sphere(m, 0.025, white, Vector3(0.0, 0.47, -0.22), Vector3.ONE, 7)
+			for k in 7:
+				Build.sphere(m, 0.022, white, Vector3(-0.21 + k * 0.07, 0.29 + 0.15 * (1.0 - absf(k - 3) / 3.0), -0.2), Vector3.ONE, 6)
+			var door := _lid(m, Vector3(-0.055, 0.1, -0.185), Vector3(0.0, 105.0, 0.0))
+			Build.box(door, Vector3(0.11, 0.18, 0.02), white, Vector3(0.055, 0.0, 0.0))
+			Build.box(_surprise(m, Vector3(0.0, 0.1, -0.183)), Vector3(0.1, 0.17, 0.01), Mat.glow(Color("ffe07a")))
+		"nutcracker":
+			for side: float in [-1.0, 1.0]:
+				Build.box(m, Vector3(0.07, 0.2, 0.09), dark, Vector3(0.05 * side, 0.1, 0.0))
+				Build.sphere(m, 0.013, eye, Vector3(0.035 * side, 0.58, -0.085), Vector3.ONE, 5)
+			Build.cylinder(m, 0.1, 0.12, 0.26, red, Vector3(0.0, 0.33, 0.0), Vector3.ZERO, 12)
+			Build.box(m, Vector3(0.02, 0.24, 0.01), gold, Vector3(0.0, 0.33, -0.115))
+			Build.cylinder(m, 0.09, 0.09, 0.16, Mat.pair(Pal.SKIN), Vector3(0.0, 0.54, 0.0), Vector3.ZERO, 12)
+			Build.box(m, Vector3(0.09, 0.05, 0.03), white, Vector3(0.0, 0.5, -0.085))
+			Build.cylinder(m, 0.1, 0.095, 0.16, dark, Vector3(0.0, 0.7, 0.0), Vector3.ZERO, 12)
+			Build.box(m, Vector3(0.06, 0.06, 0.02), gold, Vector3(0.0, 0.69, -0.1), Vector3(0.0, 0.0, 45.0))
+			Build.capsule(m, 0.03, 0.24, red, Vector3(-0.14, 0.34, 0.0), Vector3(0.0, 0.0, -8.0))
+			var arm := Build.pivot(m, Vector3(0.11, 0.44, 0.0))
+			arm.name = "Wave"
+			Build.capsule(arm, 0.03, 0.22, red, Vector3(0.08, 0.05, 0.0), Vector3(0.0, 0.0, -55.0))
+		"sleigh_bell":
+			Build.sphere(m, 0.17, gold, Vector3(0.0, 0.17, 0.0), Vector3.ONE, 16)
+			Build.torus(m, 0.16, 0.185, Mat.glow(Color("ffe9a0")), Vector3(0.0, 0.17, 0.0))
+			Build.box(m, Vector3(0.16, 0.025, 0.02), eye, Vector3(0.0, 0.08, -0.14))
+			Build.torus(m, 0.03, 0.055, gold, Vector3(0.0, 0.37, 0.0), Vector3(90.0, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				Build.sphere(m, 0.06, red, Vector3(0.08 * side, 0.36, -0.02), Vector3(1.2, 0.8, 0.5), 9)
 		"coconut":
 			Build.sphere(m, 0.19, wood, Vector3(0.0, 0.17, 0.0), Vector3(1.0, 0.95, 1.0), 12)
 			for side: float in [-1.0, 1.0]:

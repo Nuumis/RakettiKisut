@@ -14,13 +14,15 @@ const NARRATOR := "Kertoja"
 ## also a little faster: children and small animals.
 const PITCH := {
 	"Mirri": 1.04, "Nöpö": 1.1, "Nelli": 1.08, "Momo": 1.2, "Kiki": 1.1, "Bipsu": 1.14, "Verso": 1.08, "Helmi": 1.06,
-	"Lumi": 1.14, "Kippari": 0.96, "Mars-kioski": 1.14, "Banaanibaari": 1.1,
+	"Lumi": 1.14, "Kippari": 0.96, "Mars-kioski": 1.14, "Banaanibaari": 1.1, "Nappi": 1.32, "Tiuku": 1.2,
+	"Palikka": 1.2, "Mestari Tassu": 0.97, "Kipa": 1.1, "Raapa": 1.05,
 	"Kissa": 1.16, "Marskissa": 1.26, "Pikku-Piip": 1.4, "Pikku-Uu": 1.4, "Apina": 1.2,
 }
 
 ## Messages that are shown without reading them aloud: some come too often to be
 ## nice to hear, and the countdown of the rocket is better without words.
-const QUIET: Array[String] = ["Sait kalan:", "Kolme...", "Kaksi...", "Yksi...", "Lähtö!", "Pehmeä lasku!"]
+const QUIET: Array[String] = ["Sait kalan:", "Kolme...", "Kaksi...", "Yksi...", "Lähtö!", "Pehmeä lasku!", "Valojen väri:", "Olet perillä!", "DING DONG!", "Aikasi oli",
+	"Reuna on liian", "Tähän ei voi rakentaa"]
 
 ## Lines that somebody has said without a recording (for the self-test): "who: words".
 static var silent := {}

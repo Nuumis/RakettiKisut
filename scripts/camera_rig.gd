@@ -2,6 +2,8 @@ extends Node3D
 ## The camera. It circles around the girl and always keeps "up" pointing away
 ## from the planet, so the view stays level wherever she walks.
 
+const Planet := preload("res://scripts/planet.gd")
+
 const MIN_PITCH := deg_to_rad(-65.0)
 const MAX_PITCH := deg_to_rad(20.0)
 const AIM_PITCH := deg_to_rad(70.0)
@@ -41,6 +43,10 @@ var _hands_off := 0.0
 var _aside := Vector2.ZERO
 ## True while she floats in something that is not a boat (the rover).
 var by_water := false
+## How fast what she drives goes: 1 is as fast as it can (rover.gd, my_bike.gd).
+var rush := 0.0
+## Where the camera looks while she walks and jumps: it follows her softly.
+var _eye_on := Vector3.ZERO
 ## How long since she last turned the view herself, in seconds, on the ground.
 var _look_rest := 0.0
 
@@ -72,7 +78,7 @@ func snap_to(node: Node3D) -> void:
 	target = node
 	if node is CollisionObject3D:
 		_arm.add_excluded_object(node.get_rid())
-	var up := node.global_position.normalized()
+	var up := Planet.up(node.global_position)
 	global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position + up * 0.95)
 	_tilt.rotation.x = pitch
 	_glide = Vector3.ZERO
@@ -89,7 +95,7 @@ func glide_to(point: Vector3) -> void:
 func follow(delta: float) -> void:
 	if target == null:
 		return
-	var up := target.global_position.normalized()
+	var up := Planet.up(target.global_position)
 	# Carry our own frame along the curve of the planet, then turn it by the look input.
 	var frame := (Basis(Quaternion(global_basis.y.normalized(), up)) * global_basis).orthonormalized()
 	var look := Controls.take_look(delta)
@@ -109,21 +115,39 @@ func follow(delta: float) -> void:
 		var held_up: bool = target.get("riding") or target.call("is_on_floor")
 		_hands_off = _hands_off + delta if look.length() < 0.0005 and not held_up else 0.0
 		var jetpack = target.get("jetpack")
-		if jetpack != null and jetpack.height > 3.0 and _hands_off > 0.6 and pitch > FLYING_PITCH:
+		if jetpack != null and maxf(jetpack.height, target.wings.height) > 3.0 and _hands_off > 0.6 and pitch > FLYING_PITCH:
 			pitch = move_toward(pitch, FLYING_PITCH, 0.45 * delta)
 		if zoom != 0:
 			set_distance(distance - zoom * 0.6)
-	_settle(delta, distance, FOV)
+	var pace: Vector3 = target.get("velocity")
+	var fast := smoothstep(6.0, 14.0, pace.length()) if not target.get("riding") else rush
+	_settle(delta, distance, FOV + 9.0 * fast)
 	if _ghost.is_valid() and _glide.length() < 0.3:
 		_arm.remove_excluded_object(_ghost)
 		_ghost = RID()
-	global_transform = Transform3D(frame, target.global_position + up * 0.95 + _glide)
+	global_transform = Transform3D(frame, _softly(delta, up) + up * 0.95 + _glide)
 	_tilt.rotation.x = pitch
 	# With the blaster in her hand the camera looks over her right shoulder, so
 	# she is not in the way of the aiming dot.
 	# Not at home: the walls there are too near.
 	var aside := SHOULDER if Game.holding_tool() and not target.get("indoors") else 0.0
 	_tilt.position.x = move_toward(_tilt.position.x, aside, delta * 2.5)
+
+
+## The place to look at: hers, but a moment late, so that her jumps, dashes and
+## landings can be seen as movement. On anything that carries her there is no delay.
+func _softly(delta: float, up: Vector3) -> Vector3:
+	var at := target.global_position
+	var late := _eye_on - at
+	if target.get("riding") or late.length() > 4.0:
+		_eye_on = at
+		return at
+	# Up and down more slowly than along the ground.
+	var high := up * late.dot(up)
+	var aside := (late - high) * exp(-13.0 * delta)
+	high *= exp(-(9.0 if target.call("is_on_floor") else 6.0) * delta)
+	_eye_on = at + aside.limit_length(0.8) + high.limit_length(1.1)
+	return _eye_on
 
 
 ## Eases the camera's distance, its width of view and any glide toward where they belong.
@@ -149,7 +173,7 @@ func take_off(body: RID, centre: Vector3) -> void:
 	global_basis = global_basis.rotated(global_basis.x.normalized(), pitch).orthonormalized()
 	_tilt.rotation.x = 0.0
 	_tilt.position.x = 0.0
-	_was_up = centre.normalized()
+	_was_up = Planet.up(centre)
 
 
 ## One step of looking at the flying rocket. `level` says how much the ground
@@ -280,7 +304,7 @@ func forward(up: Vector3) -> Vector3:
 
 ## Turns the camera to look toward a point in the world (used by the test helpers).
 func look_toward(point: Vector3) -> void:
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	var to := point - global_position
 	to -= up * to.dot(up)
 	if to.length() > 0.001:

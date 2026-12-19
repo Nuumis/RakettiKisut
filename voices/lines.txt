@@ -40,6 +40,10 @@ Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!
 Sakuraplaneetalla on kuulemma hohtavia peuroja,
 ja Marsissa asuu vihreitä kissoja!
 Viidakkoplaneetalla voi ajaa kilpaa apinoiden kanssa!
+Sokkeloplaneetalla on jättimäinen pensassokkelo!
+Talviplaneetalla on aivan pimeää. Kaikki jouluvalot ovat sammuneet!
+Kuutioplaneetalla saa rakentaa oman talon!
+Kiipeilyplaneetalla asuu oikea kissaninja!
 Joka planeetalla joku kaipaa apuasi!
 Miau! Toivottavasti raketti lentää pian!
 
@@ -295,10 +299,6 @@ Shh... kalat kuulevat.
 Kaunis päivä merellä!
 Mrrau! Moikka!
 Oletko nähnyt lohta?
-Kala!
-Sain sen!
-Nam!
-Jee, silakka!
 Ota silakka!
 Juhuu!
 Miauuu!
@@ -348,6 +348,108 @@ Vau, olet nopea!
 Uu-aa, hieno ajo!
 Saan sinut kiinni!
 
+[Siiri]
+Voi voi! Pikku-Nappi leikkii piilosta sokkelossa, eikä osaa tulla pois.
+Etsitkö hänet? Nappi on sokkelon keskellä.
+Katso ruusuja! Reunalla ne ovat keltaisia, ja keskellä punaisia.
+Saat taikakerän. Paina △, niin se vierii edellä ja näyttää tien! => Saat taikakerän. Paina kolmiota, niin se vierii edellä ja näyttää tien!
+Nappi on sokkelon keskellä, punaisten ruusujen luona.
+Jos eksyt, paina △. Taikakerä näyttää tien! => Jos eksyt, paina kolmiota. Taikakerä näyttää tien!
+Nappi tuli jo kotiin. Kiitos, kun löysit hänet!
+Tässä sinulle # kolikkoa. => Tässä sinulle kolikoita.
+Miten hienot siivet sinulla on!
+Nappi on taas piilossa! Löydätkö hänet?
+Ihana päivä puutarhassa!
+Nappi haluaisi leikkiä piilosta.
+
+[Nappi]
+Hihii! Löysit minut! Olen maailman paras piiloutuja.
+Täällä asuvat perhoset. Ne antavat sinulle siivet!
+Hyppää isoon kukkaan! Pidä sitten ✕ pohjassa, niin leijut sokkelon yli. => Hyppää isoon kukkaan! Pidä sitten hyppynappi pohjassa, niin leijut sokkelon yli.
+Nähdään kotona äidin luona!
+Hyppää isoon kukkaan! Pidä sitten ✕ pohjassa, niin leijut. => Hyppää isoon kukkaan! Pidä sitten hyppynappi pohjassa, niin leijut.
+Hihii! Löysit minut taas!
+Saat # kolikkoa. Nyt juoksen kotiin! => Saat kolikoita. Nyt juoksen kotiin!
+Leikitäänkö piilosta? Minä menen piiloon sokkeloon!
+Laske kolmeen ja tule etsimään!
+
+[Tiuku]
+Hei! Minä olen Tiuku, joulutonttu.
+Voi ei! Kaikki jouluvalot sammuivat. Täällä on aivan pimeää!
+Auta minua! Paina isoja punaisia nappeja, niin valot syttyvät.
+Nappeja on kahdeksan. Seuraa valopolkua napilta napille!
+Hienoa! Valot syttyvät!
+Seuraa valopolkua. Se vie seuraavan napin luo.
+Katso! Koko planeetta loistaa! Ja mikä kuusi!
+Kiitos sinulle! Nyt sinäkin olet joulutonttu.
+Saat tonttulakin, valonauhan ja # kolikkoa. => Saat tonttulakin, valonauhan ja kolikoita.
+Kuusen alla on lahjoja sinulle. Hyvää joulua!
+Hyvää joulua!
+Aukion napista voit vaihtaa valojen väriä.
+Yksi lahja on piilossa jäälinnan huipulla!
+Jäällä on hauska liukua pingviinien kanssa!
+
+[Palikka]
+Miau! Minä olen Palikka. Täällä kaikki on kuutioita!
+Minulla ei ole omaa taloa. Rakennatko minulle talon?
+Saat taikavasaran! Paina △, valitse pala ja laita se paikalleen. => Saat taikavasaran! Paina kolmiota, valitse pala ja laita se paikalleen.
+Katso mallia tuolta: lattia, seinät, ovi, ikkuna ja katto!
+Tee ensin lattia. Laita neljä lattiapalaa vierekkäin!
+Nyt seinät! Laita seinä lattian joka reunalle.
+Mistä mennään sisään? Vaihda yksi seinä oveksi!
+Haluan katsoa ulos! Vaihda yksi seinä ikkunaksi.
+Enää katto puuttuu! Valitse katto ja katso taloa kohti.
+Oi! Oma talo! Se on hieno!
+Sinä olet oikea rakentaja. Saat kypärän ja # kolikkoa! => Sinä olet oikea rakentaja. Saat kypärän ja kolikoita!
+Muutan heti sisään. Mutta missä minä nukun?
+Laita taloon sänky, pöytä ja lamppu. Ne löytyvät nyt palojen joukosta!
+Kiva talo! Vielä puuttuu: sänky, pöytä, lamppu.
+Kiva talo! Vielä puuttuu: sänky, pöytä.
+Kiva talo! Vielä puuttuu: sänky, lamppu.
+Kiva talo! Vielä puuttuu: pöytä, lamppu.
+Kiva talo! Vielä puuttuu: sänky.
+Kiva talo! Vielä puuttuu: pöytä.
+Kiva talo! Vielä puuttuu: lamppu.
+Oho, talo on vähän rikki!
+Miten kotoisaa! Kiitos, kiitos!
+Saat # kolikkoa, ja kaikki loputkin palat. => Saat kolikoita, ja kaikki loputkin palat.
+Nyt saat rakentaa ihan mitä haluat. Vaikka linnan!
+Planeetalla on kuusi sivua. Joka sivulla on tilaa!
+Trampoliini katolla olisi hauska!
+Portailla pääset toiseen kerrokseen.
+Kuution reunan yli voi kävellä. Kokeile!
+Rakennetaanko kissakylä?
+
+[Mestari Tassu]
+Miau! Sinä osaat hyppiä. Olen Mestari Tassu, kissaninja.
+Viiden kiipeilypuun kellot ovat hiljenneet. Soitatko ne taas?
+Saat tarttumakoukun! Tähtää, paina △ ja lennä perään. => Saat tarttumakoukun! Tähtää, paina kolmiota ja lennä perään.
+Keltainen rengas näyttää, mihin koukku tarttuu. Harjoittele vaikka heti!
+Nuoli näyttää lähimmän kellon. Kiipeä puun huipulle!
+Koukku tarttuu reunoihin, seiniin ja renkaisiin.
+Jos putoat, yritä uudestaan. Niin ninjatkin tekevät!
+Sinä pääsit tänne asti! Kuuletko, miten kellot soivat?
+Nyt sinäkin olet ninja. Saat ninjan asun ja # kolikkoa! => Nyt sinäkin olet ninja. Saat ninjan asun ja kolikoita!
+Koukku on nyt sinun. Se toimii joka planeetalla!
+Minä menen alas. Haluatko joskus soittaa kellot kilpaa aikaa vastaan?
+Aika juoksee! Soita loputkin kellot!
+Aloitetaanko alusta? Aika alkaa nyt!
+Soita kaikki viisi kelloa niin nopeasti kuin osaat!
+Ennätyksesi on #:#. Valmiina? => Muistatko ennätyksesi? Valmiina?
+Valmiina? Aika alkaa nyt!
+
+[Kipa]
+Pidä ✕ pohjassa, niin hyppäät korkeammalle. => Pidä hyppynappi pohjassa, niin hyppäät korkeammalle.
+Riippumatto pomppii! Kokeile.
+
+[Raapa]
+Hyppää seinästä seinään! Kolme kertaa saa potkaista.
+Raapiminen on ihanaa.
+
+[Uninen]
+Haaav... Jättitornin sänky on pehmein.
+Koukku tarttuu myös kultaisiin renkaisiin.
+
 [Kertoja]
 Tervetuloa! Osta onki tavarakaupasta.
 Tervetuloa takaisin!
@@ -357,6 +459,8 @@ Tervetuloa takaisin Sieniplaneetalle!
 Tervetuloa takaisin Rengasplaneetalle!
 Tervetuloa takaisin sakurametsään!
 Tervetuloa takaisin Vesiplaneetalle!
+Tervetuloa takaisin Sokkeloplaneetalle!
+Tervetuloa takaisin Talviplaneetalle!
 3 => Kolme!
 2 => Kaksi!
 1 => Yksi!
@@ -378,6 +482,8 @@ Perillä! Löysit Vesiplaneetan!
 Perillä! Löysit Sakuraplaneetan!
 Perillä! Löysit Marsin!
 Perillä! Löysit Viidakkoplaneetan!
+Perillä! Löysit Sokkeloplaneetan!
+Perillä! Löysit Talviplaneetan!
 Perillä! Nyt olet löytänyt kaikki planeetat!
 Etsitään aukio puiden välistä…
 Etsitään tasainen paikka kraaterien välistä…
@@ -599,3 +705,69 @@ Kaverisi on nyt toisella planeetalla: Vesiplaneetta
 Kaverisi on nyt toisella planeetalla: Sakuraplaneetta
 Kaverisi on nyt toisella planeetalla: Mars
 Kaverisi on nyt toisella planeetalla: Viidakkoplaneetta
+Kaverisi on nyt toisella planeetalla: Sokkeloplaneetta
+Kaverisi on nyt toisella planeetalla: Talviplaneetta
+Paina ✕ vielä kerran ilmassa, niin teet kuperkeikan! => Paina hyppynappia vielä kerran ilmassa, niin teet kuperkeikan!
+Paina ○ ilmassa, niin syöksyt eteenpäin! => Paina juoksunappia ilmassa, niin syöksyt eteenpäin!
+Hyppää seinää päin ja paina ✕ uudestaan, niin ponnistat seinästä! => Hyppää seinää päin ja paina hyppynappia uudestaan, niin ponnistat seinästä!
+Lahja Kikiltä: crossipyörän kaukosäädin! Paina △, niin pyörä tulee luoksesi. => Lahja Kikiltä: krossipyörän kaukosäädin! Paina kolmiota, niin pyörä tulee luoksesi.
+Crossipyörä ei mahdu sisälle. Kutsu se ulkona! => Krossipyörä ei mahdu sisälle. Kutsu se ulkona!
+Täällä ei ole tilaa pyörälle. Kokeile vähän kauempana!
+Rakettireppu lentää vain ulkona!
+Perhossiivet lentävät vain ulkona!
+Sokkeloon ei voi laskeutua. Lennetään puutarhaan!
+Sokkelossa ei voi vielä lentää. Etsi ensin Nappi!
+Sait taikakerän! Paina △, niin se näyttää tien. => Sait taikakerän! Paina kolmiota, niin se näyttää tien.
+Sait perhossiivet! Hyppää isoon kukkaan ja pidä ✕ pohjassa! => Sait perhossiivet! Hyppää isoon kukkaan ja pidä hyppynappi pohjassa!
+Nappi meni piiloon! Seuraa taikakerää tai etsi itse.
+Taikakerä näyttää tietä vain Sokkeloplaneetalla!
+Sytytä ensin muut valot! Vielä #. => Sytytä ensin muut valot!
+Enää yksi nappi! Se on ison aukion laidalla.
+Katso! Jättiläisjoulukuusi kasvaa!
+Paketissa oli # kolikkoa! => Paketissa oli kolikoita!
+Paketista tuli: tikkari!
+Paketista tuli: limsa!
+Paketista tuli: karkki!
+Aurinkokello! Se näyttää, että on leikkiaika.
+Bzzz! Pörriäinen kurkistaa pesästään. => Bsss! Pörriäinen kurkistaa pesästään.
+Vanha kastelukannu. Sammakko kylpee siinä!
+Shakkinappula, jolla on viikset!
+Valtava porkkana! Se ei irtoa millään.
+Pikkuinen lumiukko vilkuttaa sinulle!
+Kala jääpalan sisällä! Se iski silmää.
+Piparkakkutalo! Se tuoksuu joululta.
+Pähkinänsärkijä nostaa kätensä tervehdykseen!
+Kilin kulin! Pukin reen tiuku.
+Tervetuloa takaisin Kuutioplaneetalle!
+Tervetuloa takaisin Kiipeilyplaneetalle!
+Perillä! Löysit Kuutioplaneetan!
+Perillä! Löysit Kiipeilyplaneetan!
+Kaverisi on nyt toisella planeetalla: Kuutioplaneetta
+Kaverisi on nyt toisella planeetalla: Kiipeilyplaneetta
+Sait taikavasaran! Paina △, niin rakennetaan. => Sait taikavasaran! Paina kolmiota, niin rakennetaan.
+Valitse pala, katso minne se menee, ja paina □! => Valitse pala, katso minne se menee, ja paina neliötä!
+Taikavasara toimii vain Kuutioplaneetalla!
+Rakentaa voi vain ulkona!
+Palikat loppuivat! Ota ensin jotain pois.
+Savupiippu tulee katon päälle. Katso taloa kohti!
+Talo on valmis! Juttele Palikan kanssa.
+Nyt talo on kotoisa! Juttele Palikan kanssa.
+Kiipeilypuiden sekaan ei voi laskeutua. Lennetään aukiolle!
+Täällä kiivetään! Lentää saa vasta, kun olet ninja.
+Sait tarttumakoukun! Tähtää ja paina △. => Sait tarttumakoukun! Tähtää ja paina kolmiota.
+Ding dong! Kello soi!
+Kaikki kellot soivat! Mestari Tassu odottaa jättipuun huipulla.
+Kellojahti jäi kesken. Juttele Mestari Tassulle, niin pääset uudestaan!
+Olet ninja! Sait ninjan asun.
+ENNÄTYS! => Uusi ennätys!
+HIENOA! => Hienoa!
+Jättiläisen rakennuspalikka! Kuka sen pudotti?
+Nelikulmainen muna! Sisältä kuuluu: piip.
+Työkalupakki! Sisällä on pikkuinen vasara.
+Värikäs pulmakuutio! Saatko sen valmiiksi?
+Kuutioetana! Sen kuorikin on kuutio.
+Kultainen kynsi! Joku mestari on raapinut täällä.
+Vanha kirjakäärö: ”Ninja nukkuu kaksikymmentä tuntia.”
+Laatikko! Sisällä nukkuu kissanpentu.
+Vetohiiri! Surr, surr, se tärisee.
+Pikkuinen ninja! Hups, se luuli olevansa näkymätön.

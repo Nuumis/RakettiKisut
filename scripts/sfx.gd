@@ -60,6 +60,8 @@ func _ready() -> void:
 	_sounds["catch"] = _tones([[523.0, 523.0, 0.0, 0.1, 0.35], [659.0, 659.0, 0.09, 0.1, 0.35],
 			[784.0, 784.0, 0.18, 0.1, 0.35], [1047.0, 1047.0, 0.27, 0.36, 0.4]])
 	_sounds["jump"] = _tones([[330.0, 520.0, 0.0, 0.12, 0.2]])
+	_sounds["flip"] = _tones([[420.0, 840.0, 0.0, 0.13, 0.2], [630.0, 1260.0, 0.07, 0.15, 0.14]])
+	_sounds["dash"] = _noise(0.26, 0.5, 0.24, 0.0)
 	_sounds["eat"] = _tones([[330.0, 260.0, 0.0, 0.09, 0.3], [300.0, 230.0, 0.12, 0.09, 0.3],
 			[660.0, 880.0, 0.26, 0.16, 0.25]])
 	_sounds["gulp"] = _tones([[260.0, 180.0, 0.0, 0.09, 0.3], [300.0, 200.0, 0.13, 0.09, 0.3],
@@ -86,6 +88,7 @@ func _ready() -> void:
 	_sounds["splash"] = _noise(0.28, 0.3, 0.5, 0.0)
 
 	var bell := _bell(349.23, 2.6)
+	_sounds["bell"] = bell
 	for semitones in SCALE_SEMITONES:
 		var chime := AudioStreamPlayer.new()
 		chime.stream = bell

@@ -29,9 +29,11 @@ const GINGER := [Color("ea9550"), Color("c06a3a")]
 const ROCK := [Color("d2cba6"), Color("a39c7d")]
 const WHITE := [Color("fffbe2"), Color("e6dcb4")]
 const GREY := [Color("bdb7a8"), Color("8e887a")]
+const NIGHT := [Color("4c4670"), Color("302b4c")]
 const PLUM := [Color("8f5f7e"), Color("623c58")]
 # Extra colours for clothes, kept soft so they sit well with the rest.
 const YELLOW := [Color("f2c94c"), Color("c99a2e")]
+const COFFEE_PAIR := [Color("43291f"), Color("2e1c15")]
 const DENIM := [Color("6f93b0"), Color("4a6c88")]
 
 
@@ -57,6 +59,7 @@ static func pair_named(pair_name: String) -> Array:
 		"WATER": return WATER
 		"GREY": return GREY
 		"PLUM": return PLUM
+		"NIGHT": return NIGHT
 		"YELLOW": return YELLOW
 		"DENIM": return DENIM
 	return CREAM

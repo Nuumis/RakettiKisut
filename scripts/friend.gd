@@ -8,10 +8,12 @@ extends Node3D
 ## main.gd makes this and sets `space`.
 
 const Pal := preload("res://scripts/pal.gd")
+const Planet := preload("res://scripts/planet.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Girl := preload("res://scripts/girl.gd")
 const Jetpack := preload("res://scripts/jetpack.gd")
+const Wings := preload("res://scripts/wings.gd")
 const Rover := preload("res://scripts/rover.gd")
 const DirtBike := preload("res://scripts/dirt_bike.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
@@ -32,6 +34,8 @@ const SAME_PLACE := 4.5
 const HUG_REST := 1.2
 ## How near a dart or a snowball must come to her middle.
 const HIT := 0.65
+## How strong her light is while she shines (the lollipop).
+const LIGHT := 1.2
 
 ## Set by main.gd.
 var space
@@ -54,6 +58,7 @@ var _wear := {}
 var _planet := -1
 var _hug_rest := 0.0
 var _rolled := 0.0
+var _tricks := 1000000  # how many tricks she had done when last seen
 
 
 func _ready() -> void:
@@ -76,7 +81,7 @@ func _ready() -> void:
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0.0, 0.7, 0.0)
 	_light.omni_range = 7.0
-	_light.light_energy = 1.2
+	_light.light_energy = LIGHT
 	_light.shadow_enabled = false
 	_light.visible = false
 	_girl.add_child(_light)
@@ -153,7 +158,16 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 	_girl.on_bike = kind == "bike"
 	if b["cheer"] and not a["cheer"] and _girl._cheer <= 0.0:
 		_girl.celebrate()
+	if int(b["tricks"]) > _tricks and Girl.TRICKS.has(b["trick"]):
+		_girl.trick(b["trick"])
+	_tricks = int(b["tricks"])
+	_girl.gliding = b.get("glide", false)
+	_girl.roped = b.get("rope", [false])[0]
+	if _girl.roped:
+		_girl.rope_slope = float(b["rope"][1])
 	_dress(b)
+	_light.light_energy = LIGHT / space.player.dark
+	Wings.pose(_girl, 0.5 + 0.12 * sin(_time * 2.2) if b["floor"] else 0.4 + 0.35 * sin(_time * 7.0))
 	for i in _flames.size():
 		_flames[i].visible = b["jet"]
 		_flames[i].scale = Vector3(1.0, 0.8 + 0.35 * absf(sin(_time * 31.0 + i * 1.7)), 1.0)
@@ -289,7 +303,7 @@ func interact(_who: Node) -> void:
 
 func _hug() -> void:
 	_hug_rest = HUG_REST
-	var up: Vector3 = space.player.global_position.normalized()
+	var up: Vector3 = Planet.up(space.player.global_position)
 	var middle: Vector3 = (space.player.global_position + _girl.global_position) * 0.5 + up * 1.2
 	Sfx.play("chime")
 	if here:
@@ -316,7 +330,7 @@ func _on_told(what: String, data: Variant) -> void:
 func is_hit(from: Vector3, to: Vector3) -> bool:
 	if not here:
 		return false
-	var middle := _girl.global_position + _girl.global_position.normalized() * 0.65
+	var middle := _girl.global_position + Planet.up(_girl.global_position) * 0.65
 	return Geometry3D.get_closest_point_to_segment(middle, from, to).distance_to(middle) < HIT
 
 
@@ -332,4 +346,4 @@ func pointer_info() -> Dictionary:
 	if space.player.global_position.distance_to(at) < NEAR:
 		return {}
 	var flies: bool = _seen[-1]["flies"]
-	return {"point": at + at.normalized() * (5.0 if flies else 1.9), "text": NAME, "color": COLOR, "on_ground": not flies}
+	return {"point": at + Planet.up(at) * (5.0 if flies else 1.9), "text": NAME, "color": COLOR, "on_ground": not flies}

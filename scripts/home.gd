@@ -21,7 +21,7 @@ const Decor := preload("res://scripts/decor.gd")
 const Rack := preload("res://scripts/rack.gd")
 const Campfire := preload("res://scripts/campfire.gd")
 
-## Where the room is: this far from the middle of the planet she is on,
+## Where the room is: about this far from the middle of the planet she is on,
 ## straight above the house. No other planet comes this near.
 const ROOM_HEIGHT := 170.0
 ## The room's size: width, height of the walls, depth.
@@ -62,8 +62,8 @@ func _ready() -> void:
 ## Puts the room above the house on the planet she is on now.
 func settle() -> void:
 	var house: Node3D = space.here.house
-	var dir: Vector3 = house.global_position.normalized()
-	_room.global_transform = Transform3D(house.global_basis.orthonormalized(), dir * ROOM_HEIGHT)
+	var up: Vector3 = space.here.planet.up_at(house.global_position)
+	_room.global_transform = Transform3D(house.global_basis.orthonormalized(), house.global_position + up * (ROOM_HEIGHT - space.here.planet.ground_radius))
 
 
 ## Takes her inside (true) or back outside (false), with a short fade.

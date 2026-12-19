@@ -1,8 +1,8 @@
 extends Node3D
 ## A cat out at sea in a boat of its own. Most of them lie and rock on the
 ## waves, fishing; some sail slowly round the island with the line trailing
-## behind. Now and then a fish bites, and flies into the boat. □ says hello:
-## the first time the cat gives her a fish.
+## behind. Now and then a fish bites, and flies into the boat. They are quiet
+## until she says hello with □: the first time the cat gives her a fish.
 ##
 ## water_planet.gd makes these and sets `world` and where the boat belongs.
 
@@ -28,7 +28,6 @@ const COATS := [
 const PAINTS := [Pal.YELLOW, Pal.LEAF, Pal.RED, Pal.ROSE, Pal.CREAM, Pal.DENIM, Pal.PLUM, Pal.GRASS]
 const HELLOS := ["Miau! Kala syö hyvin.", "Ahoi!", "Shh... kalat kuulevat.", "Kaunis päivä merellä!", "Mrrau! Moikka!",
 		"Oletko nähnyt lohta?"]
-const CATCHES := ["Kala!", "Sain sen!", "Nam!", "Jee, silakka!"]
 
 var world
 var number := 0
@@ -143,7 +142,6 @@ func _fish_on(delta: float) -> void:
 			_hop = -1.0
 			_fish.visible = false
 			_until_bite = randf_range(9.0, 20.0)
-			cat.say(CATCHES.pick_random(), 1.8)
 			cat.wiggle()
 	# The line, from the tip of the rod to the float.
 	var tip := to_local(_tip.global_position)

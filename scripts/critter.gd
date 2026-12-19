@@ -17,7 +17,7 @@ const NAMES := {
 	"rabbit": "pupu", "fox": "kettu", "hedgehog": "siili", "frog": "sammakko", "duck": "sorsa", "bird": "lintu",
 	"penguin": "pingviini", "turtle": "kilpikonna", "crab": "rapu", "ladybug": "leppäkerttu", "snail": "etana",
 	"deer": "peura", "doe": "peura", "fawn": "vasa", "crane": "kurki", "capybara": "kapybara", "seal": "norppa",
-	"monkey": "apina", "parrot": "papukaija",
+	"monkey": "apina", "parrot": "papukaija", "cube_sheep": "lammas", "cube_chick": "tipu", "cube_pig": "possu",
 }
 ## How each moves: "walk" swings its legs, "hop" jumps along, "waddle" rocks
 ## from side to side, "glide" slides, "flap" beats its wings, "pulse" floats.
@@ -25,7 +25,7 @@ const GAITS := {
 	"rabbit": "hop", "frog": "hop", "bird": "hop", "fox": "walk", "hedgehog": "walk", "deer": "walk", "doe": "walk", "fawn": "walk",
 	"capybara": "walk", "penguin": "waddle", "crane": "walk", "duck": "glide", "turtle": "walk", "crab": "walk",
 	"ladybug": "walk", "snail": "glide", "butterfly": "flap", "jelly": "pulse", "seal": "glide", "dolphin": "glide",
-	"monkey": "walk", "parrot": "hop",
+	"monkey": "walk", "parrot": "hop", "cube_sheep": "walk", "cube_chick": "waddle", "cube_pig": "walk",
 }
 ## These take off when she comes running, and fly a little way (wildlife.gd).
 const FLIERS := ["bird", "parrot"]
@@ -97,6 +97,7 @@ func _build() -> void:
 		"dolphin": _dolphin()
 		"monkey": _monkey()
 		"parrot": _parrot()
+		"cube_sheep", "cube_chick", "cube_pig": _cube_animal()
 	Build.bake(_body)
 	if species in ["butterfly", "jelly", "bird", "ladybug", "frog", "crab", "snail", "duck", "parrot"]:
 		Build.no_shadows(_body)
@@ -216,6 +217,47 @@ func _look(delta: float) -> void:
 
 
 # ------------------------------------------------------------ parts
+
+## The animals of the cube planet are all made of boxes.
+func _cube_animal() -> void:
+	var dark := Mat.pair(Pal.COFFEE_PAIR)
+	if species == "cube_chick":
+		var yellow := Mat.pair(Pal.YELLOW)
+		Build.box(_body, Vector3(0.26, 0.24, 0.3), yellow, Vector3(0.0, 0.24, 0.0))
+		for side: float in [-1.0, 1.0]:
+			var wing := Build.pivot(_body, Vector3(0.14 * side, 0.32, 0.0))
+			Build.box(wing, Vector3(0.04, 0.16, 0.2), yellow, Vector3(0.01 * side, -0.07, 0.0))
+			_wings.append(wing)
+			var leg := Build.pivot(_body, Vector3(0.07 * side, 0.14, 0.0))
+			Build.box(leg, Vector3(0.04, 0.14, 0.04), Mat.pair(Pal.GINGER), Vector3(0.0, -0.07, 0.0))
+			_legs.append(leg)
+		_head = Build.pivot(_body, Vector3(0.0, 0.36, -0.12))
+		Build.box(_head, Vector3(0.22, 0.22, 0.2), yellow, Vector3(0.0, 0.1, 0.0))
+		Build.box(_head, Vector3(0.1, 0.05, 0.1), Mat.pair(Pal.GINGER), Vector3(0.0, 0.07, -0.13))
+		for side: float in [-1.0, 1.0]:
+			Build.box(_head, Vector3(0.035, 0.05, 0.02), dark, Vector3(0.07 * side, 0.14, -0.105))
+		return
+	var pig := species == "cube_pig"
+	var coat := Mat.pair(Pal.PINK if pig else [Pal.WHITE, Pal.GREY, Pal.ROSE][variant % 3])
+	var skin := Mat.pair(Pal.PINK if pig else Pal.SKIN)
+	var deep := 0.42 if pig else 0.52
+	Build.box(_body, Vector3(deep, deep * 0.9, 0.7), coat, Vector3(0.0, 0.2 + deep * 0.45, 0.0))
+	for at: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0)]:
+		var leg := Build.pivot(_body, Vector3(deep * 0.32 * at.x, 0.24, 0.24 * at.y))
+		Build.box(leg, Vector3(0.12, 0.24, 0.12), skin, Vector3(0.0, -0.12, 0.0))
+		_legs.append(leg)
+	_head = Build.pivot(_body, Vector3(0.0, 0.24 + deep * 0.7, -0.38))
+	Build.box(_head, Vector3(0.32, 0.32, 0.28), skin, Vector3(0.0, 0.04, -0.08))
+	if pig:
+		Build.box(_head, Vector3(0.16, 0.11, 0.08), Mat.pair(Pal.ROSE), Vector3(0.0, -0.02, -0.24))
+	else:
+		Build.box(_head, Vector3(0.38, 0.16, 0.3), coat, Vector3(0.0, 0.2, -0.04))
+	for side: float in [-1.0, 1.0]:
+		Build.box(_head, Vector3(0.05, 0.06, 0.02), dark, Vector3(0.1 * side, 0.08, -0.225))
+		Build.box(_head, Vector3(0.1, 0.08, 0.06), skin, Vector3(0.2 * side, 0.1 if not pig else 0.2, -0.02))
+	_tail = Build.pivot(_body, Vector3(0.0, 0.24 + deep * 0.7, 0.35))
+	Build.box(_tail, Vector3(0.08, 0.08, 0.1), coat, Vector3(0.0, 0.0, 0.04))
+
 
 ## A rod from `a` to `b`, `thick` at its start and `thin` at its end.
 static func stick(parent: Node3D, a: Vector3, b: Vector3, thick: float, thin: float, mat: Material) -> MeshInstance3D:

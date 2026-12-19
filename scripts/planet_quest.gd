@@ -7,6 +7,10 @@ extends Node3D
 ##   fawn_quest.gd       the lost fawn, and glowing antlers
 ##   mars_quest.gd       the wheels, the greenhouse, and a rover
 ##   jungle_quest.gd     the bananas, the monkey race, and a baby monkey
+##   maze_quest.gd       hide and seek in the giant maze, and butterfly wings
+##   winter_quest.gd     the Christmas lights, and an elf's cap
+##   cube_quest.gd       a house for Palikka, and a magic hammer to build with
+##   climb_quest.gd      the bells on top of the cat trees, a grappling hook and ninja clothes
 ## (The first planet has the story of the rocket instead, in quests.gd.)
 ##
 ## Where she is in a story is one number, saved in Game.extra under `key`. Each

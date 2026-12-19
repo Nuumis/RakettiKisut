@@ -20,10 +20,13 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Hyppää | ✕ | välilyönti |
 | Käytä | □ | E |
 | Juokse | ○ | Shift |
-| Syö valittu | △ | F |
+| Syö valittu tai kutsu se luokse | △ | F |
 | Valitse | L1 / R1 | Q / R |
-| Ammu (lelupyssy, lumitykki) | R2 tai △ | hiiri tai F |
-| Lennä rakettirepulla | hyppää ja pidä ✕ pohjassa | hyppää ja pidä välilyönti pohjassa |
+| Ammu (lelupyssy, lumitykki, tarttumakoukku) | R2 tai △ | hiiri tai F |
+| Ilmassa: kuperkeikka ylöspäin | ✕ uudestaan | välilyönti uudestaan |
+| Ilmassa: syöksy eteenpäin | ○ | Shift |
+| Ponnista seinästä (enintään kolme kertaa) | ✕ seinää vasten | välilyönti seinää vasten |
+| Lennä rakettirepulla tai leiju siivillä | hyppää ja pidä ✕ pohjassa | hyppää ja pidä välilyönti pohjassa |
 | Uistimet (vaihda tai ota pois) | ristiohjain ylös | U |
 | Tauko | Options | Esc |
 
@@ -60,7 +63,10 @@ Mönkijä / The rover (△ with its remote control chosen calls it, on any plane
 | Tööttää | △ | F |
 | Kyytiin ja pois | □ | E |
 
-Crossipyörä / The dirt bike on the jungle planet. It rides on by itself, and the banks keep it on the track:
+Her own dirt bike is called in the same way (△ with its remote control chosen) and ridden like the rover, anywhere
+outdoors; △ on it is a wheelie, and a somersault in the air. The jetpack and the butterfly wings also come and go with △.
+
+Crossipyörä / The dirt bike on the track of the jungle planet. It rides on by itself, and the banks keep it on the track:
 
 | | Ohjain (PlayStation) | Näppäimistö |
 |---|---|---|
@@ -69,6 +75,15 @@ Crossipyörä / The dirt bike on the jungle planet. It rides on by itself, and t
 | Hyppää | ✕ | välilyönti |
 | Voltti ilmassa | △ | F |
 | Pysähdy ja nouse pois (kisassa: pidä pohjassa) | □ | E |
+
+Taikavasara / Building on the cube planet (△ with the magic hammer chosen starts it):
+
+| | Ohjain (PlayStation) | Näppäimistö |
+|---|---|---|
+| Valitse pala | L1 / R1 | Q / R |
+| Laita pala paikalleen | □ | E |
+| Vaihda palan väri | △ | F |
+| Lopeta | pala *Valmis* tai ristiohjain ylös | pala *Valmis* tai U |
 
 ## Kaksi pelaajaa, kaksi näyttöä / Two players, two screens
 
@@ -86,7 +101,7 @@ mouse belong to whichever window was clicked last. Trains, cats and animals are 
 
 A story: the old rocket is broken, and cat friends help fix it. Mirri swaps the engine and the window for any
 two fish, and Unikki gives her a toy blaster for shooting down a meteor, which has a magic stone inside.
-Then she can fly the rocket herself, round the planet or through space to six others. On each of them somebody needs help,
+Then she can fly the rocket herself, round the planet or through space to ten others. On each of them somebody needs help,
 and helping them gives her something new:
 
 - **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
@@ -112,7 +127,27 @@ and helping them gives her something new:
   night. A **dirt bike track** goes right round its middle and never ends: bumps, ramps and big jumps, mud
   pits to ride round, arrows that give speed, and bananas to collect. Kiki and the other monkeys race
   there, and winning gives a **crash helmet with cat's ears**. Then Mamma Manka's baby has climbed to the
-  top of the temple; it likes its rescuer so much that **Pikku-Uu rides along on her back**.
+  top of the temple; it likes its rescuer so much that **Pikku-Uu rides along on her back**. After her first
+  ride she also gets the remote control of a **dirt bike of her own**.
+- **Sokkeloplaneetta**, the maze planet: a flower garden, and all the rest of the planet is one giant hedge maze
+  with clipped animals on its hedges. Little Nappi the hedgehog is hiding in its heart. A **magic ball of yarn**
+  rolls ahead and shows the way, coins wait in the dead ends, and the butterflies in the heart of the maze give
+  her **butterfly wings** to glide home over the hedges. Afterwards Nappi hides again as often as she likes.
+- **Talviplaneetta**, the winter planet: pitch dark, because all the Christmas lights have gone out. Eight big
+  buttons wait along the path round the planet. Each lights up the place round it (an elf village, a frozen
+  lake to slide on, a forest, an ice castle, a lane of candy canes, an igloo, a sleigh) and plays the next bit of a
+  tune. The last one makes a **giant Christmas tree** grow, and the whole planet lights up. Tiuku the elf gives her
+  an **elf's hat** and a **string of lights** to wear, and there are presents to open.
+- **Kuutioplaneetta**, the cube planet: the only planet that is not round. She can walk over its edges to all six
+  sides, each with its own ground. Palikka the cube cat has no house, so she gets a **magic hammer** and builds one
+  from ready-made pieces: floors, walls, windows, doors, roofs, stairs. Every piece snaps into its place and comes
+  in many colours. When the house is ready Palikka moves in, wishes for a bed, a table and a lamp,
+  and gives her a **builder's helmet** and the rest of the pieces: then she can build whatever she likes, on all six sides.
+- **Kiipeilyplaneetta**, the climbing planet: a soft carpet full of giant cat trees, scratching boards, hammocks that
+  bounce, tunnels, cardboard boxes and toy mice. Mestari Tassu, the ninja cat, gives her a **grappling hook** that
+  takes hold of edges, walls and golden rings, and pulls her there. It works on every planet. Five tall trees
+  have a bell to ring, each with a different way up, and the tallest tree needs the hook. At the top she gets the
+  **clothes of a ninja**, and after that the bells can be rung against the clock.
 
 On every planet there are wild animals to pet and five small hidden things to find.
 
@@ -132,9 +167,9 @@ Everything is built from code at start-up, apart from the voices: there are no o
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
 moved so that the next one is. `scripts/world.gd` builds the home planet, and
-`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd` and
+`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd`, `maze_planet.gd`, `winter_planet.gd` and
 `jungle_planet.gd` the others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
-`fawn_quest.gd`, `mars_quest.gd` and `jungle_quest.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
+`fawn_quest.gd`, `mars_quest.gd`, `jungle_quest.gd`, `maze_quest.gd` and `winter_quest.gd`. The plan of the maze is `maze.gd` and its hedges `hedges.gd`; the strings of lights are `fairy_lights.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
 `dirt_bike.gd` (her bike) and `monkey_riders.gd` (the monkeys and the race); animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. Run the self-test with:
 
@@ -149,6 +184,9 @@ own ElevenLabs key), and `scripts/voices.gd` finds them in the game. A line with
 For two players the first copy of the game starts a second one, and they talk over UDP inside the
 computer (`twin.gd`; `friend.gd` shows the other girl). `--twintest` tests that with two real copies
 (without `--fixed-fps`).
+
+The signs of the buttons (△ □ ○ ✕) and the tick are in a small font of their own, `fonts/symbols.ttf`, drawn by
+`fonts/make_symbols.py`: a browser has no other fonts to borrow them from.
 
 Other developer flags are described at the top of `scripts/dev.gd`.
 

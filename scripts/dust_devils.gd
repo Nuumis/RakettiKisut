@@ -81,9 +81,9 @@ func _physics_process(delta: float) -> void:
 			continue
 		devil["rest"] = 2.5
 		Sfx.play("whoosh", -2.0)
-		var rover: Node = world.space.rover
-		if rover.is_ridden():
-			rover.toss(up * LIFT * 0.8)
+		var ride: Node = world.space.vehicle()
+		if ride != null:
+			ride.toss(up * LIFT * 0.8)
 		elif not player.riding:
 			player.launch(up * LIFT + (devil["heading"] as Vector3) * 2.0)
 			player.girl.jump()

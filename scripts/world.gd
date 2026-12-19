@@ -151,6 +151,8 @@ var most_day := 1.0
 ## Above 0 means that it is always this time of day, wherever she walks: 0.5
 ## is an everlasting twilight. The sun then hangs low in the sky all the time.
 var always := -1.0
+## How high the sun then stands above the edge of the world.
+var sun_slope := deg_to_rad(24.0)
 ## True for petals that float by on the wind.
 var petals := false
 ## The colour of the specks drifting in the air.
@@ -259,6 +261,15 @@ func nearest_land(dir: Vector3) -> Vector3:
 	return dir
 
 
+## False where the jetpack must not burn, and what is said then.
+func may_fly() -> bool:
+	return true
+
+
+func why_no_flying() -> String:
+	return ""
+
+
 ## If something big is in the rocket's way at `at`, how far to move the rocket
 ## so that it is beside it. Otherwise zero.
 func push_out(_at: Vector3) -> Vector3:
@@ -318,6 +329,12 @@ func add_cat(cat_name: String, dir: Vector3, coat: Dictionary, lines: Array) -> 
 
 
 ## Adds the planet's story, animals or hidden things: anything with a `world`.
+## She goes to another planet (space.gd): what the story has under way ends here.
+func left() -> void:
+	if quest != null and quest.has_method("left"):
+		quest.left()
+
+
 func add_part(part: Node3D, part_name: String) -> Node3D:
 	part.set("world", self)
 	part.name = part_name

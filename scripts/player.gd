@@ -10,6 +10,9 @@ const Girl := preload("res://scripts/girl.gd")
 const Items := preload("res://scripts/items.gd")
 const Clone := preload("res://scripts/clone.gd")
 const Jetpack := preload("res://scripts/jetpack.gd")
+const Wings := preload("res://scripts/wings.gd")
+const Puffs := preload("res://scripts/puffs.gd")
+const Moves := preload("res://scripts/moves.gd")
 
 ## How many copies of her (or of a cat) a magic banana makes.
 const COPIES := 3
@@ -20,13 +23,48 @@ const PURPLE_TINT := Color(0.86, 0.6, 1.0)
 ## How hard a tummy ache (a false chanterelle) makes her wobble about.
 const WOBBLE := 0.9
 
-const WALK_SPEED := 4.0
-const RUN_SPEED := 7.0
-const JUMP_SPEED := 6.8
-const GRAVITY := 19.0
-const GROUND_ACCEL := 24.0
-const AIR_ACCEL := 8.0
-const TURN_SPEED := 11.0
+const WALK_SPEED := 4.4
+const RUN_SPEED := 8.2
+const JUMP_SPEED := 7.3
+const GRAVITY := 20.0
+const GROUND_ACCEL := 42.0
+const AIR_ACCEL := 22.0
+## How slowly she loses speed in the air when the stick is let go.
+const AIR_DRAG := 7.0
+const TURN_SPEED := 15.0
+
+# ---- Her tricks. All of them are done with ✕ and ○, and none is ever needed. ----
+
+## Letting go of ✕ early makes a low hop: this much of the speed up is kept.
+const SHORT_HOP := 0.75
+## ✕ pressed this long before she lands still counts, in seconds.
+const JUMP_EARLY := 0.15
+## Jump after jump while running, each within this many seconds of landing: the
+## second goes higher, and the third is a big spinning one.
+const CHAIN_TIME := 0.24
+const CHAIN_JUMPS := [1.0, 1.14, 1.42]
+## ✕ in the air: a somersault that lifts her once more.
+const FLIP_SPEED := 7.0
+## ✕ beside a wall in the air: she kicks off it, this fast up and away from it.
+const KICK_UP := 7.6
+const KICK_AWAY := 6.2
+## How long after the kick the stick does not pull her back to the wall, in seconds.
+const KICK_LOCK := 0.18
+## Pressed against a wall she slides down no faster than this.
+const WALL_SLIDE := 2.4
+## She can kick off walls this many times before she has to land.
+const KICKS := 3
+## ○ in the air: a dash straight ahead. At its end she is down to running speed at
+## once, and it is this many seconds before she can dash again.
+const DASH_SPEED := 14.5
+const DASH_TIME := 0.15
+const DASH_REST := 0.8
+## She pulls herself up onto edges this high above her feet, if she jumps at them.
+const LEDGE := 1.15
+## ✕ in the water: she leaps out of it like a dolphin.
+const LEAP_SPEED := 6.4
+## After a fall faster than this she rolls on landing, if she is on the move.
+const ROLL_FALL := 11.0
 ## How close she has to be to a shop counter to use it, in metres.
 const REACH := 2.4
 const STEP_LENGTH := 1.2
@@ -38,9 +76,12 @@ const COYOTE_TIME := 0.12
 const FLOAT_DEPTH := 0.5
 const SWIM_SPEED := 2.3
 const SWIM_ACCEL := 7.0
+const ICE_ACCEL := 5.0
 ## How fast a trampoline throws her up at least and at most, in metres per second.
 const TRAMPOLINE_BOUNCE := 8.5
 const TRAMPOLINE_MOST := 14.0
+## Nothing throws her up faster than this.
+const HIGHEST_BOUNCE := 22.0
 ## How much harder she jumps after a soda.
 const JUMP_BOOST := 1.45
 
@@ -49,6 +90,9 @@ var rig: CameraRig
 var fishing: Fishing
 var girl: Girl
 var jetpack: Jetpack
+var wings: Wings
+## The grappling hook, which may pull her (hook.gd). Set by space.gd.
+var hook: Node3D
 ## The way she is facing, as an arrow along the ground.
 var facing := Vector3.FORWARD
 
@@ -66,6 +110,30 @@ var indoors := false
 ## 1 where it is day and 0 where it is night, set by world.gd. Her lollipop
 ## glow is turned down by day, when it would only wash the ground out.
 var daylight := 1.0
+## How dark the planet makes all lamps just now (1 is not at all); space.gd sets it.
+var dark := 1.0
+
+## How much longer ✕ counts as just pressed, in seconds.
+var _want_jump := 0.0
+## How long since she landed, and which jump in a row this is (0 is the first).
+var _landed := 1.0
+var _chain := 0
+var _flips := 1    # somersaults left before she lands
+var _dashes := 1   # dashes left
+var _dash_rest := 0.0  # seconds before she can dash again
+var _kicks := KICKS  # kicks off walls left before she lands
+var _dash := 0.0   # seconds left of the dash
+var _dash_way := Vector3.FORWARD
+var _rising_jump := false  # going up from a jump, and ✕ still held
+var _leap := 0.0   # leaping out of the water: seconds during which it does not hold her
+var _lock := 0.0   # seconds during which the stick does not turn her back to the wall
+var _wall := Vector3.ZERO  # which way the wall she touches faces
+var _wall_time := 0.0
+## What she stands on if it moves (the group "carries"), and where it was then.
+var _carrier: Node3D
+var _carrier_was := Transform3D.IDENTITY
+var _dust := 0.0
+var _climb := 0.0  # pulling herself up: seconds during which she keeps going over the edge
 
 var _glow_light: OmniLight3D
 var _wobble_time := 0.0
@@ -84,9 +152,12 @@ var _may_walk_off := false
 
 
 func _ready() -> void:
+	add_to_group("girl_body")
 	collision_layer = 2
 	collision_mask = 1 | 4  # 4: glass, which the camera sees through (greenhouse.gd)
 	floor_snap_length = 0.35
+	platform_floor_layers = 0  # (_carry() does it)
+	platform_wall_layers = 0
 	floor_max_angle = deg_to_rad(50.0)
 	# Slide round things even when she bumps into them almost head-on.
 	wall_min_slide_angle = 0.0
@@ -115,6 +186,10 @@ func _ready() -> void:
 	jetpack.name = "Jetpack"
 	jetpack.player = self
 	add_child(jetpack)
+	wings = Wings.new()
+	wings.name = "Wings"
+	wings.player = self
+	add_child(wings)
 
 	Game.changed.connect(_refresh_outfit)
 	Game.effects_changed.connect(_refresh_effects)
@@ -125,11 +200,13 @@ func _ready() -> void:
 ## Stands her on the ground at `dir`, looking toward the place `toward`. The spot is
 ## remembered, so she can be brought back if she ever falls out of the world.
 func place(dir: Vector3, toward: Vector3) -> void:
-	var up := dir.normalized()
-	global_transform = Transform3D(planet.upright_basis(up, toward), planet.ground_point(up) + up * 0.05)
+	_stand_at(dir, toward)
 	_home = global_transform
 	facing = -global_basis.z
 	velocity = Vector3.ZERO
+	_carrier = null
+	if hook != null:
+		hook.clear()
 	if _seat != null:
 		_seat = null
 		boat = null
@@ -141,6 +218,12 @@ func place(dir: Vector3, toward: Vector3) -> void:
 	rig.snap_to(self)
 
 
+## Puts her on the ground at `dir`, facing the place `toward`.
+func _stand_at(dir: Vector3, toward: Vector3) -> void:
+	var ground := planet.ground_point(dir)
+	global_transform = Transform3D(planet.upright_basis(dir.normalized(), toward), ground + planet.up_at(ground) * 0.05)
+
+
 ## Sits her down on `seat` and keeps her there, wherever it goes, until leave()
 ## is called. `seat` is a marker at the spot she sits on: its -Z is the way she
 ## faces and its +Y must point away from the planet.
@@ -148,12 +231,24 @@ func board(seat: Node3D) -> void:
 	if fishing.is_active():
 		fishing.stop()
 	_seat = seat
+	_carrier = null
 	boat = null
 	riding = true
 	swimming = false  # she may climb into a boat from the water
 	girl.swim(false)
 	velocity = Vector3.ZERO
 	girl.sit(true)
+	# Nothing of what she was just doing goes on while she sits, or when she gets off.
+	girl.turning = 0.0
+	girl.skidding = false
+	girl.on_wall = false
+	_dash = 0.0
+	_climb = 0.0
+	_lock = 0.0
+	_wall_time = 0.0
+	_want_jump = 0.0
+	_kicks = KICKS
+	_rest_in_air()
 
 
 ## Gets her off whatever carries her and sends her flying with `speed` (a
@@ -166,7 +261,7 @@ func launch(speed: Vector3) -> void:
 	velocity = speed
 	_thrown = true
 	_air_time = COYOTE_TIME
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	var ahead := speed - up * speed.dot(up)
 	if ahead.length() > 0.1:
 		facing = ahead.normalized()
@@ -175,6 +270,64 @@ func launch(speed: Vector3) -> void:
 ## Gives her a shove with this speed (metres per second) on her next step.
 func push(speed: Vector3) -> void:
 	_push = speed
+
+
+## On the ground, on a wall or thrown up by a trampoline: the tricks of the air
+## can be done once more.
+func _rest_in_air() -> void:
+	_flips = wings.flaps() if wings.worn() else 1
+	_dashes = 1
+
+
+## Is she standing on something that moves?
+func _find_carrier() -> void:
+	for i in get_slide_collision_count():
+		var thing := get_slide_collision(i).get_collider() as Node3D
+		if thing != null and thing.is_in_group("carries"):
+			_carrier = thing
+			_carrier_was = thing.global_transform
+			return
+
+
+## What she stands on has moved since the last step: she comes along.
+func _carry() -> void:
+	if is_instance_valid(_carrier):
+		var by := _carrier.global_transform * _carrier_was.affine_inverse()
+		global_position = by * global_position
+		facing = by.basis * facing
+	_carrier = null
+
+
+## Remembers the wall she has just touched in the air, if it can be kicked off.
+func _feel_wall(up: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var touch := get_slide_collision(i)
+		var out := touch.get_normal()
+		if absf(out.dot(up)) > 0.4:
+			continue
+		var thing := touch.get_collider() as Node
+		if thing == null or thing.is_in_group("slippery") or thing.is_in_group("trampoline"):
+			continue
+		_wall = (out - up * out.dot(up)).normalized()
+		_wall_time = 0.14
+		return
+
+
+## How high above her feet the edge of the wall in front of her is, or 0 if
+## there is none within her reach, or no room to stand on it.
+func _edge_above(up: Vector3) -> float:
+	var space := get_world_3d().direct_space_state
+	var over := global_position + up * (LEDGE + 0.1) - _wall * 0.5
+	var look := PhysicsRayQueryParameters3D.create(over, over - up * LEDGE, collision_mask, [get_rid()])
+	var hit := space.intersect_ray(look)
+	if hit.is_empty() or (hit["normal"] as Vector3).dot(up) < 0.75 or (hit["collider"] as Node).is_in_group("slippery"):
+		return 0.0
+	var high := ((hit["position"] as Vector3) - global_position).dot(up)
+	if high < 0.12 or high > LEDGE:
+		return 0.0
+	var top: Vector3 = hit["position"]
+	var room := PhysicsRayQueryParameters3D.create(top + up * 0.1, top + up * 1.0, collision_mask, [get_rid()])
+	return high if space.intersect_ray(room).is_empty() else 0.0
 
 
 ## True when what she landed on last is a trampoline (or a lily leaf).
@@ -218,8 +371,7 @@ func leave(dir: Vector3, toward: Vector3) -> void:
 	boat = null
 	riding = false
 	girl.sit(false)
-	var up := dir.normalized()
-	global_transform = Transform3D(planet.upright_basis(up, toward), planet.ground_point(up) + up * 0.05)
+	_stand_at(dir, toward)
 	facing = -global_basis.z
 	velocity = Vector3.ZERO
 	_air_time = 0.0
@@ -234,6 +386,7 @@ func _ride(delta: float) -> void:
 	global_transform = _seat.global_transform.orthonormalized()
 	facing = -global_basis.z
 	jetpack.lift(delta, 0.0, false, false)
+	wings.lift(delta, 0.0, false, false)
 	girl.global_basis = global_basis
 	girl.speed = 0.0
 	girl.on_floor = true
@@ -245,13 +398,18 @@ func _ride(delta: float) -> void:
 
 ## Turns her to face a place on the planet.
 func face_toward(dir: Vector3) -> void:
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	var to := dir - up * dir.dot(up)
+	if planet.cube_edge > 0.0:
+		to = dir - global_position
+		to -= up * to.dot(up)
 	if to.length() > 0.001:
 		facing = to.normalized()
 
 
 func _physics_process(delta: float) -> void:
+	if _glow_light.visible:
+		_glow_light.light_energy = lerpf(2.4, 0.45, daylight) / dark  # (also while something carries her)
 	if _craft != null:
 		_craft.call("fly", delta)
 		return
@@ -259,12 +417,18 @@ func _physics_process(delta: float) -> void:
 		_ride(delta)
 		return
 
-	# "Up" is always straight away from the middle of the planet. Stand the
-	# body upright for wherever she is now, and keep her facing along the ground.
-	var up := global_position.normalized()
+	# "Up" is straight away from the planet. Stand the body upright for wherever
+	# she is now, and keep her facing along the ground.
+	_carry()
+	var up := Planet.up(global_position)
+	var place := planet.beneath(global_position)
 	up_direction = up
 	global_basis = (Basis(Quaternion(global_basis.y.normalized(), up)) * global_basis).orthonormalized()
 	facing = (facing - up * facing.dot(up)).normalized()
+
+	if hook != null and hook.pulling:
+		_fly_after_hook(delta, up)
+		return
 
 	var blocked := Game.input_blocked()
 	var wish := Vector3.ZERO
@@ -291,17 +455,28 @@ func _physics_process(delta: float) -> void:
 	else:
 		_may_walk_off = false
 
+	# ✕ is remembered for a moment, so that pressing it just before she lands works too.
+	var free := not blocked and not fishing.is_active()
+	# (Not the press that has just thrown her off the swing or the boat.)
+	_want_jump = JUMP_EARLY if free and not _thrown and Input.is_action_just_pressed("jump") else maxf(0.0, _want_jump - delta)
+	var held_jump := free and Input.is_action_pressed("jump")
+	_leap = maxf(0.0, _leap - delta)
+	_lock = maxf(0.0, _lock - delta)
+	_dash_rest = maxf(0.0, _dash_rest - delta)
+	_wall_time = maxf(0.0, _wall_time - delta)
+	_landed += delta
+
 	# Water. `depth` is how deep the water is where she is. Where it is deeper
 	# than FLOAT_DEPTH she floats, with her feet that far under the surface,
 	# and swims. In shallower water she wades along the bottom.
-	var depth := planet.water_depth(up)
+	var depth := planet.water_depth(place)
 	var feet := global_position.length()
 	var float_feet := planet.water_level - FLOAT_DEPTH
 	if depth > FLOAT_DEPTH:
-		float_feet += planet.swell(up)
+		float_feet += planet.swell(place)
 	var was_swimming := swimming
 	# A burning jetpack lifts her out of the water.
-	swimming = depth > FLOAT_DEPTH and feet < float_feet + 0.35 and not jetpack.burning
+	swimming = depth > FLOAT_DEPTH and feet < float_feet + 0.35 and not jetpack.burning and _leap <= 0.0
 	if was_swimming and not swimming and jetpack.burning:
 		_air_time = COYOTE_TIME  # she is in the air from now on, or the jetpack would stop at once
 	var wading := not swimming and depth > 0.05 and feet < planet.water_level
@@ -315,14 +490,24 @@ func _physics_process(delta: float) -> void:
 	var rising := velocity.dot(up)
 	var along := velocity - up * rising
 	var running := not blocked and Input.is_action_pressed("run")
+	var icy: bool = grounded and not indoors and _on_ice(place)
 	var top_speed := RUN_SPEED if running else WALK_SPEED
-	var push := GROUND_ACCEL if grounded else AIR_ACCEL
+	var push := GROUND_ACCEL
 	if swimming:
 		top_speed = SWIM_SPEED
 		push = SWIM_ACCEL
 	elif wading:
 		top_speed *= lerpf(1.0, 0.6, clampf(depth / FLOAT_DEPTH, 0.0, 1.0))
+	elif not grounded:
+		if wings.gliding:
+			top_speed = Wings.GLIDE_SPEED
+		push = 0.0 if _lock > 0.0 else AIR_ACCEL if wish != Vector3.ZERO else AIR_DRAG
+	elif icy:
+		# She slides: slow to get going, and slow to stop.
+		top_speed *= 1.25
+		push = ICE_ACCEL
 	along = along.move_toward(wish * top_speed, push * delta)
+	var weight := GRAVITY * (1.0 if indoors else planet.pull)
 	if swimming:
 		# Floating: drift gently up or down to the floating height instead of falling.
 		if not was_swimming and rising < -2.0:
@@ -335,12 +520,17 @@ func _physics_process(delta: float) -> void:
 		# lands sends her higher still.
 		var springy := _bounciness()
 		rising = clampf(maxf(TRAMPOLINE_BOUNCE, _fall_speed * 0.85), TRAMPOLINE_BOUNCE, TRAMPOLINE_MOST) * springy
-		if not blocked and Input.is_action_pressed("jump"):
-			rising = minf(rising + 3.0, TRAMPOLINE_MOST)
+		if held_jump:
+			rising = minf(rising + 3.0, TRAMPOLINE_MOST * maxf(1.0, springy))
+		rising = minf(rising, HIGHEST_BOUNCE)
 		if Game.has_effect("jump"):
 			rising *= JUMP_BOOST
 		_air_time = COYOTE_TIME
 		grounded = false
+		_rising_jump = false
+		_want_jump = 0.0
+		_kicks = KICKS
+		_rest_in_air()
 		girl.jump()
 		Sfx.play("jump", -6.0, 1.35)
 	elif not _thrown and is_on_floor():
@@ -348,18 +538,136 @@ func _physics_process(delta: float) -> void:
 		# makes the engine think she is rising, and then it lets go of the floor.
 		rising = -STICK_SPEED
 	else:
-		rising -= GRAVITY * (1.0 if indoors else planet.pull) * delta
+		rising -= weight * delta
 		_fall_speed = maxf(0.0, -rising)
 	_thrown = false
-	if grounded and not swimming and not blocked and not fishing.is_active() \
-			and Input.is_action_just_pressed("jump"):
-		# Soda makes her jump higher for a while.
-		rising = JUMP_SPEED * (JUMP_BOOST if Game.has_effect("jump") else 1.0)
-		_air_time = COYOTE_TIME
-		girl.jump()
-		Sfx.play("jump", -4.0)
-	rising = jetpack.lift(delta, rising, not grounded or swimming, not blocked and not fishing.is_active()
-			and Input.is_action_pressed("jump"))
+
+	var airborne := not grounded and not swimming
+	if _want_jump > 0.0:
+		if swimming:
+			# Out of the water like a dolphin.
+			_want_jump = 0.0
+			_leap = 0.35
+			swimming = false
+			rising = LEAP_SPEED * (JUMP_BOOST if Game.has_effect("jump") else 1.0)
+			along += facing * 1.5
+			_air_time = COYOTE_TIME
+			grounded = false
+			_rising_jump = true
+			girl.jump()
+			planet.splash(global_position)
+			Sfx.play("splash", -6.0, 1.2)
+		elif grounded:
+			_want_jump = 0.0
+			var step := along.length()
+			_chain = (_chain + 1) % CHAIN_JUMPS.size() if _landed < CHAIN_TIME and step > WALK_SPEED * 0.8 else 0
+			# Soda makes her jump higher for a while.
+			rising = JUMP_SPEED * float(CHAIN_JUMPS[_chain]) * (JUMP_BOOST if Game.has_effect("jump") else 1.0)
+			_air_time = COYOTE_TIME
+			_rising_jump = true
+			girl.jump()
+			if _chain == 2:
+				girl.trick("twist")
+				Puffs.stars(self, global_position + up * 0.5, up)
+				Sfx.play("flip", -4.0, 1.25)
+			Puffs.ring(self, global_position, up, 5, 0.5)
+			Sfx.play("jump", -4.0, 1.0 + 0.16 * _chain)
+			Moves.note("jump")
+		elif airborne and _wall_time > 0.0 and _kicks > 0:
+			# Off the wall.
+			_want_jump = 0.0
+			_kicks -= 1
+			rising = maxf(rising, KICK_UP * (1.2 if Game.has_effect("jump") else 1.0))
+			along = _wall * KICK_AWAY
+			facing = (_wall - up * _wall.dot(up)).normalized()
+			_lock = KICK_LOCK
+			_wall_time = 0.0
+			_dash = 0.0
+			_rising_jump = true
+			_rest_in_air()
+			girl.trick("kick")
+			Puffs.ring(self, global_position + up * 0.4 - _wall * 0.2, _wall, 5, 0.4)
+			Sfx.play("land", -8.0, 1.3)
+			Sfx.play("jump", -4.0, 1.2)
+			Moves.note("kick")
+		elif airborne and _flips > 0 and not jetpack.worn():
+			_want_jump = 0.0
+			_flips -= 1
+			rising = maxf(rising, FLIP_SPEED * (JUMP_BOOST if Game.has_effect("jump") else 1.0))
+			if wish != Vector3.ZERO:
+				# It also turns her the way the stick points, at once.
+				along = wish.normalized() * maxf(along.length(), top_speed * wish.length())
+			_rising_jump = true
+			Puffs.ring(self, global_position, up, 6, 0.45)
+			if wings.worn():
+				_rising_jump = false
+				rising = maxf(rising, Wings.FLAP)
+				wings.flap()
+			else:
+				girl.trick("flip")
+				Sfx.play("flip", -5.0, randf_range(0.97, 1.06))
+				Moves.note("flip")
+
+	# ○ in the air: a dash.
+	if airborne and _dashes > 0 and _dash_rest <= 0.0 and free and Input.is_action_just_pressed("run"):
+		_dashes -= 1
+		_dash = DASH_TIME
+		_dash_rest = DASH_REST
+		_dash_way = wish.normalized() if wish != Vector3.ZERO else facing
+		facing = _dash_way
+		_rising_jump = false
+		girl.trick("dash")
+		Puffs.ring(self, global_position + up * 0.5 - _dash_way * 0.3, _dash_way, 6, 0.45)
+		Sfx.play("dash", -4.0)
+		Moves.note("dash")
+	if _dash > 0.0:
+		_dash -= delta
+		_dash_way = (_dash_way - up * _dash_way.dot(up)).normalized()
+		along = _dash_way * DASH_SPEED
+		rising = maxf(rising, 0.6) if rising < 3.0 else 3.0
+		Puffs.streak(self, global_position + up * randf_range(0.2, 0.9), _dash_way, up)
+		if grounded or swimming:
+			_dash = 0.0
+		elif _dash <= 0.0:
+			along = _dash_way * RUN_SPEED
+
+	# A tap makes a low hop, holding the button down a high jump.
+	if _rising_jump:
+		if rising <= 0.0 or jetpack.burning:
+			_rising_jump = false
+		elif not held_jump:
+			_rising_jump = false
+			rising *= SHORT_HOP
+	var before := rising
+	rising = jetpack.lift(delta, rising, not grounded or swimming, held_jump)
+	rising = wings.lift(delta, rising, airborne, held_jump)
+
+	# Against a wall: she slides down it slowly, or pulls herself up onto its edge.
+	var sliding := false
+	if airborne and _wall_time > 0.0 and _lock <= 0.0 and wish.dot(_wall) < -0.35 and not jetpack.burning:
+		var edge := _edge_above(up)
+		if edge > 0.0 and rising < 4.0:
+			rising = sqrt(2.0 * weight * (edge + 0.12))
+			_climb = 0.6
+			_lock = 0.2
+			_wall_time = 0.0
+			_rising_jump = false
+			girl.trick("climb")
+			Sfx.play("step", -6.0, 1.1)
+		elif rising < -WALL_SLIDE:
+			rising = -WALL_SLIDE
+			sliding = true
+			_dust -= delta
+			if _dust <= 0.0:
+				_dust = 0.09
+				Puffs.one(self, global_position - _wall * 0.2 + up * 0.1, up * 0.4 + _wall * 0.2, 0.07)
+			Moves.note("wall")
+	if _climb > 0.0:
+		_climb = 0.0 if grounded or swimming else _climb - delta
+		along = -_wall * 3.0
+	girl.on_wall = sliding
+	_fall_speed = minf(_fall_speed, maxf(0.0, -rising)) if rising > before + 0.01 else _fall_speed
+
 	velocity = along + up * rising
 	if _push != Vector3.ZERO:
 		# Something shoved her (the train): she keeps that speed and slows down
@@ -372,21 +680,43 @@ func _physics_process(delta: float) -> void:
 	if on_floor or swimming:
 		# Only a real jump or fall onto land earns the landing squash and thump.
 		if _air_time > 0.25 and not swimming:
-			girl.land()
+			_landed = 0.0
+			var speed_now := (velocity - up * velocity.dot(up)).length()
+			if _fall_speed > ROLL_FALL and speed_now > WALK_SPEED * 0.8 and not _on_trampoline():
+				girl.trick("roll")
+				Sfx.play("flip", -10.0, 0.7)
+			else:
+				girl.land(clampf(_fall_speed / 8.0, 0.6, 1.5))
+			Puffs.ring(self, global_position, up, 4 + int(clampf(_fall_speed * 0.5, 0.0, 6.0)), clampf(_fall_speed * 0.07, 0.35, 1.0))
 			Sfx.play("land", -4.0)
 		_air_time = 0.0
+		_dash = 0.0
+		_kicks = KICKS
+		_rest_in_air()
+		_find_carrier()
 	else:
 		_air_time += delta
+		_feel_wall(up)
 	grounded = _air_time < COYOTE_TIME
 
 	# Turn smoothly toward where she is going.
-	if wish.length() > 0.1:
+	var turned := 0.0
+	if wish.length() > 0.1 and _dash <= 0.0 and _lock <= 0.0:
 		var turn := facing.signed_angle_to(wish.normalized(), up)
-		facing = facing.rotated(up, turn * minf(1.0, TURN_SPEED * delta))
+		turned = turn * minf(1.0, TURN_SPEED * delta)
+		facing = facing.rotated(up, turned)
 	girl.global_basis = Basis.looking_at(facing, up)
 
 	var ground_speed := (velocity - up * velocity.dot(up)).length()
 	girl.speed = ground_speed
+	girl.turning = turned / delta
+	# Turning round at full speed: her shoes skid and throw up dust.
+	girl.skidding = grounded and not swimming and ground_speed > 2.5 and wish.dot(velocity) < -0.5
+	if grounded and not wading and not swimming and (girl.skidding or ground_speed > RUN_SPEED * 0.8):
+		_dust -= delta
+		if _dust <= 0.0:
+			_dust = 0.05 if girl.skidding else 0.13
+			Puffs.one(self, global_position - facing * 0.12 + facing.cross(up) * randf_range(-0.1, 0.1), up * 0.5 - facing * 0.3, 0.06)
 	girl.on_floor = grounded
 	girl.swim(swimming)
 	if (swimming or wading) and ground_speed > 0.4:
@@ -427,9 +757,85 @@ func _physics_process(delta: float) -> void:
 	rig.follow(delta)
 	# When a wall pushes the camera right up to her, hide her so the view is not full of hair.
 	girl.visible = rig.reach() > 0.8
-	if _glow_light.visible:
-		_glow_light.light_energy = lerpf(2.4, 0.45, daylight)
 	_use_things(blocked)
+
+
+## The hook has taken hold, and she flies after it.
+func begin_pull() -> void:
+	if fishing.is_active():
+		fishing.stop()
+	swimming = false
+	girl.swim(false)
+	girl.on_wall = false
+	girl.gliding = false
+	_dash = 0.0
+	_climb = 0.0
+	_wall_time = 0.0
+	_want_jump = 0.0
+	_rising_jump = false
+	girl.roped = true
+
+
+## She is at the end of the rope, or has let go of it, and goes on with this
+## `speed`. `wall` is the way the wall she has come to faces, if it is one, and
+## with `over` she climbs over the edge of it.
+func end_pull(speed: Vector3, wall := Vector3.ZERO, over := false) -> void:
+	girl.roped = false
+	velocity = speed
+	_thrown = true
+	_air_time = COYOTE_TIME
+	_fall_speed = 0.0
+	_kicks = KICKS
+	_dash_rest = 0.0
+	_rest_in_air()
+	if wall != Vector3.ZERO:
+		var up := Planet.up(global_position)
+		_wall = (wall - up * wall.dot(up)).normalized()
+		_wall_time = 0.25
+		if over:
+			_climb = 0.7
+			_lock = 0.25
+			_wall_time = 0.0
+			facing = -_wall
+			girl.trick("climb")
+
+
+## One step of flying after the hook: nothing else moves her meanwhile.
+func _fly_after_hook(delta: float, up: Vector3) -> void:
+	velocity = hook.pull(delta)
+	if not hook.pulling:
+		return  # she is there
+	move_and_slide()
+	var way := velocity.normalized()
+	var flat := way - up * way.dot(up)
+	if flat.length() > 0.15:
+		facing = facing.slerp(flat.normalized(), 1.0 - exp(-20.0 * delta)).normalized() if facing.dot(flat) > -0.9 * flat.length() else flat.normalized()
+		facing = (facing - up * facing.dot(up)).normalized()
+	girl.global_basis = Basis.looking_at(facing, up)
+	girl.rope_slope = asin(clampf(way.dot(up), -1.0, 1.0))
+	girl.speed = 0.0
+	girl.turning = 0.0
+	girl.on_floor = false
+	girl.skidding = false
+	_air_time = 1.0
+	_dust -= delta
+	if _dust <= 0.0:
+		_dust = 0.03
+		Puffs.streak(self, global_position + up * randf_range(0.2, 0.9), way, up)
+	jetpack.lift(delta, 0.0, false, false)
+	wings.lift(delta, 0.0, false, false)
+	rig.follow(delta)
+	girl.visible = rig.reach() > 0.8
+	var blocked := Game.input_blocked()
+	if not blocked and Input.is_action_just_pressed("jump"):
+		hook.let_go()
+	_use_things(blocked)
+
+
+## On the frozen lake of the winter planet.
+func _on_ice(up: Vector3) -> bool:
+	var land: Node = get_parent().get("here")
+	return land != null and land.has_method("is_ice") and land.is_ice(up)
 
 
 ## Finds the nearest thing she can use, shows its "press E" line, and uses it on E.
@@ -455,14 +861,22 @@ func _use_things(blocked: bool) -> void:
 	# and the number keys use a slot straight away. This works even with a
 	# shop window open, since that is where she buys things.
 	# (In a shop window L1/R1 belong to the window, for the clothes racks.)
-	var rover := get_tree().get_first_node_in_group("rover")
-	if riding and rover != null and rover.is_ridden():
-		# At the wheel there is only the horn, and the bar is hidden.
+	for ride in get_tree().get_nodes_in_group("ride"):
+		if not riding or not ride.is_ridden():
+			continue
+		# At the wheel △ is the horn (or a somersault), and the bar is hidden.
 		if not blocked and Input.is_action_just_pressed("eat"):
-			rover.call_here()
+			ride.show_off()
 		if not blocked and nearest != null and Input.is_action_just_pressed("interact"):
 			nearest.interact(self)
 		return
+	for tool in get_tree().get_nodes_in_group("build_mode"):
+		if tool.on and tool.can_process():
+			# All the buttons but ✕ and ○ belong to the building now (build_mode.gd).
+			Game.set_prompt("")
+			if not blocked:
+				tool.steer()
+			return
 	if not Game.ui_open and Input.is_action_just_pressed("bar_prev"):
 		Game.bar_step(-1)
 		Sfx.play("blip", -10.0)
@@ -497,12 +911,12 @@ func _use_things(blocked: bool) -> void:
 func _use_item(id: String) -> void:
 	var item: Dictionary = Items.ITEMS[id]
 	if item.get("gadget", false):
-		# The remote control of the rover (rover.gd).
+		# The rover, the dirt bike or the jetpack comes to her (rover.gd, my_bike.gd, jetpack.gd).
 		if not Game.ui_open:
-			get_tree().call_group("rover", "call_here")
+			get_tree().call_group(item["calls"], "call_here")
 		return
 	if item.get("tool", false):
-		_fire()
+		get_tree().call_group(item.get("fires", "blaster"), "fire")
 		return
 	if indoors and item.get("use", "") == "clones":
 		# The copies need a planet to run about on.
@@ -529,12 +943,6 @@ func _use_item(id: String) -> void:
 	Game.toast.emit(item["used"])
 
 
-## Shoots the toy blaster, if there is one in the world to do the shooting.
-func _fire() -> void:
-	for blaster in get_tree().get_nodes_in_group("blaster"):
-		blaster.call("fire")
-
-
 ## Copies of her pop out and run about for as long as the banana lasts.
 func _make_copies() -> void:
 	var here := global_position.normalized()
@@ -552,8 +960,9 @@ func _make_copies() -> void:
 func _refresh_outfit() -> void:
 	girl.set_outfit(Game.wearing)
 	girl.set_rod(Game.best_rod() != "")
-	# Whatever is chosen in the action bar is in her hand.
-	girl.hold_item(Game.bar_selected())
+	# Whatever is chosen in the action bar is in her hand (not the jetpack: that goes on her back).
+	var chosen := Game.bar_selected()
+	girl.hold_item("" if Items.ITEMS.get(chosen, {}).has("wear") else chosen)
 
 
 ## The lollipop and the magic mushroom: while one lasts she shines (gold or

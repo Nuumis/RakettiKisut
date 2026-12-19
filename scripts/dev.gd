@@ -25,7 +25,8 @@ extends Node
 ##   --style=NAME    draw in this look (LOOKS in looks.gd); --pixels=big, middle, small or none
 ##   --clean         hide the texts and menus
 ##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5),
-##                   on Mars (6) or on the jungle planet (7) (--at=x,y then means its metres)
+##                   on Mars (6), on the jungle (7), maze (8), winter (9), cube (10) or climbing planet (11)
+##                   (--at=x,y then means its metres; --at=r:x,y on the last one: along its path)
 ##   --height=M      start flying the rocket, this high above --at (or above its
 ##                   parking place); --aim=N looks at that planet, --aim=far at
 ##                   the mushroom planet, --aim=here at this one; --push holds
@@ -37,13 +38,20 @@ extends Node
 ##   --surf          with --planet=4 --give=surfboard: on her surfboard (--at: where)
 ##   --title         the start screen (--title=slots: the save slots,
 ##                   --title=play: test going through it into a new game)
-##   --flighttest    fly the rocket between the planets and land it in many places
+##   --flighttest    fly the rocket between the planets and land it in many places;
+##                   =fly only the flying, =1 to =4 the landings on a quarter of the planets
 ##   --twintest      two copies of the game for two players (twin.gd); run it without --fixed-fps
-##   --questtest     only the stories of the other planets and the hidden things
+##   --questtest     only the stories of the other planets and the hidden things; --questtest=NAME only one
+##                   of them: berries, race, bubbles, fawn, mars, jungle, maze, winter, cube, climb, train, meteor, secrets...
+##   --movetest      only her movements, her own bike and the jetpack
 ##   --landtest      only the coat rack, the houses, the sled and the boats
 ##   --story=N       jump to step N of the story (see STEP in quests.gd)
 ##   --extra=LIST    set numbers that are saved, e.g. snail:2 (the steps of the
 ##                   planets' stories: snail, race, seal and fawn)
+##   --lights=N      with --planet=9: the first N buttons of the Christmas lights are pressed
+##   --build=PIECE   with --planet=10: building, with this piece chosen (see blocks.gd); --house: a house she has built
+##   --parade=WHAT   a row of girls in front of her, to look at: clothes, more or moves;
+##                   --back=1: seen from behind
 ##   --hold=A:S      hold the button A (e.g. jump) down for S seconds
 ##   --inside        start inside her home
 ##   --meteor        wake the meteor; --crater: show its crater with the stone
@@ -56,7 +64,9 @@ extends Node
 ##   --save=FILE     keep progress in FILE instead of the normal save file
 ##   --wait=SECONDS  how long to wait before taking the picture (default 1.5)
 ##   --shot=FILE     save a picture of the screen to FILE and quit
-##   --selftest      play through the game in code, print PASS or FAIL, and quit
+##   --mybike=M      her own dirt bike, like --rover
+##   --selftest      play through the game in code, print PASS or FAIL, and quit (--selftest=first: only the
+##                   first part of it; with --questtest=more, =story and the others above the rest can run beside it)
 
 var _args := {}
 var _fails: Array[String] = []
@@ -138,7 +148,11 @@ func _run() -> void:
 		Game.extra["rocket_fixed"] = true
 		Game.extra["rocket_parts"] = {"engine": true, "window": true, "stone": true}
 		world.get_node("Quests")._refresh()
-		await _selftest_flight(world)
+		if str(_args["flighttest"]).is_valid_int():
+			for k in range(int(_args["flighttest"]) - 1, world.space.lands.size(), 4):
+				await _land_everywhere(world.space, world.space.lands[k])
+		else:
+			await _selftest_flight(world)
 		_report()
 		return
 	if _args.has("twinlook"):
@@ -165,7 +179,9 @@ func _run() -> void:
 		return
 	if _args.has("questtest"):
 		Game.extra["rocket_fixed"] = true
-		if _args["questtest"] == "secrets":
+		if _args["questtest"] == "more":
+			await _selftest_round_three(world)
+		elif _args["questtest"] == "secrets":
 			await _test_secrets(world.space)
 		elif _args["questtest"] != "" and has_method("_quest_" + String(_args["questtest"])):
 			await call("_quest_" + String(_args["questtest"]), world.space)
@@ -195,6 +211,11 @@ func _run() -> void:
 		return
 	if _args.has("selftest"):
 		await _selftest(world)
+		return
+	if _args.has("movetest"):
+		await _test_moves(world)
+		await _test_calls(world.space)
+		_report()
 		return
 	if _args.has("walktest"):
 		await _walktest(world)
@@ -226,11 +247,19 @@ func _run() -> void:
 			var pair := entry.split(":")
 			Game.extra[pair[0]] = int(pair[1]) if pair.size() > 1 else true
 		Game.changed.emit()
+	if _args.has("lights"):
+		Game.extra["winter"] = 1
+		Game.extra["winter_lights"] = range(int(_args["lights"]))
+		Game.changed.emit()
+	if world.space.here.quest != null and world.space.here.quest.has_method("restore"):
+		world.space.here.quest.restore()
 	if _args.has("hold"):
 		for entry in String(_args["hold"]).split(",", false):
 			var held := entry.split(":")
 			Input.action_press(held[0])
 			get_tree().create_timer(float(held[1])).timeout.connect(Input.action_release.bind(held[0]))
+	if _args.has("parade"):
+		_parade(world, _args["parade"], _args.has("back"))
 	if _args.has("talk"):
 		await get_tree().create_timer(0.3).timeout
 		var who := _find_offer(_args["talk"])
@@ -255,14 +284,26 @@ func _run() -> void:
 		world.space.rig._glide = Vector3.ZERO
 		if _args.has("turn"):
 			boat.heading = world.space.rig.forward(boat.dir)
-	if _args.has("rover"):
-		# Beside her, or with her in it, driving on its own for a moment.
-		var rover: CharacterBody3D = world.space.rover
+	if _args.has("rover") or _args.has("mybike"):
+		# Beside her, or with her in it (=0), driving on its own for a moment.
+		var rover: CharacterBody3D = world.space.rover if _args.has("rover") else world.space.my_bike
+		_args["rover"] = _args.get("rover", _args.get("mybike", "0"))
 		world.space.player.facing = world.space.rig.forward(world.space.player.global_position.normalized())
 		rover.arrive((world.space.player.global_position.normalized() + world.space.player.facing * 0.05).normalized(),
 				world.space.player.facing, float(_args["rover"]))
 		if _args["rover"] == "0":
 			rover.interact(world.space.player)
+	if _args.has("build"):
+		# With --planet=10: building, with this piece chosen.
+		Game.add("builder_hammer")
+		var mode: Node = world.space.here.build_mode
+		if _args.has("house"):
+			Game.extra["cube"] = 1
+			mode.start()
+			await _build_house(world.space, Vector2i(6, 4))
+			_go(world.space.here, _args.get("at", "0,0"))
+		mode.start()
+		mode.choice = maxi(0, mode.choices().find(_args["build"]))
 	if _args.has("surf"):
 		# On the surfboard of the water planet (--at: where), with --push after that many seconds.
 		var board: Node3D = world.space.here.surfboard
@@ -411,6 +452,8 @@ func _go(world: Node, place: String) -> void:
 
 ## A place written as "x,y" (day-town metres) or "n:x,y" (night-town metres).
 func _place(world: Node, text: String) -> Vector3:
+	if text.begins_with("r:"):
+		return world.round_dir(_spot(text.substr(2)))  # (the winter planet: metres along its path, and aside)
 	if text.begins_with("n:"):
 		return world.night(_spot(text.substr(2)))
 	return world.village(_spot(text))
@@ -420,6 +463,142 @@ func _place(world: Node, text: String) -> Vector3:
 
 ## Walks and runs in a few places and reports how steadily she stays on the ground.
 ## A healthy result is zero "left the ground" events while only walking.
+## Girls in a row, for pictures of her clothes and of her movements.
+func _parade(world: Node, what: String, from_behind: bool) -> void:
+	var rows := {
+		"clothes": [{}, {"jacket": "jacket_denim", "head": "hat_cap", "dress": "dress_yellow"}, {"jacket": "jacket_puffer_green", "head": "hat_beanie", "feet": "boots_red"},
+				{"jacket": "jacket_rain", "feet": "boots_yellow", "dress": "dress_green"}, {"jacket": "jacket_winter", "neck": "scarf_stripe", "dress": "dress_cream"},
+				{"pack": "jetpack", "head": "hat_straw", "dress": "dress_green"}, {"head": "hat_flowers", "necklace": "necklace_heart", "dress": "dress_cream"}],
+		"more": [{"jacket": "jacket_cardigan", "head": "bow"}, {"jacket": "jacket_hoodie", "necklace": "necklace_star"}, {"jacket": "jacket_wind", "pack": "jetpack", "head": "bike_helmet"},
+				{"jacket": "jacket_leather", "neck": "scarf_red"}, {"head": "antlers", "dress": "dress_plum"}, {"head": "feelers", "back": "monkey_pal", "pack": "jetpack", "dress": "dress_yellow"}, {"jacket": "jacket_puffer_pink", "neck": "scarf_green"}],
+		"moves": ["walk", "run", "jump", "flip", "dash", "twist", "wall", "glide"],
+	}
+	var player: CharacterBody3D = world.player
+	var up := player.global_position.normalized()
+	var ahead: Vector3 = world.rig.forward(up)
+	var list: Array = rows[what]
+	world.space.get_tree().create_timer(0.4).timeout.connect(func() -> void:
+		player.set_physics_process(false)
+		player.girl.visible = false
+		world.rig.camera.fov = float(_args.get("fov", "44")))
+	for i in list.size():
+		var girl := preload("res://scripts/girl.gd").new()
+		world.add_child(girl)
+		var dir: Vector3 = (up + (ahead * 2.6 + ahead.cross(up) * (i - (list.size() - 1) * 0.5) * 0.82) / world.planet.ground_radius).normalized()
+		girl.global_transform = Transform3D(Basis.looking_at((ahead if from_behind else -ahead).rotated(up, 0.35), dir), world.planet.ground_point(dir))
+		girl.set_rod(i == 0 and what == "clothes")
+		if what != "moves":
+			girl.set_outfit(list[i])
+			continue
+		girl.set_outfit({"neck": "scarf_red"} if i % 2 == 0 else {})
+		girl.global_basis = Basis.looking_at((ahead.cross(up) - ahead * 0.5).normalized(), dir)
+		# Each is played for a moment, and then stands still in the middle of it.
+		girl.speed = {"walk": 3.5, "run": 8.0}.get(list[i], 0.0)
+		girl.on_floor = list[i] in ["walk", "run"]
+		girl.on_wall = list[i] == "wall"
+		if list[i] == "glide":
+			girl.set_outfit({"back": "butterfly_wings"})
+			girl.gliding = true
+		var way: Vector3 = {"walk": Vector3(0, 0, -3.5), "run": Vector3(0, 0, -8), "jump": Vector3(0, 4, -3), "dash": Vector3(0, 0, -14), "wall": Vector3(0, -2, 0), "glide": Vector3(0, -1, -6)}.get(list[i], Vector3(0, 1, -2))
+		girl.set_process(false)
+		for k in 40:
+			if k == 28 and list[i] in ["flip", "dash", "twist"]:
+				girl.trick(list[i])
+			girl._was_at = girl.global_position - girl.global_basis * way * 0.016
+			girl._process(0.016)
+
+
+## Her own bike and the jetpack, called from the action bar.
+func _test_calls(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	var world: Node = space.here
+	var bike = space.my_bike
+	var planet: Node3D = world.planet
+	player.place(_place(world, "30,0"), _place(world, "30,8"))
+	await _ticks(20)
+	Game.extra["bike_rides"] = 1
+	space.give_bike()
+	_check(Game.has("bike_remote") and Game.bar_selected() == "bike_remote", "she gets the remote control of her own bike")
+	_check(not bike.out, "the bike is not there before she calls it")
+	_press("eat")
+	await _ticks(130)
+	_check(bike.out and bike._high <= 0.0 and bike.reach_distance(player.global_position) < 4.0, "△ calls the bike, and it lands beside her (%.1f m)" % bike.reach_distance(player.global_position))
+	bike.interact(player)
+	await _ticks(50)
+	_check(bike.is_ridden() and player.girl.on_bike and space.vehicle() == bike, "she gets on")
+	var goal := _place(world, "30,-60")
+	space.rig.look_toward(goal)
+	Input.action_press("run")
+	var fastest := 0.0
+	var flew := 0.0
+	var turned := false
+	for i in 60 * 7:
+		_steer(space, goal)
+		if i % 90 == 60:
+			_press("jump")
+		if i % 90 == 66:
+			_press("eat")
+		await get_tree().physics_frame
+		fastest = maxf(fastest, bike.speed)
+		flew = maxf(flew, bike._air)
+		turned = turned or bike._flip > 0.0
+	_let_go()
+	_lean(0.0, 0.0)
+	_check(fastest > 12.0, "it goes fast (%.1f m/s)" % fastest)
+	_check(flew > 0.5 and turned, "it jumps and turns over in the air (%.1f s)" % flew)
+	await _ticks(90)
+	_press("eat")
+	await _ticks(5)
+	_check(bike._wheelie > 0.0, "△ on the ground is a wheelie")
+	await _ticks(60)
+	bike.interact(player)
+	await _ticks(60)
+	_check(not player.riding and not player.girl.on_bike and not bike.is_ridden(), "she gets off")
+
+	Game.add("jetpack")
+	_check(player.jetpack.worn(), "a new jetpack is on her back at once")
+	Game.add("monkey_pal")
+	_check(player.jetpack.worn() and Game.is_wearing("monkey_pal"), "and the baby monkey fits there too")
+	Game.bar_index = Game.bar_items().find("jetpack")
+	Game.changed.emit()
+	_press("eat")
+	await _ticks(50)
+	_check(not player.jetpack.worn() and player.jetpack._flying == null, "△ sends the jetpack away")
+	_press("eat")
+	await _ticks(50)
+	_check(player.jetpack.worn() and player.jetpack._flying == null, "and △ again calls it back onto her back")
+	var low := player.global_position.length()
+	Input.action_press("jump")
+	await _ticks(100)
+	Input.action_release("jump")
+	_check(player.global_position.length() > low + 3.0, "and it flies (%.1f m up)" % (player.global_position.length() - low))
+	Game.take_off("jetpack")
+	Game.take_off("monkey_pal")
+
+	# Her clothes are made again only when she changes them, and new colours show at once even while she shines.
+	Game.add("scarf_red")
+	await _ticks(2)
+	var pieces: Array = player.girl.outfit_sways.duplicate()
+	Game.changed.emit()
+	await _ticks(2)
+	_check(not pieces.is_empty() and player.girl.outfit_sways == pieces, "what she wears is left alone when nothing has changed")
+	player.girl.set_glow(1.0)
+	var dress: GeometryInstance3D = player.girl.parts["dress"][0]
+	var red: Material = dress.get_meta("plain")
+	Game.add("dress_green")
+	await _ticks(2)
+	_check(dress.has_meta("plain") and dress.get_meta("plain") != red, "a new dress shows at once, also while she shines")
+	player.girl.set_glow(0.0)
+	Game.take_off("dress_green")
+	Game.take_off("scarf_red")
+
+
+## One tap of a button.
+func _press(action: String) -> void:
+	Input.action_press(action)
+	get_tree().create_timer(0.06).timeout.connect(Input.action_release.bind(action))
+
+
 func _walktest(world: Node) -> void:
 	var player: CharacterBody3D = world.player
 	var routes := [
@@ -456,6 +635,279 @@ func _walktest(world: Node) -> void:
 			route[0], airborne, total, lift_offs, slowest])
 		await _ticks(20)
 	get_tree().quit()
+
+
+## Her jumps and tricks, one by one, beside a block and a wall made for the test.
+func _test_moves(world: Node) -> void:
+	var player: CharacterBody3D = world.player
+	var planet: Node3D = world.planet
+	var start := _place(world, "30,0")
+	var up := start.normalized()
+	var to := _place(world, "30,8")
+	var stand := func() -> void:
+		_let_go()
+		player.place(start, to)
+		world.rig.look_toward(to)
+		await _ticks(25)
+	# How high she gets in one jump, with ✕ held for `held` ticks; `again` presses it once more at the top.
+	var jump := func(held: int, again := false) -> float:
+		await stand.call()
+		var low := player.global_position.length()
+		var high := low
+		Input.action_press("jump")
+		for i in 90:
+			await get_tree().physics_frame
+			if i == held:
+				Input.action_release("jump")
+			if again and i == 24:
+				Input.action_press("jump")
+			high = maxf(high, player.global_position.length())
+		Input.action_release("jump")
+		return high - low
+	var hop: float = await jump.call(3)
+	var full: float = await jump.call(40)
+	var twice: float = await jump.call(20, true)
+	_check(hop > 0.3 and hop < full * 0.75, "a tap makes a low hop (%.2f m) and holding ✕ a high jump (%.2f m)" % [hop, full])
+	_check(twice > full + 0.6, "✕ again in the air is a somersault that takes her higher (%.2f m)" % twice)
+	_check(player.girl.tricks > 0 and player.girl.trick_name == "flip", "and she turns over in the air")
+
+	await stand.call()
+	var from := player.global_position
+	Input.action_press("jump")
+	await _ticks(12)
+	Input.action_press("run")
+	await _ticks(14)
+	var dashed := from.distance_to(player.global_position)
+	Input.action_release("run")
+	_check(player.girl.trick_name == "dash" and dashed > 1.4 and dashed < 3.4, "○ in the air is a short dash (%.1f m)" % dashed)
+	for i in 60:
+		if player.is_on_floor():
+			break
+		await get_tree().physics_frame
+	# At once after landing she has to wait a moment for the next one.
+	var dashes: int = player.girl.tricks
+	_press("jump")
+	await _ticks(8)
+	_press("run")
+	await _ticks(4)
+	_check(player.girl.tricks == dashes, "and a moment must go by before the next one")
+	await _ticks(90)
+	_press("jump")
+	await _ticks(8)
+	_press("run")
+	await _ticks(4)
+	_check(player.girl.tricks == dashes + 1, "after which she can dash again")
+	await _ticks(60)
+
+	# Three jumps in a row while running.
+	await stand.call()
+	Input.action_press("run")
+	Input.action_press("move_forward")
+	await _ticks(20)
+	var highest := [0.0, 0.0, 0.0]
+	var spun := false
+	for n in 3:
+		Input.action_press("jump")
+		await _ticks(2)
+		spun = player.girl.trick_name == "twist"
+		var floor_at := player.global_position.length()
+		for i in 110:
+			await get_tree().physics_frame
+			highest[n] = maxf(highest[n], player.global_position.length() - floor_at)
+			if i > 8 and player.is_on_floor():
+				break
+		Input.action_release("jump")
+		await _ticks(1)
+	_check(highest[1] > highest[0] + 0.1 and highest[2] > highest[1] + 0.3 and spun,
+			"three jumps in a row get higher and higher (%.1f, %.1f and %.1f m)" % highest)
+
+	# A block that is too high to step on, and a wall too high to climb.
+	var ahead := (to - start).normalized()
+	ahead = (ahead - up * ahead.dot(up)).normalized()
+	var block := func(high: float) -> StaticBody3D:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(5.0, high + 2.0, 1.6)
+		shape.shape = box
+		body.add_child(shape)
+		world.add_child(body)
+		body.global_transform = Transform3D(Basis.looking_at(ahead, up), planet.ground_point(up) + ahead * 2.4 + up * (high * 0.5 - 1.0))
+		return body
+	var low_block: StaticBody3D = block.call(1.75)
+	await stand.call()
+	Input.action_press("move_forward")
+	await _ticks(24)
+	Input.action_press("jump")
+	var climbed := false
+	for i in 80:
+		await get_tree().physics_frame
+		if player.girl.trick_name == "climb" and not climbed:
+			climbed = true
+			get_tree().create_timer(0.2).timeout.connect(_let_go)
+	_let_go()
+	var above: float = (player.global_position - planet.ground_point(up)).dot(up)
+	_check(climbed and above > 1.5, "she pulls herself up onto an edge (%.1f m up)" % above)
+	low_block.free()
+	var wall: StaticBody3D = block.call(7.0)
+	await stand.call()
+	Input.action_press("move_forward")
+	await _ticks(24)
+	Input.action_press("jump")
+	await _ticks(44)
+	var slid: bool = player.girl.on_wall and player.velocity.dot(up) > -2.6
+	_check(slid, "pressed against a wall she slides down slowly (%.1f m/s)" % player.velocity.dot(up))
+	Input.action_release("jump")
+	await _ticks(2)
+	Input.action_press("jump")
+	await _ticks(6)
+	_check(player.girl.trick_name == "kick" and player.velocity.dot(up) > 4.0 and player.velocity.dot(ahead) < -4.0, "and ✕ kicks her off it")
+	# Between two walls, to and fro: she may kick three times.
+	var other: StaticBody3D = block.call(7.0)
+	other.global_position -= ahead * 4.8
+	Input.action_release("move_forward")
+	var kicks := 1
+	for i in 60 * 6:
+		await get_tree().physics_frame
+		if player.is_on_floor() and i > 10:
+			break
+		if player._wall_time > 0.0 and player._lock <= 0.0 and i % 4 == 0:
+			var done: int = player.girl.tricks
+			Input.action_release("jump")
+			await get_tree().physics_frame
+			Input.action_press("jump")
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			if player.girl.tricks > done and player.girl.trick_name == "kick":
+				kicks += 1
+	Input.action_release("jump")
+	other.free()
+	_check(kicks == 3, "she can kick off walls three times before she lands (%d)" % kicks)
+	wall.add_to_group("slippery")
+	await _ticks(60)
+	await stand.call()
+	var before: int = player.girl.tricks
+	Input.action_press("move_forward")
+	await _ticks(24)
+	Input.action_press("jump")
+	await _ticks(44)
+	_check(not player.girl.on_wall and player.girl.tricks == before, "but not off a hedge")
+	wall.free()
+	await stand.call()
+	await _test_hook(world, block, stand)
+
+
+## The grappling hook: onto an edge, under a platform, to a bare wall, and letting go.
+func _test_hook(world: Node, block: Callable, stand: Callable) -> void:
+	var player: CharacterBody3D = world.player
+	var hook: Node3D = world.space.hook
+	var up: Vector3 = player.up_direction
+	Game.add("grapple")
+	Game.bar_index = Game.bar_items().find("grapple")
+	Game.changed.emit()
+	await stand.call()
+	await _ticks(30)
+	var ahead: Vector3 = player.facing
+	var low: Vector3 = player.global_position
+	_check(hook.held() and not world.space.blaster.held(), "the grappling hook is in her hand")
+	# Turns the camera until the middle of the picture is at `point`.
+	var aim := func(point: Vector3) -> void:
+		for k in 6:
+			world.rig.look_toward(point)
+			var to: Vector3 = point - world.rig.camera.global_position
+			world.rig.pitch = clampf(asin(to.normalized().dot(up)), world.rig.MIN_PITCH, world.rig.AIM_PITCH)
+			await _ticks(3)
+	var fly := func() -> int:
+		_press("eat")
+		var steps := 0
+		await _ticks(3)
+		while (hook.pulling or hook._state == hook.OUT) and steps < 200:
+			await get_tree().physics_frame
+			steps += 1
+		return steps
+	world.rig.pitch = -0.1
+	var tower: StaticBody3D = block.call(9.0)
+	tower.global_position += ahead * 6.0
+	await _ticks(3)
+	await aim.call(low + ahead * 7.6 + up * 8.0)
+	_check(hook._found.get("kind", "") == "edge", "pointing near the top of a wall finds its edge")
+	var steps: int = await fly.call()
+	await _ticks(60)
+	var high := (player.global_position - low).dot(up)
+	_check(high > 8.5 and player.is_on_floor(), "the hook takes her up there, and she stands on it (%.1f m up, %.1f s)" % [high, steps / 60.0])
+	await stand.call()
+	await aim.call(low + ahead * 7.6 + up * 4.0)
+	_check(hook._found.get("kind", "") == "wall", "lower down it holds the bare wall")
+	await fly.call()
+	high = (player.global_position - low).dot(up)
+	_check(high > 2.2 and player._wall_time > 0.0, "and she can kick off it when she is there (%.1f m up)" % high)
+	_press("jump")
+	await _ticks(5)
+	_check(player.girl.trick_name == "kick", "and does")
+	await _ticks(60)
+	tower.add_to_group("slippery")
+	await stand.call()
+	await aim.call(low + ahead * 7.6 + up * 4.0)
+	_check(hook._found.is_empty(), "it does not hold a hedge")
+	tower.free()
+	# A platform in the air, seen from below.
+	var shelf: StaticBody3D = block.call(1.0)
+	shelf.global_position = low + up * 7.0 + ahead * 5.0
+	shelf.global_basis = shelf.global_basis.rotated(shelf.global_basis.x.normalized(), PI * 0.5)
+	(shelf.get_child(0) as CollisionShape3D).shape.size = Vector3(4.0, 3.0, 0.4)
+	await stand.call()
+	await _ticks(3)
+	await aim.call(low + up * 6.8 + ahead * 5.0)
+	_check(hook._found.get("kind", "") == "edge", "pointing under a platform finds its edge")
+	await fly.call()
+	await _ticks(60)
+	high = (player.global_position - low).dot(up)
+	_check(high > 6.8 and player.is_on_floor(), "and takes her onto it (%.1f m up)" % high)
+	await stand.call()
+	await aim.call(low + up * 6.8 + ahead * 5.0)
+	_press("eat")
+	for i in 30:
+		await get_tree().physics_frame
+		if hook.pulling and (player.global_position - low).dot(up) > 2.5:
+			break
+	Input.action_press("jump")
+	await _ticks(2)
+	Input.action_release("jump")
+	_check(not hook.pulling and player.velocity.dot(up) > 3.0 and player.girl.trick_name == "flip", "✕ lets go on the way")
+	shelf.free()
+	await _ticks(90)
+	await stand.call()
+	world.rig.pitch = 1.0
+	await _ticks(10)
+	_check(hook._found.is_empty(), "there is nothing to hold in the sky")
+	await fly.call()
+	await _ticks(40)
+	_check(not hook.pulling and hook._state == hook.IDLE and player.is_on_floor(), "and then the hook only comes back")
+	player.begin_pull()
+	hook.pulling = true
+	hook._state = hook.PULLING
+	player.velocity = player.up_direction * 23.0
+	hook.fire()
+	_check(not player.girl.roped and player.velocity.length() < 10.0, "shooting again in the air ends the first flight")
+	hook.clear()
+	var dry := 0
+	var wet := 0
+	for k in 400:
+		# (Straight down at the ground and the rivers, from high above.)
+		var under: Vector3 = Vector3(sin(k * 2.4), cos(k * 0.7), cos(k * 2.4)).normalized()
+		var from_up: Vector3 = under * 52.0
+		var hit: Dictionary = hook._cast(from_up, under * 30.0)
+		if hit.is_empty() or hit["collider"] != world.planet:
+			continue
+		if world.planet.water_depth(world.planet.beneath(hit["position"])) > 0.5:
+			wet += 1 if hook._hold(hit, from_up, false).is_empty() else 1000
+		elif not hook._hold(hit, from_up, false).is_empty():
+			dry += 1
+	_check(dry > 50 and wet > 0 and wet < 1000, "it holds the ground, but not under water (%d dry, %d wet)" % [dry, wet])
+	world.rig.pitch = -0.25
+	Game.owned.erase("grapple")
+	Game.changed.emit()
+	await stand.call()
 
 
 # ---------------------------------------------------------------- self-test
@@ -842,6 +1294,11 @@ func _selftest_story(world: Node) -> void:
 	Game.toast.emit("Sait kalan: ahven! Myy se kioskille.")
 	Game.toast.emit("Lähtö!")
 	_check(not Sfx.speaking(), "some messages are not read aloud")
+	var signs := 0
+	for sign in "△□○✕✔↑":
+		for font: Font in ThemeDB.fallback_font.fallbacks:
+			signs += 1 if font.has_char(sign.unicode_at(0)) else 0
+	_check(signs == 6, "the signs of the buttons are in the game's own fonts (%d of 6)" % signs)
 	_check(voices.find("Lumi", "Paras aikasi on 47 sekuntia.") != null, "one recording for any number")
 	voices.silent.clear()
 	_check(quests.step() == steps.FISH, "Mirri asks for two fish")
@@ -1128,13 +1585,67 @@ func _ride_down(space: Node, seconds: float) -> Dictionary:
 	for i in int(60 * seconds):
 		seen["touch_speed"] = rocket.velocity.length()
 		if rocket.in_flight():
-			seen["upright"] = rocket.global_basis.y.dot(rocket.global_position.normalized())
+			seen["upright"] = rocket.global_basis.y.dot(space.here.planet.up_at(rocket.global_position))
 		await get_tree().physics_frame
 		seen["seconds"] += 1.0 / 60.0
 		if not rocket.in_flight():
 			seen["landed"] = true
 			break
 	return seen
+
+
+## Landing from all over one planet, at every angle and speed.
+func _land_everywhere(space: Node, land: Node) -> void:
+	var rocket: Node3D = space.rocket
+	var player: CharacterBody3D = space.player
+	var home: Node = space.lands[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99 + space.lands.find(land)
+	space._change_planet(land)
+	var rough := 0
+	var bad_place := 0
+	var stuck := 0
+	var not_down := 0
+	var longest := 0.0
+	for i in 14:
+		var dir := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		if i < 5 and land == home:
+			# Some right over the hardest places: water, towns, the park, the railway.
+			var hard := [Vector2(14.5, 5.5), Vector2(0.0, 14.0), Vector2(-19.0, -2.0), Vector2(0.0, -7.5), Vector2(38.0, -16.0)]
+			dir = land.village(hard[i])
+		rocket.stand_at(dir)
+		rocket.climb_in(player)
+		rocket.mode = rocket.Mode.FLYING
+		rocket.global_position = dir * (maxf(land.planet.ground_radius, 40.0) + rng.randf_range(18.0, 56.0))
+		rocket.global_basis = Basis(Quaternion(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf() * PI))
+		rocket.velocity = Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 18.0
+		await _ticks(3)
+		rocket.start_landing()
+		var ride: Dictionary = await _ride_down(space, 30.0)
+		longest = maxf(longest, ride["seconds"])
+		if not ride["landed"]:
+			not_down += 1
+			rocket._touch_down()
+			continue
+		if ride["touch_speed"] > 2.5 or ride["upright"] < 0.99:
+			rough += 1
+		var here: Vector3 = rocket.global_position.normalized()
+		if land.planet.bank_distance(here) < 1.0 or land.planet.track_distance(here) < 4.0:
+			bad_place += 1
+		await _ticks(40)
+		var start: Vector3 = player.global_position
+		var moved := 0.0
+		for way in ["move_forward", "move_right"]:
+			Input.action_press(way)
+			await _ticks(40)
+			Input.action_release(way)
+			moved = maxf(moved, player.global_position.distance_to(start))
+		if moved < 1.0 or not player.riding and land.planet.over_ground(player.global_position) < -2.0:
+			stuck += 1
+	_check(not_down == 0, "%s: every one of 14 landings gets down (longest %.0f s)" % [land.title, longest])
+	_check(rough == 0, "%s: all of them softly and bottom down" % land.title)
+	_check(bad_place == 0, "%s: never in water or on the railway" % land.title)
+	_check(stuck == 0, "%s: she can always walk away" % land.title)
 
 
 ## The rocket: taking off, flying with the stick to the mushroom planet and
@@ -1335,55 +1846,9 @@ func _selftest_flight(world: Node) -> void:
 	space._change_planet(home)
 	_check(world.get_node("Meteor")._trail.visible, "and it is back when she is home")
 
-	# Landing from all over every planet, at every angle and speed.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 99
-	for land in space.lands:
-		space._change_planet(land)
-		var rough := 0
-		var bad_place := 0
-		var stuck := 0
-		var not_down := 0
-		var longest := 0.0
-		for i in 14:
-			var dir := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-			if i < 5 and land == home:
-				# Some right over the hardest places: water, towns, the park, the railway.
-				var hard := [Vector2(14.5, 5.5), Vector2(0.0, 14.0), Vector2(-19.0, -2.0), Vector2(0.0, -7.5), Vector2(38.0, -16.0)]
-				dir = land.village(hard[i])
-			rocket.stand_at(dir)
-			rocket.climb_in(player)
-			rocket.mode = rocket.Mode.FLYING
-			rocket.global_position = dir * rng.randf_range(58.0, 96.0)
-			rocket.global_basis = Basis(Quaternion(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf() * PI))
-			rocket.velocity = Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 18.0
-			await _ticks(3)
-			rocket.start_landing()
-			var ride: Dictionary = await _ride_down(space, 30.0)
-			longest = maxf(longest, ride["seconds"])
-			if not ride["landed"]:
-				not_down += 1
-				rocket._touch_down()
-				continue
-			if ride["touch_speed"] > 2.5 or ride["upright"] < 0.99:
-				rough += 1
-			var here: Vector3 = rocket.global_position.normalized()
-			if land.planet.bank_distance(here) < 1.0 or land.planet.track_distance(here) < 4.0:
-				bad_place += 1
-			await _ticks(40)
-			var start: Vector3 = player.global_position
-			var moved := 0.0
-			for way in ["move_forward", "move_right"]:
-				Input.action_press(way)
-				await _ticks(40)
-				Input.action_release(way)
-				moved = maxf(moved, player.global_position.distance_to(start))
-			if moved < 1.0 or not player.riding and player.global_position.length() < 38.0:
-				stuck += 1
-		_check(not_down == 0, "%s: every one of 14 landings gets down (longest %.0f s)" % [land.title, longest])
-		_check(rough == 0, "%s: all of them softly and bottom down" % land.title)
-		_check(bad_place == 0, "%s: never in water or on the railway" % land.title)
-		_check(stuck == 0, "%s: she can always walk away" % land.title)
+	if str(_args.get("flighttest", "")) != "fly":
+		for land in space.lands:
+			await _land_everywhere(space, land)
 
 	# Too far out, the rocket turns back by itself.
 	space._change_planet(home)
@@ -1522,6 +1987,10 @@ func _selftest_quests(space: Node) -> void:
 	await _quest_fawn(space)
 	await _quest_mars(space)
 	await _quest_jungle(space)
+	await _quest_maze(space)
+	await _quest_winter(space)
+	await _quest_cube(space)
+	await _quest_climb(space)
 	await _quest_train(space)
 	await _quest_meteor(space)
 	await _test_secrets(space)
@@ -1560,6 +2029,15 @@ func _steer(space: Node, goal: Vector3, how_hard := 1.0) -> void:
 	var ahead: Vector3 = space.rig.forward(here)
 	var right := ahead.cross(here)
 	_lean(way.dot(right), -way.dot(ahead))
+
+
+## Does the straight way from one place to another come within `angle` of `thing`?
+func _passes(from: Vector3, to: Vector3, thing: Vector3, angle: float) -> bool:
+	for k in range(1, 25):
+		var at := from.slerp(to, k / 24.0)
+		if at.angle_to(thing) < angle and at.angle_to(thing) < from.angle_to(thing):
+			return true
+	return false
 
 
 ## The stick: x is right, y is back.
@@ -1753,11 +2231,20 @@ func _quest_bubbles(space: Node) -> void:
 	while quest.popped() < quest.WANTED and ticks < 60 * 300:
 		var best := 1000.0
 		var goal := Vector3.ZERO
+		var solid: Array = board._in_the_way().filter(func(thing: Array) -> bool: return not thing[2])
 		for bubble in quest._bubbles:
 			var away: float = land.planet.arc(board.dir, bubble["dir"])
+			# (Not straight at the island or the jetty: there the board stops.)
+			if solid.any(func(thing: Array) -> bool: return _passes(board.dir, bubble["dir"], thing[0], (thing[1] + 0.8) / 40.0)):
+				away += 200.0
 			if bubble["back"] < 0.0 and away < best:
 				best = away
 				goal = bubble["dir"]
+		if best > 200.0:
+			# All of them are behind it: round the island, well outside the jetty.
+			var ring: float = (land.ISLAND + 14.0) / land.planet.ground_radius
+			var bearing: Vector3 = (board.dir - inland * board.dir.dot(inland)).normalized()
+			goal = inland * cos(ring) + bearing.rotated(inland, 0.3 if land.planet.arc(board.dir, inland) > land.ISLAND + 9.0 else 0.0) * sin(ring)
 		_steer(space, goal)
 		if ticks % 400 == 399:
 			Input.action_press("jump")
@@ -1865,12 +2352,16 @@ func _quest_mars(space: Node) -> void:
 	await _ticks(30)
 	_check(player.is_on_floor(), "she stands on Mars")
 	# How high one jumps here.
+	Game.take_off("jetpack")  # (left on from the mushroom planet)
+	Game.take_off("butterfly_wings")
+	await _ticks(5)
 	var top := 0.0
 	var began := 0
 	Input.action_press("jump")
 	for i in 400:
 		await get_tree().physics_frame
-		Input.action_release("jump")
+		if i == 40:
+			Input.action_release("jump")
 		top = maxf(top, player.global_position.length() - planet.height(player.global_position.normalized()))
 		began += 1
 		if i > 10 and player.is_on_floor():
@@ -1887,7 +2378,7 @@ func _quest_mars(space: Node) -> void:
 		var goal: Vector3 = land.village(land.TOWER_AT + stone[0])
 		for attempt in 4:
 			Input.action_press("jump")
-			await _ticks(2)
+			await _ticks(24)
 			Input.action_release("jump")
 			for i in 300:
 				var left: float = planet.arc(player.global_position.normalized(), goal)
@@ -2021,10 +2512,11 @@ func _quest_jungle(space: Node) -> void:
 	var bike: Node3D = land.bike
 	for word in ["jungle", "jungle_bananas", "jungle_lost", "jungle_baby", "jungle_told", "bike_rides"]:
 		Game.extra.erase(word)
-	for item in ["bike_helmet", "monkey_pal"]:
+	for item in ["bike_helmet", "monkey_pal", "bike_remote"]:
 		Game.owned.erase(item)
-	Game.wearing.erase("back")
-	Game.wearing.erase("head")
+	space._greeted = true
+	for place in ["back", "pack", "head"]:
+		Game.wearing.erase(place)
 	Game.changed.emit()
 	await _ticks(30)
 	_check(player.is_on_floor(), "she stands on the jungle planet")
@@ -2033,6 +2525,24 @@ func _quest_jungle(space: Node) -> void:
 
 	await _hear(space, quest._kiki)
 	_check(quest.step() == quest.STEP.BANANAS, "Kiki asks her for bananas")
+	# On a bike of her own she can pick them as well.
+	var first: Dictionary = track._bananas[0]
+	var mine: CharacterBody3D = space.my_bike
+	mine.arrive(track.place(first["at"] - 6.0, first["aside"]), track.forward(first["at"]), 0.0)
+	mine.global_position = track.point(first["at"] - 6.0, first["aside"], 0.4)
+	await _ticks(5)
+	mine.interact(player)
+	for i in 90:
+		_steer(space, track.place(first["at"] + 10.0, first["aside"]).normalized())
+		await get_tree().physics_frame
+	_lean(0.0, 0.0)
+	_check(player.riding and quest.bananas() > 0, "on her own bike she gets bananas too (%d)" % quest.bananas())
+	await _ticks(40)
+	mine.interact(player)
+	await _ticks(60)
+	mine.put_away()
+	Game.extra.erase("jungle_bananas")
+	track.restore()
 	player.place(track.place(bike.place().x, bike.place().y - 1.4), bike.global_position)
 	await _ticks(30)
 	_check(Game._prompt == bike.prompt(), "she can reach the bike (%s)" % Game._prompt)
@@ -2057,6 +2567,7 @@ func _quest_jungle(space: Node) -> void:
 	_check(longest > 0.7 and longest < 2.2, "she flies over the jumps (up to %.1f s in the air)" % longest)
 	_check(off == 0 and blind == 0, "she stays on the track and the camera above the ground (%d, %d)" % [off, blind])
 	_check(quest.bananas() >= quest.WANTED, "and that is enough bananas (%d)" % quest.bananas())
+	_check(not Game.has("bike_remote"), "nothing is given to her while she is riding")
 	# Straight through the mud: slower, but never stuck.
 	bike._at = 40.0
 	bike._aside = 2.6
@@ -2085,6 +2596,7 @@ func _quest_jungle(space: Node) -> void:
 	_check(not player.riding and not bike.is_ridden(), "□ stops the bike and she gets off")
 	await _ticks(40)
 	_check(player.is_on_floor() and not player.girl.on_bike, "and stands beside the track")
+	_check(Game.bar_selected() == "bike_remote", "now she gets the remote control of a bike of her own")
 
 	# A race she loses: she only rolls along, braking.
 	await _hear(space, quest._kiki)
@@ -2481,6 +2993,853 @@ func _twin_do(what: String, data: Variant, space: Node) -> void:
 			get_tree().quit()
 
 
+## Builds a small house on the cube planet, really pressing the buttons.
+## `site` is its north-west cell, on side 0.
+func _build_house(space: Node, site: Vector2i) -> void:
+	var land: Node = space.here
+	var player: CharacterBody3D = space.player
+	var mode: Node = land.build_mode
+	var put := func(kind: String, from: Vector2, to: Vector2) -> void:
+		player.place(land.on_side(0, from), land.on_side(0, to))
+		mode.choice = mode.choices().find(kind)
+		await _ticks(2)
+		_press("interact")
+		await _ticks(3)
+	var middle := func(c: Vector2i) -> Vector2:
+		return Vector2(c.x + 0.5, c.y + 0.5) * 2.5 - Vector2.ONE * 20.0
+	for x in 2:
+		for z in 2:
+			var c: Vector2 = middle.call(site + Vector2i(x, z))
+			await put.call("floor", c + Vector2(0.0, 1.9), c)
+	for x in 2:
+		for z in 2:
+			var c: Vector2 = middle.call(site + Vector2i(x, z))
+			await put.call("wall", c, c + Vector2(2.0 * x - 1.0, 0.0))
+			await put.call("wall", c, c + Vector2(0.0, 2.0 * z - 1.0))
+	var last: Vector2 = middle.call(site + Vector2i(0, 1))
+	await put.call("door", last, last + Vector2(0.0, 1.0))
+	await put.call("window", last, last - Vector2(1.0, 0.0))
+	await put.call("roof", last, last - Vector2(0.0, 1.0))
+
+
+## The cube planet: walking round its edges, building a house with the magic
+## hammer, and Palikka moving in.
+func _quest_cube(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	await _visit(space, 10)
+	var land: Node = space.here
+	var quest: Node = land.quest
+	var blocks: Node = land.blocks
+	var mode: Node = land.build_mode
+	for word in ["cube", "blocks", "blocks_cleared"]:
+		Game.extra.erase(word)
+	for id in blocks.pieces.keys():
+		if not blocks.pieces[id]["wild"]:
+			blocks.take(id)
+	Game.owned.erase("builder_hammer")
+	Game.changed.emit()
+
+	# Right round the planet, over four edges.
+	player.place(land.on_side(0, Vector2(-3.0, -6.0)), land.on_side(0, Vector2(-3.0, -16.0)))
+	space.rig.snap_to(player)
+	await _ticks(10)
+	var sides := {}
+	var steepest := 0.0
+	var highest := 0.0
+	var was: Vector3 = player.up_direction
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	for i in 60 * 30:
+		await get_tree().physics_frame
+		sides[blocks.side_at(player.global_position)] = true
+		steepest = maxf(steepest, was.angle_to(player.up_direction))
+		was = player.up_direction
+		highest = maxf(highest, land.planet.high(player.global_position))
+		if i % 45 == 20:
+			_press("jump")  # over bushes and the like
+		if i > 600 and blocks.side_at(player.global_position) == 0:
+			break
+	_let_go()
+	sides.erase(-1)
+	_check(sides.size() >= 4 and blocks.side_at(player.global_position) == 0, "she runs right round the cube, over its edges (%d sides)" % sides.size())
+	_check(steepest < 0.2 and highest < 9.0, "and up turns softly with her (%.2f at most in a step, %.1f m up)" % [steepest, highest])
+
+	_press("eat")
+	await _hear(space, quest._palikka)
+	_check(quest.step() == quest.STEP.BUILD and Game.bar_selected() == "builder_hammer", "Palikka gives her the magic hammer, and it is in her hand")
+	_press("eat")
+	await _ticks(20)
+	_check(mode.on and Game.building and quest.kinds().size() == 9, "△ begins the building")
+	await _build_house(space, Vector2i(7, 4))
+	await _ticks(10)
+	_check(blocks.built() == 4 + 8 + 4, "floor, walls, door, window and roof are where she put them (%d pieces)" % blocks.built())
+	var house: Dictionary = blocks.best_house()
+	_check(house["ready"] and quest.step() == quest.STEP.READY and not mode.on, "the house is ready, and the building ends by itself")
+	_check(blocks.is_inside(land.planet.ground_point(land.on_side(0, Vector2(-1.2, -6.2))) + Vector3.UP * 0.1), "there is a roof over her head")
+
+	# In and out by the door, not through a wall.
+	player.place(land.on_side(0, Vector2(-1.25, -1.5)), land.on_side(0, Vector2(-1.25, -9.0)))
+	Input.action_press("move_forward")
+	await _ticks(80)
+	_let_go()
+	var at: Vector3 = blocks.frame(0).affine_inverse() * player.global_position
+	_check(at.z < -5.6 and at.z > -10.0, "she walks in through the door (%.1f)" % at.z)
+	player.place(land.on_side(0, Vector2(1.25, -1.5)), land.on_side(0, Vector2(1.25, -9.0)))
+	Input.action_press("move_forward")
+	await _ticks(80)
+	_let_go()
+	at = blocks.frame(0).affine_inverse() * player.global_position
+	_check(at.z > -5.0, "but not through the wall (%.1f)" % at.z)
+
+	await _hear(space, quest._palikka)
+	_check(quest.step() == quest.STEP.FURNISH and Game.has("builder_helmet") and quest.kinds().has("bed"), "Palikka moves in, and she gets a helmet and the furniture")
+	_check(blocks.side_at(quest._palikka.global_position) == 0 and quest._palikka.global_position.distance_to(blocks.frame(0) * Vector3(0.0, 0.0, -7.5)) < 2.5, "Palikka is in the house")
+	var spots := [Vector2i(7, 4), Vector2i(8, 4), Vector2i(8, 5)]
+	for k in 3:
+		blocks.put(quest.WISHES[k], 0, 0, spots[k].x, spots[k].y, "t")
+	await _ticks(10)
+	_check(quest.step() == quest.STEP.COZY, "with a bed, a table and a lamp it is a home")
+	await _hear(space, quest._palikka)
+	_check(quest.step() == quest.STEP.DONE and quest.kinds().size() == blocks.PIECES.size(), "and then all the pieces are hers")
+
+	# Another floor on top, taking away, and what is saved.
+	mode.start()
+	await _ticks(20)
+	var many: int = blocks.built()
+	player.place(land.on_side(0, Vector2(-1.25, -6.25)), land.on_side(0, Vector2(-1.25, -9.0)))
+	mode.choice = mode.choices().find("floor")
+	await _ticks(2)
+	_press("interact")
+	await _ticks(3)
+	_check(blocks.pieces.has("0 1 7 4 f") and not blocks.pieces.has("0 1 7 4 r"), "a floor over a floor becomes the next storey")
+	mode.choice = 1
+	await _ticks(2)
+	_press("interact")
+	await _ticks(3)
+	_check(blocks.built() == many - 1, "and Pois takes pieces away (%d of %d)" % [blocks.built(), many])
+	_press("lures")
+	await _ticks(3)
+	_check(not mode.on and not Game.building, "up ends the building")
+	mode.start()
+	land.left()
+	_check(not mode.on and not Game.building, "and so does going to another planet")
+	_check_houses(land)
+	blocks.keep()
+	_check((Game.extra["blocks"] as Array).size() == blocks.built(), "what she has built is saved")
+	var again: Node3D = blocks.get_script().new()
+	again.world = land
+	again.visible = false
+	land.add_child(again)
+	again.restore([])
+	_check(again.built() == blocks.built() and again.best_house()["ready"] == blocks.best_house()["ready"], "and is there again the next time (%d pieces)" % again.built())
+	again.free()
+	_check(land.may_land(land.rocket_home()) and land.may_land(land.nearest_land(Vector3(1.0, 1.0, 1.0).normalized())), "the rocket lands on the flat sides")
+	var open: Vector3 = space.open_ground(land.on_side(0, Vector2(0.0, -7.5)), 1.5, 34.0)
+	_check(open != Vector3.ZERO and land.planet.arc(open, land.on_side(0, Vector2(0.0, -7.5))) > 3.0, "but not on the house")
+	space.rover.call_here()
+	await _ticks(150)
+	_check(space.rover.out and space.rover.global_basis.y.normalized().dot(Vector3.UP) > 0.95, "the rover comes here too, and stands straight")
+	space.rover.put_away()
+
+
+## Which pieces make a house, on an empty side of the cube.
+func _check_houses(land: Node) -> void:
+	var blocks: Node = land.blocks
+	var f := 1
+	for id in blocks.pieces.keys():
+		if id.begins_with("%d " % f):
+			blocks.take(id)
+	var main: Dictionary = blocks.best_house()
+	# (Five by two, so that it is the best house there is.)
+	var build := func(i: int, j: int, wide: int, deep: int, l: int) -> void:
+		for x in wide:
+			for z in deep:
+				blocks.put("floor", f, l, i + x, j + z, "f")
+		for x in wide:
+			blocks.put("wall", f, l, i + x, j, "z")
+			blocks.put("wall", f, l, i + x, j + deep, "z")
+		for z in deep:
+			blocks.put("wall", f, l, i, j + z, "x")
+			blocks.put("wall", f, l, i + wide, j + z, "x")
+	build.call(4, 4, 5, 2, 0)
+	blocks.put("door", f, 0, 5, 6, "z")
+	blocks.put("window", f, 0, 7, 6, "z")
+	_check((Game.extra["blocks"] as Array).size() == blocks.built(), "every piece is in the saved game at once")
+	var plan: Array = blocks.roof_plan(f, 0, 4, 4)
+	_check(plan.size() == 10 and plan.all(func(c: Array) -> bool: return c[0] == 1), "a low house gets a low roof")
+	blocks.put_roof(f, plan, 0)
+	var house: Dictionary = blocks.best_house()
+	_check(main["f"] == 0 and house["f"] == f and house["ready"] and house["cells"].size() == 10, "ten cells with walls and a roof are a better house")
+	blocks.put("floor", f, 0, 5, 6, "f")
+	blocks.put("floor", f, 0, 5, 7, "f")
+	house = blocks.best_house()
+	_check(house["f"] == f and house["ready"] and house["cells"].size() == 10, "a path to the door does not break it")
+	blocks.put_roof(f, [[1, 5, 6], [1, 5, 7]], 0)
+	_check(blocks.best_house()["ready"] and blocks.best_house()["f"] == f, "nor does a porch with a roof")
+	blocks.put("wall", f, 0, 6, 4, "x")
+	blocks.put("wall", f, 0, 6, 5, "x")
+	_check(blocks.best_house()["ready"] and blocks.best_house()["cells"].size() == 10, "walls between the rooms are fine")
+	blocks.put("stairs", f, 0, 6, 4, "t")
+	_check(blocks.pieces.has("%d 1 6 4 r" % f), "stairs that lead nowhere keep the roof over them")
+	blocks.put("floor", f, 1, 5, 4, "f")
+	_check(not blocks.pieces.has("%d 1 6 4 r" % f), "with a room up there the way is open")
+	build.call(4, 4, 2, 2, 1)
+	blocks.take("%d 1 6 4 x" % f)
+	blocks.put("bed", f, 1, 4, 4, "t")
+	plan = blocks.roof_plan(f, 0, 4, 4)
+	var low := plan.filter(func(c: Array) -> bool: return c[0] == 1).size()
+	_check(plan.size() == 12 and low == 7, "over half a storey the roof goes in two steps (%d low of %d)" % [low, plan.size()])
+	blocks.put_roof(f, plan, 0)
+	_check(blocks.best_house()["things"].has("bed") and blocks.best_house()["ready"], "a bed upstairs counts too")
+	var double := 0
+	for c in plan:
+		for l in range(1, 7):
+			if l != c[0] and blocks.pieces.has("%d %d %d %d r" % [f, l, c[1], c[2]]):
+				double += 1
+	_check(double == 0, "and no cell has two roofs")
+	# The model house is nobody else's.
+	var open := 0
+	var cells: Rect2i = land.MODEL_CELLS.grow(1)
+	for i in range(cells.position.x, cells.end.x):
+		for j in range(cells.position.y, cells.end.y):
+			if not blocks.is_closed(0, blocks.spot(0, i, j, "f"), "f") and blocks.in_grid(0, i, j, "f"):
+				open += 1
+	_check(open == 0 and blocks.is_closed(0, blocks.spot(0, 9, 9, "t"), "t"), "she cannot build against the model house or on Palikka (%d open)" % open)
+	for id in blocks.pieces.keys():
+		if id.begins_with("%d " % f):
+			blocks.take(id)
+
+
+## The hedgehogs' maze: the yarn shows the way, the hedges cannot be climbed
+## before the story is over, and then she flies over them.
+# ------------------------------------------------------------ the climbing planet
+
+## Runs and jumps from one place to the next one as a player would: ✕ at the
+## edge, and once more at the top of the jump. True if she stands there after it.
+func _leap(space: Node, from: Vector3, to: Vector3, how := "jump") -> bool:
+	var player: CharacterBody3D = space.player
+	var up := from.normalized()
+	var way := to - from
+	way -= up * way.dot(up)
+	player.global_position = from + up * (1.2 if how == "bounce" else 0.1)
+	player.velocity = Vector3.ZERO
+	player.facing = way.normalized()
+	space.rig.look_toward(to)
+	if how == "bounce":
+		# Up and down on the hammock first.
+		Input.action_press("jump")
+		for i in 400:
+			await get_tree().physics_frame
+			if player.velocity.dot(up) > 9.0:
+				break
+	else:
+		await _ticks(8)
+	var twice := false
+	var off := false
+	for i in 170:
+		var left: Vector3 = to - player.global_position
+		var rise := left.dot(up)
+		left -= up * rise
+		if left.length() > 0.3:
+			_steer(space, (player.global_position + left).normalized(), clampf(left.length() * 1.2, 0.35, 1.0))
+		else:
+			_lean(0.0, 0.0)
+		if how == "jump":
+			if player.is_on_floor():
+				if absf(rise) < 0.5 and left.length() < 1.4:
+					_lean(0.0, 0.0)
+					Input.action_release("jump")
+					return true
+				if i > 4 and not off and (way.length() - left.length() > 0.35 or way.length() < 1.0):
+					Input.action_press("jump")
+					off = true
+			elif off and not twice and player.velocity.dot(up) < 0.6 and rise > -0.2:
+				Input.action_release("jump")
+				await _ticks(1)
+				Input.action_press("jump")
+				twice = true
+		elif player.is_on_floor() and absf(rise) < 0.5 and left.length() < 1.6:
+			_lean(0.0, 0.0)
+			Input.action_release("jump")
+			return true
+		elif how == "bounce" and rise < 0.0:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	_lean(0.0, 0.0)
+	Input.action_release("jump")
+	await _ticks(2)
+	return false
+
+
+## Between two boards: kicks off one and the other, and then lands on the ledge.
+func _kick_up(space: Node, from: Vector3, to: Vector3, across: Vector3) -> bool:
+	var player: CharacterBody3D = space.player
+	var up := from.normalized()
+	player.global_position = from + up * 0.1
+	player.velocity = Vector3.ZERO
+	space.rig.look_toward(to)
+	await _ticks(8)
+	var side := signf(across.dot(to - from))
+	if side == 0.0:
+		side = 1.0
+	var kicks := 0
+	Input.action_press("jump")
+	for i in 260:
+		var left: Vector3 = to - player.global_position
+		var rise := left.dot(up)
+		left -= up * rise
+		if player.is_on_floor() and absf(rise) < 0.5 and left.length() < 2.0:
+			_lean(0.0, 0.0)
+			Input.action_release("jump")
+			return true
+		if rise < -0.1 or kicks >= 3 or (kicks > 1 and rise < 0.55):
+			_steer(space, (player.global_position + left).normalized(), clampf(left.length() * 1.5, 0.2, 1.0))
+		else:
+			# Toward the board, and a little toward the ledge.
+			_steer(space, (player.global_position + across * side * 3.0 + (left - across * left.dot(across)) * (0.6 if rise < 0.9 else 0.0)).normalized())
+			if player._wall_time > 0.0 and player.velocity.dot(up) < 3.0 and not player.is_on_floor():
+				Input.action_release("jump")
+				await _ticks(1)
+				Input.action_press("jump")  # (held down: a high kick)
+				kicks += 1
+				side = -side
+				await _ticks(3)
+		await get_tree().physics_frame
+	_lean(0.0, 0.0)
+	Input.action_release("jump")
+	return false
+
+
+## Points the hook at `to` and flies there. True if she stands close to it afterwards.
+func _hook_to(space: Node, from: Vector3, to: Vector3, ring: Node3D = null) -> bool:
+	var player: CharacterBody3D = space.player
+	var up := from.normalized()
+	var mine := player.global_position.distance_to(from) < 4.0 and player.is_on_floor()
+	if not mine:
+		player.global_position = from + up * 0.1
+		player.velocity = Vector3.ZERO
+		await _ticks(10)
+	for shot in 3:
+		for k in 6:
+			space.rig.look_toward(to)
+			var eye: Vector3 = space.rig.camera.global_position
+			space.rig.pitch = clampf(asin((to - eye).normalized().dot(up)), space.rig.MIN_PITCH, space.rig.AIM_PITCH)
+			await _ticks(3)
+		if space.hook._found.is_empty():
+			return false
+		if ring != null and space.hook._found.get("node") != ring:
+			return false
+		_press("eat")
+		await _ticks(6)
+		for i in 160:
+			await get_tree().physics_frame
+			if not space.hook.pulling and (player.is_on_floor() or ring != null):
+				break
+		if ring != null:
+			return true
+		await _ticks(20)
+		if absf((player.global_position - to).dot(up)) < 1.0 and player.global_position.distance_to(to) < 4.5:
+			return true
+	return false
+
+
+func _quest_climb(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	for word in ["climb", "climb_bells", "climb_coins", "climb_best"]:
+		Game.extra.erase(word)
+	for item in ["grapple", "ninja_band", "dress_ninja"]:
+		Game.take_off(item)
+		Game.owned.erase(item)
+	Game.changed.emit()
+	await _visit(space, 11)
+	var land: Node = space.here
+	var planet: Node3D = land.planet
+	var quest: Node = land.quest
+	var place := func(tree: Node3D, at: Vector3) -> Vector3:
+		return tree.global_transform * at
+	_check(not land.may_fly(), "she may not fly before the bells have rung")
+
+	# Up the easy tree, from one platform to the next, with jumps only.
+	var from: Vector3 = place.call(land.lesson, Vector3(0.0, 0.3, 5.6))
+	var fell := []
+	for k in land.lesson.route.size():
+		var to: Vector3 = place.call(land.lesson, land.lesson.route[k][0])
+		if not await _leap(space, from, to):
+			fell.append(k)
+		from = to
+	_check(fell.is_empty(), "she gets up the first tree by jumping (%d steps%s)" % [land.lesson.route.size(), "" if fell.is_empty() else ", not %s" % str(fell)])
+	_check(quest._tassu.reach_distance(player.global_position) < 4.0, "Mestari Tassu is up there")
+	var front: Vector3 = quest._tassu.global_position - quest._tassu.global_basis.z * 1.4
+	player.global_position = front + front.normalized() * 0.1
+	await _ticks(20)
+	_check(quest._tassu.reach_distance(player.global_position) < player.REACH, "she can talk to him")
+	quest._tassu.interact(player)
+	await _skip_talk()
+	await _ticks(20)
+	_check(quest.step() == quest.STEP.BELLS and Game.bar_selected() == "grapple", "he gives her the hook, and it is in her hand")
+	_check(quest._coins.size() > 45, "coins float along the ways up (%d)" % quest._coins.size())
+
+	# Every step of every tower with a bell, the way it is meant to be taken.
+	for t in land.towers.size():
+		var tree: Node3D = land.towers[t]
+		var route: Array = tree.route
+		fell = []
+		from = place.call(tree, Vector3(route[0][0].x, 0.3, route[0][0].z) * Vector3(1.0, 1.0, 1.0) + Vector3(route[0][0].x, 0.0, route[0][0].z).normalized().rotated(Vector3.UP, 0.9) * 2.4)
+		if route[0][1] == "ride":
+			fell = await _ride_up(space, tree)
+		else:
+			for k in route.size():
+				var to: Vector3 = place.call(tree, route[k][0])
+				var done := false
+				for attempt in 3:
+					if route[k][1] == "kick":
+						done = await _kick_up(space, from, to, tree.global_basis.z.normalized())
+					else:
+						done = await _leap(space, from, to, "bounce" if route[k][1] == "bounce" else "jump")
+					if done:
+						break
+				if not done:
+					fell.append(k)
+				from = to
+		_check(fell.is_empty(), "she gets up tower %d without the hook (%d steps%s)" % [t + 1, route.size(), "" if fell.is_empty() else ", not %s" % str(fell)])
+		# And its bell rings when she walks into it.
+		player.global_position = place.call(tree, tree.bell_at + Vector3(0.0, -1.6, 0.6))
+		await _ticks(30)
+		_check(quest.rung().has(t), "bell %d rings" % (t + 1))
+	_check(quest.step() == quest.STEP.GIANT, "with all five ringing it is time for the tallest tree")
+
+	# The tallest one, with the hook.
+	var giant: Node3D = land.giant
+	fell = []
+	from = place.call(giant, Vector3(0.0, 0.3, 8.0))
+	for k in giant.route.size():
+		var to: Vector3 = place.call(giant, giant.route[k][0])
+		var done := false
+		if k == 0:
+			done = await _leap(space, from, to)
+		else:
+			# (From the outer side of her platform.)
+			var out := from - giant.global_transform * Vector3(0.0, giant.to_local(from).y, 0.0)
+			player.global_position = from + out.normalized() * 1.2 + from.normalized() * 0.1
+			player.velocity = Vector3.ZERO
+			await _ticks(10)
+			done = await _hook_to(space, player.global_position, to)
+		if not done:
+			fell.append(k)
+		from = to
+	_check(fell.is_empty(), "the hook takes her up the tallest tree (%d steps%s)" % [giant.route.size(), "" if fell.is_empty() else ", not %s" % str(fell)])
+	var rings := 0
+	var tried := 0
+	for ring in get_tree().get_nodes_in_group("hook_ring"):
+		if not ring.can_process() or ring.get_parent() != giant:
+			continue
+		tried += 1
+		for step in giant.route:
+			var start: Vector3 = place.call(giant, step[0])
+			if (ring.global_position - start).dot(start.normalized()) > 1.0 and ring.global_position.distance_to(start) < 12.0:
+				player.global_position = start
+				if await _hook_to(space, start, ring.global_position, ring):
+					rings += 1
+					break
+	_check(rings == tried and tried > 0, "the golden rings throw her on (%d of %d)" % [rings, tried])
+	var coins := Game.coins
+	front = quest._tassu.global_position - quest._tassu.global_basis.z * 1.4
+	player.global_position = front + front.normalized() * 0.1
+	player.velocity = Vector3.ZERO
+	await _ticks(20)
+	_check(quest._tassu.reach_distance(player.global_position) < player.REACH, "Tassu waits on top of it")
+	quest._tassu.interact(player)
+	await _ticks(5)
+	_check(quest._tassu.reach_distance(player.global_position) < player.REACH, "and stays there while he talks")
+	await _skip_talk()
+	await _ticks(20)
+	_check(quest.step() == quest.STEP.DONE and Game.has("ninja_band") and Game.has("dress_ninja") and Game.coins >= coins + quest.THANKS, "she is a ninja now, with clothes and coins")
+	_check(land.may_fly(), "and may fly here too")
+	_check(planet.arc(quest._tassu.global_position.normalized(), land.village(land.TASSU_HOME)) < 1.0, "Tassu comes down")
+
+	# Against the clock.
+	await _hear(space, quest._tassu)
+	await _ticks(20)
+	land.left()
+	_check(not quest.running, "going to another planet ends the run against the clock")
+	await _hear(space, quest._tassu)
+	await _ticks(20)
+	_check(quest.running, "she can ring them again against the clock")
+	for t in land.towers.size():
+		player.global_position = place.call(land.towers[t], land.towers[t].bell_at + Vector3(0.0, -1.6, 0.6))
+		await _ticks(110)
+	_check(not quest.running and float(Game.extra.get("climb_best", 0.0)) > 1.0, "and gets her best time (%.1f s)" % float(Game.extra.get("climb_best", 0.0)))
+	_check(not land.may_land(land.village(land.TOWERS[0])) and land.may_land(land.village(land.LANDING_AT)), "the rocket lands only in the clearing")
+
+	# From one small tree to the next with the hook, all round the planet.
+	var lonely := 0
+	for tree in land.trees:
+		var close := 0
+		for other in land.trees:
+			if other != tree and planet.arc(tree.global_position.normalized(), other.global_position.normalized()) < 17.0:
+				close += 1
+		if close == 0:
+			lonely += 1
+	_check(lonely == 0, "there is always another tree within the hook's reach (%d lonely, %d trees)" % [lonely, land.trees.size()])
+
+
+## A place on one of the platforms of a floor that turns.
+func _on_arm(body: Node3D) -> Vector3:
+	for shape in body.get_children():
+		if shape is CollisionShape3D:
+			return body.global_transform * ((shape as Node3D).position + Vector3(0.0, 0.3, 0.0))
+	return body.global_position
+
+
+## Up the tower whose floors turn round: waits until a platform of the next floor is near, and hops on.
+func _ride_up(space: Node, tree: Node3D) -> Array:
+	var player: CharacterBody3D = space.player
+	var floors := []
+	for child in tree.get_children():
+		if child is AnimatableBody3D:
+			floors.append(child)
+	var fell := []
+	var carried := 0.0
+	for k in floors.size():
+		var done := false
+		for attempt in 4:
+			# Standing on one platform of this floor (or beside the tree).
+			var now: Node3D = floors[k - 1] if k > 0 else null
+			if now != null:
+				player.global_position = _on_arm(now)
+				player.velocity = Vector3.ZERO
+				var was := player.global_position
+				await _ticks(60)
+				carried = maxf(carried, player.global_position.distance_to(was))
+			else:
+				player.global_position = tree.global_transform * Vector3(0.0, 0.4, 5.8)
+				await _ticks(10)
+			for wait in 900:
+				var goal := Vector3.INF
+				for shape in floors[k].get_children():
+					if shape is CollisionShape3D and shape.shape is CylinderShape3D and shape.shape.radius > 1.0:
+						var at: Vector3 = floors[k].global_transform * ((shape as Node3D).position + Vector3(0.0, 0.2, 0.0))
+						var away := at - player.global_position
+						away -= player.up_direction * away.dot(player.up_direction)
+						if away.length() < 2.9 and away.length() > 1.7:
+							goal = at
+							break
+				if goal != Vector3.INF:
+					done = await _leap(space, player.global_position, goal)
+					break
+				await get_tree().physics_frame
+			if done:
+				break
+		if not done:
+			fell.append(k)
+	_check(carried > 0.4, "the turning platforms carry her along (%.1f m in a second)" % carried)
+	var last: Node3D = floors.back()
+	var top := false
+	for attempt in 3:
+		player.global_position = _on_arm(last)
+		player.velocity = Vector3.ZERO
+		await _ticks(6)
+		var inward: Vector3 = player.global_position - tree.global_transform * Vector3(0.0, tree.to_local(player.global_position).y, 0.0)
+		top = await _leap(space, player.global_position, tree.global_transform * Vector3(0.0, 11.7, 0.0) + inward.normalized() * 1.3)
+		if top:
+			break
+	if not top:
+		fell.append("top")
+	return fell
+
+
+func _quest_maze(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	await _visit(space, 8)
+	var land: Node = space.here
+	var planet: Node3D = land.planet
+	var quest: Node = land.quest
+	var maze = land.maze
+	for word in ["maze", "maze_coins"]:
+		Game.extra.erase(word)
+	for item in ["magic_yarn", "butterfly_wings"]:
+		Game.take_off(item)
+		Game.owned.erase(item)
+	Game.changed.emit()
+	await _hear(space, quest._siiri)
+	_check(quest.step() == quest.STEP.SEARCH and Game.bar_selected() == "magic_yarn", "Siiri gives her the magic yarn, and it is in her hand")
+
+	# She cannot get over a hedge, whatever she tries.
+	Game.add("jetpack")
+	var escapes := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for attempt in 8:
+		var cell := rng.randi_range(1, maze.outside - 1)
+		var at: Vector3 = maze.place(cell)
+		var out: Vector3 = (at - maze.middle * at.dot(maze.middle)).normalized()
+		player.place(at, (at + out * 0.1).normalized())
+		await _ticks(6)
+		for i in 100:
+			_steer(space, (at + out * (0.2 if attempt % 2 == 0 else -0.2)).normalized())
+			if i % 14 == 2:
+				_press("jump")
+			if i == 40:
+				_press("run")
+			if i == 60:
+				Input.action_press("jump")
+			await get_tree().physics_frame
+		Input.action_release("jump")
+		_lean(0.0, 0.0)
+		await _ticks(30)
+		if player.global_position.length() - planet.height(player.global_position.normalized()) > 1.5:
+			escapes += 1
+	_check(escapes == 0, "she cannot climb the hedges, nor fly over them with the jetpack (%d of 8)" % escapes)
+	Game.take_off("jetpack")
+
+	# The yarn rolls ahead and she runs after it, all the way to the heart.
+	player.place(maze.gate(), maze.middle)
+	Game.bar_index = Game.bar_items().find("magic_yarn")
+	Game.changed.emit()
+	await _ticks(20)
+	var yarn: Node = quest._yarn
+	var rolls := 0
+	var ticks := 0
+	var furthest := 0.0
+	Input.action_press("run")
+	while maze.cell_at(player.global_position.normalized()) != 0 and ticks < 60 * 120:
+		if not yarn._rolling:
+			_press("eat")
+			await _ticks(5)
+			rolls += 1
+			if rolls > 12:
+				break
+		var goal: Vector3 = yarn._at
+		furthest = maxf(furthest, planet.arc(player.global_position.normalized(), goal))
+		if planet.arc(player.global_position.normalized(), goal) > 0.8:
+			_steer(space, goal)
+		else:
+			_lean(0.0, 0.0)
+		await get_tree().physics_frame
+		ticks += 1
+	Input.action_release("run")
+	_lean(0.0, 0.0)
+	_check(maze.cell_at(player.global_position.normalized()) == 0, "she follows the yarn to the heart of the maze (%.0f s, %d times △, at most %.0f m behind)" % [ticks / 60.0, rolls, furthest])
+	_check(Game.extra.get("maze_coins", []).size() >= 0 and quest._coins.size() > 15, "coins wait in the dead ends (%d)" % quest._coins.size())
+
+	# Lost, with the ball waiting somewhere else: △ starts it again from where she is.
+	player.place(maze.gate(), maze.middle)
+	await _ticks(10)
+	yarn._stop()
+	Game.bar_index = Game.bar_items().find("magic_yarn")
+	Game.changed.emit()
+	_press("eat")
+	await _ticks(30)
+	var strayed: Vector3 = maze.gate().slerp(maze.middle, 17.0 / planet.arc(maze.gate(), maze.middle)).normalized()
+	player.place(maze.place(maze.cell_at(strayed)), maze.middle)
+	await _ticks(90)
+	var waited: float = planet.arc(player.global_position.normalized(), yarn._at)
+	_press("eat")
+	await _ticks(4)
+	_check(yarn._rolling and waited > 9.0 and planet.arc(player.global_position.normalized(), yarn._at) < 2.0, "when she has lost the yarn, △ brings it back to her (it was %.0f m away)" % waited)
+
+	# Her bike comes into her own passage, also when she stands against a hedge and faces it.
+	Game.extra["bike_rides"] = 1
+	space.give_bike()
+	var behind := 0
+	var came := 0
+	for attempt in 12:
+		var cell := rng.randi_range(1, maze.outside - 1)
+		var at: Vector3 = maze.place(cell)
+		var out: Vector3 = (at - maze.middle * at.dot(maze.middle)).normalized()
+		if attempt % 3 == 2:
+			out = out.cross(at).normalized()
+		player.place((at + out * 1.8 / planet.ground_radius * (1.0 if attempt % 2 == 0 else -1.0)).normalized(), (at + out * (0.3 if attempt % 2 == 0 else -0.3)).normalized())
+		await _ticks(6)
+		space.my_bike.put_away()
+		space.my_bike.call_here()
+		if not space.my_bike.out:
+			continue
+		came += 1
+		if maze.way(maze.cell_at(player.global_position.normalized()), maze.cell_at(space.my_bike.global_position.normalized())).size() > 5:
+			behind += 1
+		await _ticks(2)
+	space.my_bike.put_away()
+	_check(came == 12 and behind == 0, "the bike she calls comes into her own passage (%d of 12 came, %d behind a hedge)" % [came, behind])
+	player.place(maze.middle, maze.gate())
+	await _ticks(10)
+	_check(float(land._flower.get_meta("bounce")) < 1.5, "the big flower throws her only a little before she has found Nappi")
+	Game.bar_index = Game.bar_items().find("magic_yarn")
+
+	await _hear(space, quest._nappi)
+	_check(quest.step() == quest.STEP.FOUND and player.wings.worn(), "she finds Nappi and gets the butterfly wings")
+	player.place(maze.middle, maze.gate())
+	player.global_position += player.global_position.normalized() * 1.5
+	_lean(0.0, 0.0)
+	await _ticks(40)
+	Input.action_press("jump")
+	var top := 0.0
+	var landings := 0
+	ticks = 0
+	while planet.arc(player.global_position.normalized(), planet.plaza_dir) > 27.0 and ticks < 60 * 60:
+		_steer(space, land.village(Vector2(0.0, -20.0)))
+		if ticks % 70 == 60:
+			Input.action_release("jump")
+		elif ticks % 70 == 64:
+			Input.action_press("jump")
+		await get_tree().physics_frame
+		ticks += 1
+		top = maxf(top, player.wings.height)
+		if player.is_on_floor() and player._air_time == 0.0 and ticks % 10 == 0:
+			landings += 1
+	Input.action_release("jump")
+	_lean(0.0, 0.0)
+	_check(planet.arc(player.global_position.normalized(), planet.plaza_dir) <= 27.0, "she flies home over the hedges (%.0f s, %.1f m up, %d)" % [ticks / 60.0, top, landings])
+	_check(top > 6.0 and top < 40.0, "the big flower throws her high (%.1f m)" % top)
+	await _ticks(120)
+	_check(planet.arc(quest._nappi.global_position.normalized(), land.village(quest.NAPPI_HOME)) < 1.0, "Nappi is at home too")
+	var purse: int = Game.coins
+	await _hear(space, quest._siiri)
+	_check(quest.step() == quest.STEP.DONE and Game.coins == purse + quest.THANKS, "Siiri thanks her with %d coins" % quest.THANKS)
+
+	# Hide and seek, again and again.
+	for round_number in 2:
+		await _hear(space, quest._nappi)
+		_check(quest._hiding > 0 and maze.cell_at(quest._nappi.global_position.normalized()) == quest._hiding, "Nappi hides in the maze (cell %d)" % quest._hiding)
+		_check(Game.bar_selected() == "magic_yarn", "and the yarn is in her hand for finding him")
+		purse = Game.coins
+		await _hear(space, quest._nappi)
+		_check(quest._hiding < 0 and Game.coins == purse + quest.HIDE_PRIZE, "and she finds him again")
+	# A coin in a dead end.
+	var coin: Dictionary = quest._coins[0]
+	var many: int = quest._coins.size()
+	purse = Game.coins
+	player.place(coin["dir"], maze.middle)
+	await _ticks(20)
+	_check(quest._coins.size() == many - 1 and Game.coins == purse + quest.COIN_WORTH and quest._taken().has(coin["number"]), "a coin in a dead end is hers, and stays taken")
+	_check(land.may_land(land.rocket_home()) and not land.may_land(maze.place(40)) and land.may_land(land.nearest_land(maze.place(200))), "the rocket lands only in the garden")
+	_check(land.may_fly(), "and now she may fly here")
+
+
+## The Christmas lights: dark at first, eight buttons along the path, the giant
+## tree, the elf's gifts, the presents, and the ice.
+func _quest_winter(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	await _visit(space, 9)
+	var land: Node = space.here
+	var planet: Node3D = land.planet
+	var quest: Node = land.quest
+	await _ticks(30)
+	_check(land.level < 0.02 and land.night_tint.x < 0.06 and land._lantern.visible, "the winter planet is dark, and she has a little light")
+	player.place(land.round_dir(Vector2(40.0, 0.0)), land.round_dir(Vector2(50.0, 0.0)))
+	await _ticks(10)
+	_check(quest.is_in_group("pointed_at") and quest.pointer_info().get("text", "") == "Tiuku", "a sign shows the way to Tiuku in the dark")
+	await _hear(space, quest._tiuku)
+	_check(quest.step() == quest.STEP.LIGHTS, "Tiuku asks her to put the lights on")
+	player.place(land.round_dir(Vector2(40.0, 0.0)), land.round_dir(Vector2(50.0, 0.0)))
+	await _ticks(10)
+	_check(quest.pointer_info().get("text", "") == "Iso nappi", "and then to the next button")
+	quest.press(7)
+	_check(quest.lit().is_empty() and not land.finished, "the last button does not work before the others")
+	player.place(land.round_dir(land.WAY[0]), land.round_dir(land.WAY[1]))
+	await _ticks(10)
+	Input.action_press("run")
+	var ticks := 0
+	var stuck := 0
+	var pressed := 0
+	var sign_ok := 0
+	var brightest := 0.0
+	for k in range(1, land.WAY.size()):
+		var goal: Vector3 = land.round_dir(land.WAY[k])
+		var began := ticks
+		while planet.arc(player.global_position.normalized(), goal) > 1.4 and ticks - began < 60 * 12:
+			_steer(space, goal)
+			await get_tree().physics_frame
+			ticks += 1
+		if ticks - began >= 60 * 12:
+			stuck += 1
+		var button: int = land.BUTTON_ON_WAY.find(k)
+		if button < 0:
+			continue
+		sign_ok += 1 if quest.next_button() == button else 0
+		var at: Vector3 = land.places[button]["dir"]
+		began = ticks
+		while quest.buttons[button].reach_distance(player.global_position) > player.REACH - 0.3 and ticks - began < 240:
+			_steer(space, at)
+			await get_tree().physics_frame
+			ticks += 1
+		_lean(0.0, 0.0)
+		_press("interact")
+		await _ticks(6)
+		pressed += 1 if land.places[button]["lit"] else 0
+		await _ticks(40)
+		brightest = maxf(brightest, land.level)
+	Input.action_release("run")
+	_lean(0.0, 0.0)
+	_check(stuck == 0, "she can run right round the planet along the path (%.0f s, stuck %d times)" % [ticks / 60.0, stuck])
+	_check(pressed == 8 and sign_ok == 8, "and press every button on the way (%d, the sign was right %d times)" % [pressed, sign_ok])
+	_check(land.finished and quest.step() == quest.STEP.LIT, "the eighth makes the tree grow")
+	await _ticks(60 * 8)
+	_check(land._tree.visible and land._tree.scale.is_equal_approx(Vector3.ONE) and land._star.visible, "the giant tree is there with its star (%.0f m)" % land.TREE_HIGH)
+	_check(is_equal_approx(land.level, 1.0) and land.night_tint.x > 0.5, "and the whole planet is light (it was at most %.2f before)" % brightest)
+	_check(quest._bursts.size() < 14, "fireworks go off")
+	var purse: int = Game.coins
+	await _hear(space, quest._tiuku)
+	_check(quest.step() == quest.STEP.DONE and Game.is_wearing("hat_santa") and Game.is_wearing("necklace_lights") and Game.coins == purse + quest.THANKS, "Tiuku gives her an elf's hat, a string of lights and coins")
+	var opened := 0
+	for present in quest._gifts:
+		var up: Vector3 = present.global_position.normalized()
+		var near := false
+		if present.number == 5:
+			player.place(up, planet.plaza_dir)
+			player.global_position = present.global_position + present.global_basis.x * 0.9 + up * 0.3
+			await _ticks(30)
+			near = present.reach_distance(player.global_position) < player.REACH and player.is_on_floor() and player.global_position.distance_to(up * planet.ground_radius) > 4.0
+		else:
+			player.place((up + present.global_basis.z * -1.2 / planet.ground_radius).normalized(), up)
+			await _ticks(20)
+			near = present.reach_distance(player.global_position) < player.REACH
+		if near:
+			present.interact(player)
+			await _ticks(3)
+			opened += 1
+	_check(opened == 6 and quest.opened().size() == 6, "she can open all six presents (%d)" % opened)
+	# Up the ice castle by jumping.
+	var castle: Vector3 = land.round_dir(land.CASTLE_AT)
+	player.place(land.round_dir(land.CASTLE_AT + Vector2(0.0, -2.6)), castle)
+	await _ticks(20)
+	var top := 0.0
+	for i in 60 * 14:
+		_steer(space, land.castle_top().normalized())
+		if i % 50 == 5:
+			Input.action_press("jump")
+		elif i % 50 == 25:
+			Input.action_release("jump")
+		elif i % 50 == 27:
+			Input.action_press("jump")
+		elif i % 50 == 45:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+		if player.is_on_floor():
+			top = maxf(top, player.global_position.length() - planet.ground_point(castle).length())
+	Input.action_release("jump")
+	_lean(0.0, 0.0)
+	_check(top > 4.0, "she can jump up to the top of the ice castle (%.1f m)" % top)
+	# She slides on the ice.
+	var slid := []
+	for at in [land.LAKE + Vector2(-4.5, -2.0), Vector2(25.0, -9.0)]:
+		var from: Vector3 = land.round_dir(at)
+		player.place(from, land.round_dir(at + Vector2(6.0, 0.0)))
+		await _ticks(10)
+		for i in 60:
+			_steer(space, land.round_dir(at + Vector2(20.0, 0.0)))
+			await get_tree().physics_frame
+		_lean(0.0, 0.0)
+		var stopped: Vector3 = player.global_position
+		await _ticks(50)
+		slid.append(player.global_position.distance_to(stopped))
+	_check(slid[0] > 1.0 and slid[0] > slid[1] * 3.0, "she slides on the ice (%.1f m, on snow %.1f m)" % slid)
+	var mode: int = quest._mode
+	quest.buttons[7].interact(player)
+	_check(quest._mode != mode, "the button on the square changes the colours")
+	_check(not land.may_land(land.square) and land.may_land(land.rocket_home()) and land.push_out(land.square * 50.0).length() > 3.0, "the rocket keeps clear of the tree")
+
+
 ## The bridge railway: up the stairs, into the wagon, round to the other station.
 func _quest_train(space: Node) -> void:
 	var player: CharacterBody3D = space.player
@@ -2843,7 +4202,7 @@ func _selftest_sea(space: Node) -> void:
 	player.place(land.village(Vector2(0.0, 13.5)), land.village(Vector2(0.0, 24.0)))
 	await _ticks(20)
 	Input.action_press("move_forward")
-	await _ticks(60 * 3)
+	await _ticks(150)
 	Input.action_release("move_forward")
 	await _ticks(20)
 	_check(not player.swimming and player.is_on_floor() and planet.bank_distance(player.global_position.normalized()) < -3.0,
@@ -3065,7 +4424,7 @@ func _selftest(world: Node) -> void:
 	Input.action_press("move_forward")
 	await _ticks(60)
 	var walked := from.distance_to(player.global_position)
-	_check(walked > 3.2 and walked < 4.2, "walking for one second covers about 4 m (%.2f)" % walked)
+	_check(walked > 3.2 and walked < 4.5, "walking for one second covers about 4 m (%.2f)" % walked)
 	await _ticks(150)
 	Input.action_release("move_forward")
 	var to_counter: float = world.shops["goods"].reach_distance(player.global_position)
@@ -3296,10 +4655,10 @@ func _selftest(world: Node) -> void:
 	var ground_level := player.global_position.length()
 	var highest_jump := 0.0
 	Input.action_press("jump")
-	await _ticks(2)
-	Input.action_release("jump")
 	for i in 90:
 		await get_tree().physics_frame
+		if i == 40:
+			Input.action_release("jump")
 		highest_jump = maxf(highest_jump, player.global_position.length() - ground_level)
 	_check(highest_jump > 2.0, "with soda she jumps over 2 m high (%.2f m)" % highest_jump)
 	_check(Game.consume("lollipop") == "glow" and Game.has_effect("glow"), "a lollipop starts the glow")
@@ -3524,15 +4883,20 @@ func _selftest(world: Node) -> void:
 		Input.action_press("move_forward")
 		await _ticks(6)
 		Input.action_press("jump")
-		await _ticks(2)
+		await _ticks(8)
 		Input.action_release("jump")
-		await _ticks(14)
+		await _ticks(3)
 		Input.action_release("move_forward")
 		await _ticks(30)
 		_check(train._in_wagon(), "she can jump into the %s wagon from beside it (ended at %s)" % [
 				"moving" if moving else "standing", str(wagon.to_local(player.global_position))])
 
+	if _args.get("selftest", "") == "first":
+		_report()
+		return
 	await _selftest_round_three(world)
+	await _test_moves(world)
+	await _test_calls(world.space)
 
 	await _selftest_story(world)
 

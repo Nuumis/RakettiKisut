@@ -257,7 +257,7 @@ func _follow() -> void:
 	for sheet in [_mask, _brush]:
 		if sheet.get_parent() != camera:
 			camera.add_child(sheet)
-		sheet.material_override.set_shader_parameter(&"girl", space.player.global_position + space.player.global_position.normalized() * 0.6)
+		sheet.material_override.set_shader_parameter(&"girl", space.player.global_position + space.here.planet.up_at(space.player.global_position) * 0.6)
 	var day: float = space.here.day
 	var indoors: bool = space.player.indoors
 	var sky: Dictionary = space.here.sky

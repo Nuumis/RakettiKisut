@@ -154,12 +154,27 @@ func _talk_mirri() -> void:
 			if _all_found():
 				_say("Mirri", ["Miau! Olet käynyt jokaisella planeetalla!", "Olet oikea avaruuden tutkija!"])
 			else:
-				_say("Mirri", ["Miau! Sinä lensit raketilla!", "Rengasplaneetan renkaalla voi laskea mäkeä,",
-						"Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!",
-						"Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!",
-						"Viidakkoplaneetalla voi ajaa kilpaa apinoiden kanssa!", "Joka planeetalla joku kaipaa apuasi!"])
+				_say("Mirri", ["Miau! Sinä lensit raketilla!"] + _news_of_planets() + ["Joka planeetalla joku kaipaa apuasi!"])
 		_:
 			_say("Mirri", ["Miau! Toivottavasti raketti lentää pian!"])
+
+
+## What Mirri has heard of the planets she has not been to: three things at a time.
+func _news_of_planets() -> Array:
+	var news := []
+	var told := 0
+	for entry in [[[11], ["Kiipeilyplaneetalla asuu oikea kissaninja!"]], [[10], ["Kuutioplaneetalla saa rakentaa oman talon!"]],
+			[[8], ["Sokkeloplaneetalla on jättimäinen pensassokkelo!"]], [[9], ["Talviplaneetalla on aivan pimeää. Kaikki jouluvalot ovat sammuneet!"]],
+			[[3, 4, 2], ["Rengasplaneetan renkaalla voi laskea mäkeä,", "Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!"]],
+			[[5, 6], ["Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!"]],
+			[[7], ["Viidakkoplaneetalla voi ajaa kilpaa apinoiden kanssa!"]]]:
+		var new_to_her := false
+		for number in entry[0]:
+			new_to_her = new_to_her or not visited().has(number)
+		if new_to_her and told < 3:
+			told += 1
+			news.append_array(entry[1])
+	return news
 
 
 func _talk_nopo() -> void:

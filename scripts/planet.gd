@@ -7,6 +7,11 @@ extends StaticBody3D
 ## planet she is on is the centre of everything (0, 0, 0); see space.gd for how
 ## the other planets wait their turn.
 ##
+## One planet is a cube with rounded edges (cube_edge). There "up" is not away
+## from the middle but straight away from the side she is on, and it turns
+## smoothly as she walks over an edge. So ask up() which way is up, and use
+## the direction from the middle only for saying where something is.
+##
 ## The shape of the ground is one sum, height(): a smooth ball, plus rolling
 ## hills away from the towns, minus whatever has been scooped out for the pond,
 ## the other pools and the river. The water is a slightly smaller ball hidden
@@ -43,6 +48,12 @@ var ground_radius := RADIUS
 var water_level: float:
 	get:
 		return ground_radius - WATER_DROP
+
+## More than 0 makes the planet a cube: how round its edges are, in metres. Then
+## `ground_radius` is how far the sides are from the middle. A cube has no hills and no water.
+var cube_edge := 0.0
+## The planet she is on, for up(). space.gd sets it.
+static var under: Node3D = null
 
 
 ## Middle of the first town. Its positions are measured from here, in metres:
@@ -131,6 +142,8 @@ func _ready() -> void:
 	_prepare_water()
 	_build_ground()
 	_build_water()
+	if cube_edge > 0.0:
+		get_node("Water").queue_free()  # (its corners would show the ball)
 
 
 func _process(delta: float) -> void:
@@ -149,8 +162,66 @@ func splash(point: Vector3) -> void:
 
 # ------------------------------------------------------------ questions
 
+## Which way is up at `point`, on the planet she is on.
+static func up(point: Vector3) -> Vector3:
+	return under.up_at(point) if is_instance_valid(under) and under.cube_edge > 0.0 else point.normalized()
+
+
+## Which way is up at `point`, seen from the middle of this planet.
+func up_at(point: Vector3) -> Vector3:
+	if cube_edge <= 0.0:
+		return point.normalized()
+	var inner := ground_radius - cube_edge
+	var out := (point.abs() - Vector3.ONE * inner).max(Vector3.ZERO)
+	if out == Vector3.ZERO:
+		out[point.abs().max_axis_index()] = 1.0  # deep inside
+	return (out * point.sign()).normalized()
+
+
+## How high `point` is above the smooth ball (or the cube), in metres.
+func high(point: Vector3) -> float:
+	if cube_edge <= 0.0:
+		return point.length() - ground_radius
+	var out := point.abs() - Vector3.ONE * (ground_radius - cube_edge)
+	return out.max(Vector3.ZERO).length() + minf(out[out.max_axis_index()], 0.0) - cube_edge
+
+
+## The place on the ground straight below `point`, as a direction from the middle.
+func beneath(point: Vector3) -> Vector3:
+	return (point - up_at(point) * high(point)).normalized() if cube_edge > 0.0 else point.normalized()
+
+
+## How high `point` is above the ground itself.
+func over_ground(point: Vector3) -> float:
+	return high(point) if cube_edge > 0.0 else point.length() - height(point.normalized())
+
+
+## How far the cube reaches in this direction: to a flat side, a rounded edge or a corner.
+func _cube_height(dir: Vector3) -> float:
+	var a := dir.abs()
+	var parts := [a.x, a.y, a.z]
+	parts.sort()
+	var inner := ground_radius - cube_edge
+	var flat: float = ground_radius / parts[2]
+	if parts[1] * flat <= inner:
+		return flat
+	var far := 0.0
+	for count in [2, 3]:
+		var sum := 0.0
+		var squares := 0.0
+		for k: int in count:
+			sum += parts[2 - k]
+			squares += parts[2 - k] * parts[2 - k]
+		far = (inner * sum + sqrt(maxf(0.0, inner * inner * sum * sum - squares * (count * inner * inner - cube_edge * cube_edge)))) / squares
+		if count == 2 and parts[0] * far <= inner:
+			break
+	return far
+
+
 ## How far the ground is from the planet's centre in this direction.
 func height(dir: Vector3) -> float:
+	if cube_edge > 0.0:
+		return _cube_height(dir)
 	return ground_radius + _hills(dir) + _craters(dir) - scoop(dir)
 
 
@@ -261,6 +332,8 @@ func track_forward(angle: float) -> Vector3:
 
 ## Distance along the ground between two directions, in metres.
 func arc(a: Vector3, b: Vector3) -> float:
+	if cube_edge > 0.0:
+		return ground_point(a).distance_to(ground_point(b))
 	return ground_radius * a.angle_to(b)
 
 
@@ -281,6 +354,12 @@ func offset_dir(centre: Vector3, east: Vector3, south: Vector3, at: Vector2) -> 
 	var distance := at.length()
 	if distance < 0.001:
 		return centre
+	if cube_edge > 0.0:
+		var from := ground_point(centre)
+		var out := up_at(from)
+		var x := (east - out * east.dot(out)).normalized()
+		var y := (south - out * south.dot(out) - x * south.dot(x)).normalized()
+		return (from + x * at.x + y * at.y).normalized()
 	var along := (east * at.x + south * at.y) / distance
 	var angle := distance / ground_radius
 	return (centre * cos(angle) + along * sin(angle)).normalized()
@@ -289,6 +368,14 @@ func offset_dir(centre: Vector3, east: Vector3, south: Vector3, at: Vector2) -> 
 ## A rotation that stands something upright at `dir` with its front (-Z)
 ## turned toward the place `toward`.
 func upright_basis(dir: Vector3, toward: Vector3) -> Basis:
+	if cube_edge > 0.0:
+		var from := ground_point(dir)
+		var out := up_at(from)
+		var ahead := (ground_point(toward) if toward.length() > 0.001 else Vector3.ZERO) - from
+		ahead -= out * ahead.dot(out)
+		if ahead.length() < 0.01:
+			ahead = out.cross(Vector3.RIGHT if absf(out.x) < 0.7 else Vector3.UP)
+		return Basis.looking_at(ahead.normalized(), out)
 	var forward := toward - dir * toward.dot(dir)
 	if forward.length() < 0.001:
 		forward = dir.cross(Vector3.RIGHT)
@@ -359,6 +446,10 @@ func path_distance(dir: Vector3) -> float:
 	var best := 1000.0
 	for plaza in _plazas:
 		var radius: float = plaza[1]
+		if cube_edge > 0.0:
+			var off := (ground_point(dir) - ground_point(plaza[0])).abs()  # square ones
+			best = minf(best, off[off.max_axis_index()] - radius)
+			continue
 		best = minf(best, arc(dir, plaza[0]) - radius)
 	for path in _paths:
 		best = minf(best, _piece_distance(dir, path[0], path[1], path[2]))
@@ -370,6 +461,9 @@ func path_distance(dir: Vector3) -> float:
 ## Distance in metres from `dir` to the piece of great circle from a to b
 ## (n is the arrow at right angles to both). The same sum as in the shaders.
 func _piece_distance(dir: Vector3, a: Vector3, b: Vector3, n: Vector3) -> float:
+	if cube_edge > 0.0:
+		var at := ground_point(dir)
+		return at.distance_to(Geometry3D.get_closest_point_to_segment(at, ground_point(a), ground_point(b)))
 	var q := (dir - n * dir.dot(n)).normalized()
 	if a.cross(q).dot(n) >= 0.0 and q.cross(b).dot(n) >= 0.0:
 		return absf(dir.dot(n)) * ground_radius
@@ -506,7 +600,7 @@ func _build_ground() -> void:
 				vertices.append(points[k])
 				var slope_u := points[k + 1] - points[k - 1]
 				var slope_v := points[k + side] - points[k - side]
-				normals.append(slope_u.cross(slope_v).normalized())
+				normals.append(slope_u.cross(slope_v).normalized() if cube_edge <= 0.0 else up_at(points[k]))
 
 		var row := cells + 1
 		for j in cells:

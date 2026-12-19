@@ -24,7 +24,9 @@ extends RefCounted
 ## Clothes also have:
 ##   tool    true = kept in the action bar for good, and used with △
 ##   gadget  true = a tool that does not shoot
-##   wear    which part of her it goes on: "jacket", "head", "neck", "necklace", "dress", "feet" or "back"
+##   calls   what a gadget calls to her: the group whose call_here() is asked
+##   verb    what △ does with a gadget, in a word (default "kutsu")
+##   wear    which part of her it goes on: "jacket", "head", "neck", "necklace", "dress", "feet", "back" or "pack"
 ##   gift    true = not sold in the clothes shop: she gets it on some planet
 ##   style   which shape outfit.gd builds for it
 ##   color, trim   names of colour pairs in pal.gd
@@ -32,11 +34,11 @@ extends RefCounted
 ## Everything that can go in the action bar, in order. The bar shows the ones
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
 ## the chosen one, and the number keys use slot 1, 2, 3 ... straight away.
-const BAR := ["blaster", "snow_cannon", "rover_remote", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
+const BAR := ["blaster", "snow_cannon", "grapple", "rover_remote", "bike_remote", "jetpack", "butterfly_wings", "builder_hammer", "magic_yarn", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
 		"cooked_false_chanterelle", "magic_mushroom", "soda", "lollipop", "banana"]
 
 ## The racks of the clothes shop: [heading, part of her it goes on].
-const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Korut", "necklace"], ["Mekot", "dress"], ["Kengät", "feet"], ["Reput", "back"]]
+const WARDROBE := [["Takit", "jacket"], ["Hatut", "head"], ["Huivit", "neck"], ["Korut", "necklace"], ["Mekot", "dress"], ["Kengät", "feet"], ["Selkään", "back"]]
 
 const ITEMS := {
 	"candy": {
@@ -90,6 +92,15 @@ const ITEMS := {
 		"stack": false,
 		"tool": true,
 	},
+	# From Mestari Tassu on the climbing planet (climb_quest.gd): △ shoots it, and she flies after it (hook.gd).
+	"grapple": {
+		"name": "Tarttumakoukku",
+		"desc": "Tähtää, ammu ja lennä perään!",
+		"stack": false,
+		"tool": true,
+		"fires": "hook",
+		"verb": "ammu",
+	},
 	# From Bipsu on Mars (mars_quest.gd): △ calls the rover (rover.gd) on any planet.
 	"rover_remote": {
 		"name": "Mönkijän kaukosäädin",
@@ -97,6 +108,36 @@ const ITEMS := {
 		"stack": false,
 		"tool": true,
 		"gadget": true,
+		"calls": "rover",
+	},
+	# From Kiki on the jungle planet (space.gd give_bike): △ calls her own dirt bike (my_bike.gd).
+	"bike_remote": {
+		"name": "Crossipyörän kaukosäädin",
+		"desc": "Kutsuu crossipyörän luoksesi.",
+		"stack": false,
+		"tool": true,
+		"gadget": true,
+		"calls": "my_bike",
+	},
+	# From Palikka on the cube planet (cube_quest.gd): △ begins and ends building (build_mode.gd).
+	"builder_hammer": {
+		"name": "Taikavasara",
+		"desc": "Rakenna taloja Kuutioplaneetalla!",
+		"stack": false,
+		"tool": true,
+		"gadget": true,
+		"calls": "builder_hammer",
+		"verb": "rakenna",
+	},
+	# From Siiri on the maze planet (maze_quest.gd): △ lets it roll ahead and show the way (yarn.gd).
+	"magic_yarn": {
+		"name": "Taikakerä",
+		"desc": "Näyttää tien sokkelossa.",
+		"stack": false,
+		"tool": true,
+		"gadget": true,
+		"calls": "magic_yarn",
+		"verb": "vieritä",
 	},
 	# From the seal on the water planet (bubble_quest.gd). □ while swimming gets it out.
 	"surfboard": {"name": "Surffilauta", "desc": "Aalloille!", "stack": false, "story": true},
@@ -317,7 +358,23 @@ const ITEMS := {
 		"stack": false, "wear": "head", "style": "feelers", "color": "GRASS", "trim": "YELLOW", "gift": true,
 	},
 
-	# ---- Things for her back ----
+	# From Tiuku the elf, when the lights of the winter planet are on again (winter_quest.gd).
+	"hat_santa": {
+		"name": "Tonttulakki", "desc": "Lahja Tiuku-tontulta.",
+		"stack": false, "wear": "head", "style": "santa", "color": "RED", "trim": "WHITE", "gift": true,
+	},
+
+	# From Palikka, when his house is ready (cube_quest.gd).
+	"ninja_band": {
+		"name": "Ninjan otsanauha", "desc": "Mestari Tassun oppilaalle!",
+		"stack": false, "wear": "head", "style": "band", "color": "RED", "trim": "YELLOW", "gift": true,
+	},
+	"builder_helmet": {
+		"name": "Rakentajan kypärä", "desc": "Taitavalle talonrakentajalle!",
+		"stack": false, "wear": "head", "style": "builder", "color": "YELLOW", "trim": "WHITE", "gift": true,
+	},
+
+	# ---- Presents ----
 	# The prize of the race against the monkeys, and the little one that likes
 	# her so much that it rides along on her back (jungle_quest.gd).
 	"bike_helmet": {
@@ -328,13 +385,23 @@ const ITEMS := {
 		"name": "Pikku-Uu", "desc": "Apinavauva, joka halaa sinua selästä.",
 		"stack": false, "wear": "back", "style": "baby_monkey", "color": "GINGER", "trim": "CREAM", "gift": true,
 	},
-	# Sold on the mushroom planet. Hold "jump" in the air to fly (jetpack.gd).
+	# Sold on the mushroom planet. △ calls it onto her back and sends it away
+	# again, and "jump" held down in the air makes her fly (jetpack.gd). It has a
+	# place of its own ("pack"), so the baby monkey can come along too.
 	"jetpack": {
 		"name": "Rakettireppu", "desc": "Pidä hyppynappia pohjassa, niin lennät!",
 		"bought": "Ostit rakettirepun! Hyppää ja pidä hyppynappi pohjassa.",
 		"gifted": "Sait rakettirepun lahjaksi! Hyppää ja pidä hyppynappi pohjassa.",
 		"price": 12, "stack": false, "gift_if_stuck": true,
-		"wear": "back", "style": "jetpack", "color": "CREAM", "trim": "WATER", "gift": true,
+		"tool": true, "gadget": true, "calls": "jetpack",
+		"wear": "pack", "style": "jetpack", "color": "CREAM", "trim": "WATER", "gift": true,
+	},
+
+	# From the butterflies in the heart of the giant maze (maze_quest.gd, wings.gd).
+	"butterfly_wings": {
+		"name": "Perhossiivet", "desc": "Pidä hyppynappia pohjassa, niin leijut!",
+		"stack": false, "tool": true, "gadget": true, "calls": "butterfly_wings",
+		"wear": "pack", "style": "wings", "color": "ROSE", "trim": "YELLOW", "gift": true,
 	},
 
 	# ---- Scarves ----
@@ -386,6 +453,12 @@ const ITEMS := {
 		"stack": false, "wear": "necklace", "style": "crystal", "color": "WATER", "trim": "YELLOW", "gift": true,
 	},
 
+	# Also from Tiuku: a string of Christmas lights, wound round and round her.
+	"necklace_lights": {
+		"name": "Valonauha", "desc": "Jouluvaloja päästä varpaisiin!",
+		"stack": false, "wear": "necklace", "style": "lights", "color": "LEAF", "trim": "YELLOW", "gift": true,
+	},
+
 	# ---- Dresses (without one of these she wears her red dress) ----
 	"dress_green": {
 		"name": "Vihreä mekko", "bought": "Ostit vihreän mekon!", "price": 14,
@@ -402,6 +475,11 @@ const ITEMS := {
 	"dress_cream": {
 		"name": "Vaalea mekko", "bought": "Ostit vaalean mekon!", "price": 14,
 		"stack": false, "wear": "dress", "style": "dress", "color": "WHITE", "trim": "ROSE",
+	},
+
+	"dress_ninja": {
+		"name": "Ninjan asu", "desc": "Hiljainen kuin kissan askel.",
+		"stack": false, "wear": "dress", "style": "dress", "color": "NIGHT", "trim": "RED", "gift": true,
 	},
 
 	# ---- Boots (without these she wears her brown shoes) ----

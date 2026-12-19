@@ -234,7 +234,7 @@ func _enter_tree() -> void:
 func _at_sea() -> bool:
 	var girl := player()
 	return girl.boat != null or girl.swimming \
-			or (world.space.rover.is_ridden() and world.planet.water_depth(girl.global_position.normalized()) > 0.45)
+			or (world.space.vehicle() != null and world.planet.water_depth(girl.global_position.normalized()) > 0.45)
 
 
 ## While there are still fish to free: the nearest bubble. Then Nelli.

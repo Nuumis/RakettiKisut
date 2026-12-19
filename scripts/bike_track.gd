@@ -339,8 +339,8 @@ func restore() -> void:
 		banana["node"].visible = true
 
 
-## Looks at what she meets at this place, `lift` metres above the track.
-func meet(at: float, aside: float, lift: float, delta: float) -> void:
+## Takes the bananas at this place, `lift` metres above the track.
+func pick(at: float, aside: float, lift: float) -> void:
 	for banana in _bananas:
 		var away := ahead(at, banana["at"])
 		if banana["gone"]:
@@ -351,6 +351,11 @@ func meet(at: float, aside: float, lift: float, delta: float) -> void:
 			banana["gone"] = true
 			banana["node"].visible = false
 			_got_banana()
+
+
+## Looks at what she meets at this place, `lift` metres above the track.
+func meet(at: float, aside: float, lift: float, delta: float) -> void:
+	pick(at, aside, lift)
 	if lift < 0.4:
 		for arrow in BOOSTS:
 			if absf(ahead(at, arrow[0])) < 2.8 and absf(aside - arrow[1]) < 1.6:
@@ -411,6 +416,12 @@ func _process(delta: float) -> void:
 		var node: Node3D = _bananas[i]["node"]
 		if node.visible:
 			(node.get_child(0) as Node3D).rotation.y = _time * 2.4 + i * 0.5
+	# On her own bike, or in the rover, she can pick the bananas as well.
+	var mine: Node3D = world.space.vehicle()
+	if mine != null:
+		var spot := nearest(mine.global_position.normalized())
+		if absf(spot.y) < EDGE:
+			pick(spot.x, spot.y, mine.global_position.length() - _radius - height(spot.x, spot.y))
 
 
 # ------------------------------------------------------------ building

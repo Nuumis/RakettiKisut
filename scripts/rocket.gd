@@ -203,15 +203,16 @@ func interact(_who: Node) -> void:
 ## What pointer.gd shows: where the rocket is, if she has left it somewhere and walked off.
 func pointer_info() -> Dictionary:
 	if in_flight() or not Game.extra.get("rocket_fixed", false) or space.player.indoors \
-			or (space.player.riding and space.player.boat == null and not space.rover.is_ridden()):
+			or (space.player.riding and space.player.boat == null and space.vehicle() == null):
 		return {}
 	var dir := global_position.normalized()
 	var planet: Planet = space.here.planet
+	var up := planet.up_at(global_position)
 	if space.here == space.home and planet.arc(dir, space.home.rocket_home()) < 4.0:
 		return {}  # it stands where it always has
 	if planet.arc(dir, space.player.global_position.normalized()) < 14.0:
 		return {}
-	return {"point": global_position + dir * 4.5, "text": "Raketti", "color": Pal.SCARLET, "on_ground": true, "rocket": true}
+	return {"point": global_position + up * 4.5, "text": "Raketti", "color": Pal.SCARLET, "on_ground": true, "rocket": true}
 
 
 # ------------------------------------------------------------ flying
@@ -242,6 +243,8 @@ func _show_guide(on: bool) -> void:
 func _height() -> float:
 	var away := global_position.length()
 	var ball: float = space.here.planet.ground_radius
+	if space.here.planet.cube_edge > 0.0:
+		return space.here.planet.high(global_position)
 	if away > ball + 60.0:
 		return away - ball
 	return away - space.here.planet.height(global_position / away)
@@ -250,7 +253,7 @@ func _height() -> float:
 ## One step of flying, called by the player while she is inside.
 func fly(delta: float) -> void:
 	var blocked := Game.input_blocked()
-	var up := global_position.normalized()
+	var up := Planet.up(global_position)
 	var height := _height()
 	_clock += delta
 	match mode:
@@ -270,9 +273,9 @@ func fly(delta: float) -> void:
 		return  # it has just touched down and she has climbed out
 
 	space.check_planet()
-	up = global_position.normalized()
+	up = Planet.up(global_position)
 	height = _height()
-	_mark_spot(delta, up, height)
+	_mark_spot(delta, height)
 	_show_power(delta, height)
 	_pilot.global_transform = _seat.global_transform.orthonormalized()
 	var level := clampf(inverse_lerp(NEAR_HEIGHT + 25.0, NEAR_HEIGHT - 15.0, height), 0.0, 1.0)
@@ -364,11 +367,11 @@ func _steer(delta: float, blocked: bool, up: Vector3, height: float) -> void:
 
 ## Comes down on the nearest open ground. ✕ takes the rocket up again.
 func start_landing() -> void:
-	var up := global_position.normalized()
-	_spot = space.open_ground(space.here.nearest_land(up), ROOM, 34.0)
+	var below: Vector3 = space.here.planet.beneath(global_position)
+	_spot = space.open_ground(space.here.nearest_land(below), ROOM, 34.0)
 	if _spot == Vector3.ZERO:
 		_spot = space.here.rocket_home()
-	if space.here.planet.arc(up, _spot) > 20.0:
+	if space.here.planet.arc(below, _spot) > 20.0:
 		Game.toast.emit(space.here.no_landing_here)
 	mode = Mode.LANDING
 
@@ -381,6 +384,10 @@ func _land(delta: float, blocked: bool, up: Vector3, height: float) -> void:
 	_turn_toward(up, delta)
 	var aside: float = space.here.planet.arc(up, _spot)
 	var along := _spot - up * _spot.dot(up)
+	if space.here.planet.cube_edge > 0.0:
+		along = space.here.planet.ground_point(_spot) - global_position
+		along -= up * along.dot(up)
+		aside = along.length()
 	var across := along.normalized() * minf(aside * 1.5, SLOW_SPEED) if along.length() > 0.00001 else Vector3.ZERO
 	# Down to a hover first; the rest of the way once it is upright and over its spot.
 	var floor_height := 0.0 if upright and aside < 0.4 else HOVER
@@ -412,8 +419,8 @@ func _move(delta: float) -> void:
 	if mode == Mode.LANDING:
 		_touch_down()
 	else:
-		var up := global_position.normalized()
-		global_position = space.here.planet.ground_point(up) + up * 0.05
+		var ground: Vector3 = space.here.planet.ground_point(space.here.planet.beneath(global_position))
+		global_position = ground + space.here.planet.up_at(ground) * 0.05
 
 
 ## Turns the rocket so that its nose comes nearer to pointing along `way`.
@@ -438,12 +445,13 @@ func _turn_toward(way: Vector3, delta: float) -> void:
 
 ## The rocket stands on the ground again and she climbs out beside it.
 func _touch_down() -> void:
-	var dir := global_position.normalized()
+	var dir: Vector3 = space.here.planet.beneath(global_position)
+	var up := Planet.up(global_position)
 	mode = Mode.PARKED
 	_landed_at = Engine.get_physics_frames()
 	velocity = Vector3.ZERO
 	# Exactly upright, keeping the way it was turned.
-	var ahead := -global_basis.z - dir * (-global_basis.z).dot(dir)
+	var ahead := -global_basis.z - up * (-global_basis.z).dot(up)
 	var toward := dir + ahead if ahead.length() > 0.01 else dir + global_basis.x
 	global_transform = Transform3D(space.here.planet.upright_basis(dir, toward), space.here.planet.ground_point(dir))
 	_hum.stop()
@@ -454,11 +462,11 @@ func _touch_down() -> void:
 	Sfx.play("land", 0.0, 0.7)
 	# She steps out to the side that is on the right of the picture.
 	var right: Vector3 = space.rig.global_basis.x
-	right = (right - dir * right.dot(dir)).normalized()
-	var ahead_of_her: Vector3 = space.rig.forward(dir)
+	right = (right - up * right.dot(up)).normalized()
+	var ahead_of_her: Vector3 = space.rig.forward(up)
 	var out := (global_position + right * 2.0).normalized()
 	_pilot.step_out(out, out + ahead_of_her)
-	space.rig.touch_down(out, body_rid())
+	space.rig.touch_down(Planet.up(_pilot.global_position), body_rid())
 	_pilot = null
 	Game.extra["planet"] = space.planet_number()
 	Game.extra["rocket_at"] = [dir.x, dir.y, dir.z]
@@ -469,19 +477,19 @@ func _touch_down() -> void:
 # ------------------------------------------------------------ what it looks and sounds like in flight
 
 ## The ring on the ground that shows where □ would land her.
-func _mark_spot(delta: float, up: Vector3, height: float) -> void:
+func _mark_spot(delta: float, height: float) -> void:
 	if mode == Mode.FLYING and height < NEAR_HEIGHT:
 		_look_again -= delta
 		if _look_again <= 0.0:
 			_look_again = 0.2
-			_spot = space.open_ground(space.here.nearest_land(up), ROOM, 34.0)
+			_spot = space.open_ground(space.here.nearest_land(space.here.planet.beneath(global_position)), ROOM, 34.0)
 	elif mode != Mode.LANDING:
 		_spot = Vector3.ZERO
 	_ring.visible = _spot != Vector3.ZERO
 	if _ring.visible:
 		var planet: Planet = space.here.planet
 		_ring.global_transform = Transform3D(planet.upright_basis(_spot, planet.plaza_dir).scaled(
-				Vector3.ONE * (1.0 + 0.08 * sin(_time * 4.0))), planet.ground_point(_spot) + _spot * 0.12)
+				Vector3.ONE * (1.0 + 0.08 * sin(_time * 4.0))), planet.ground_point(_spot) + planet.up_at(planet.ground_point(_spot)) * 0.12)
 
 
 func _show_power(delta: float, height: float) -> void:

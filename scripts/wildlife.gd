@@ -24,6 +24,7 @@ const HABITS := {
 	"ladybug": ["ground", 0.5, 5.0], "snail": ["ground", 0.16, 4.0], "deer": ["ground", 1.0, 10.0],
 	"doe": ["ground", 1.0, 10.0], "fawn": ["ground", 1.3, 8.0], "crane": ["ground", 0.6, 6.0],
 	"monkey": ["ground", 1.4, 8.0], "parrot": ["ground", 0.7, 7.0],
+	"cube_sheep": ["ground", 0.8, 6.0], "cube_chick": ["ground", 0.7, 4.0], "cube_pig": ["ground", 0.9, 6.0],
 	"capybara": ["ground", 0.5, 5.0], "seal": ["ground", 0.35, 3.0],
 	"butterfly": ["air", 0.9, 5.0], "jelly": ["air", 0.35, 9.0], "dolphin": ["leap", 4.2, 0.0],
 }
@@ -31,10 +32,10 @@ const HABITS := {
 const FLOATS := {"butterfly": [0.7, 1.7], "jelly": [2.6, 7.5]}
 ## The sound each makes when it is petted.
 const VOICES := {"bird": "chirp", "penguin": "chirp", "duck": "bark", "seal": "bark", "deer": "bleat", "doe": "bleat",
-		"fawn": "bleat", "crane": "chirp", "fox": "bark", "frog": "plop", "monkey": "monkey", "parrot": "chirp"}
+		"fawn": "bleat", "crane": "chirp", "fox": "bark", "frog": "plop", "monkey": "monkey", "parrot": "chirp", "cube_sheep": "bleat", "cube_chick": "chirp", "cube_pig": "bark"}
 ## These do not mind being petted.
 const TAME := ["rabbit", "fox", "hedgehog", "frog", "duck", "bird", "penguin", "turtle", "crab", "ladybug", "snail",
-		"deer", "doe", "fawn", "crane", "capybara", "seal", "monkey", "parrot"]
+		"deer", "doe", "fawn", "crane", "capybara", "seal", "monkey", "parrot", "cube_sheep", "cube_chick", "cube_pig"]
 const PET_REACH := 1.9
 ## They only move while she is at most this far away, in metres.
 const AWAKE := 60.0
@@ -231,7 +232,7 @@ func _live(b: Beast, delta: float, girl: Vector3) -> void:
 	var notice := 8.0 if b.kind in ["deer", "doe", "fawn", "fox", "crane"] else 4.5
 	b.body.watching = away < notice
 	if b.body.watching:
-		b.body.watch_point = girl + girl.normalized() * 0.8
+		b.body.watch_point = girl + Planet.up(girl) * 0.8
 	if b.kind in Critter.FLIERS and away < SCARED and world.player.velocity.length() > 5.0:
 		_take_wing(b)
 		return
@@ -281,10 +282,14 @@ func _choose(b: Beast) -> void:
 
 func _way_is_clear(from: Vector3, to: Vector3) -> bool:
 	var steps := maxi(1, ceili(_planet.ground_radius * from.angle_to(to) / 0.8))
+	# (One that stands in something, because she has built it there, may first walk out.)
+	var free: bool = world.may_walk(from)
 	for i in range(1, steps + 1):
-		if not world.may_walk(from.slerp(to, float(i) / steps).normalized()):
+		if world.may_walk(from.slerp(to, float(i) / steps).normalized()):
+			free = true
+		elif free:
 			return false
-	return true
+	return free
 
 
 ## Puts the body where the animal is.
@@ -297,8 +302,13 @@ func _show(b: Beast) -> void:
 			at = b.place * (maxf(_planet.height(b.place), _planet.ground_radius) + b.lift + sin(b.age * 0.7) * 0.3)
 		_:
 			at = _planet.ground_point(b.place)
-	var facing := (b.facing - b.place * b.facing.dot(b.place)).normalized()
-	b.body.transform = Transform3D(Basis.looking_at(facing, b.place), at)
+	var up := _planet.up_at(at)
+	if b.how == "air" and _planet.cube_edge > 0.0:
+		at = _planet.ground_point(b.place)
+		up = _planet.up_at(at)
+		at += up * (b.lift + sin(b.age * 0.7) * 0.3)
+	var facing := (b.facing - up * b.facing.dot(up)).normalized()
+	b.body.transform = Transform3D(Basis.looking_at(facing, up), at)
 
 
 # ---- a bird in the air
@@ -323,7 +333,7 @@ func _fly(b: Beast, delta: float) -> void:
 	b.place = b.from.slerp(b.goal, b.flight).normalized()
 	_turn(b, (b.goal - b.place * b.goal.dot(b.place)).normalized(), delta * 2.0)
 	_show(b)
-	b.body.global_position += b.place * sin(b.flight * PI) * 3.2
+	b.body.global_position += _planet.up_at(b.body.global_position) * sin(b.flight * PI) * 3.2
 	if b.flight >= 1.0:
 		b.flight = -1.0
 		b.body.flying = false

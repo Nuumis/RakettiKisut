@@ -30,6 +30,18 @@ uniform vec3 path_b[16];
 uniform vec3 path_n[16];
 uniform float path_half_width = 0.8;
 
+// On the cube planet everything is painted in squares this wide, in metres (0 on the others).
+uniform float blocks = 0.0;
+// Its six sides each have their own colours: up, south, down, north, east, west.
+uniform vec3 side_lit[6];
+uniform vec3 side_shade[6];
+uniform vec3 side_patch_lit[6];
+uniform vec3 side_patch_shade[6];
+// While she builds, the lines between the places for pieces show round her.
+uniform float grid = 0.0;
+uniform float grid_size = 2.5;
+uniform vec3 grid_at = vec3(0.0);
+
 // Craters: the middle of each, and as w how far from it the rim is. They have
 // a dark floor and a pale rim.
 uniform int crater_count = 0;
@@ -62,6 +74,29 @@ float vnoise(vec3 x) {
 		f.z);
 }
 
+// The point on the flat side of the cube in direction d.
+vec3 on_cube(vec3 d) {
+	vec3 a = abs(d);
+	return d * planet_radius / max(a.x, max(a.y, a.z));
+}
+
+// Distance in metres from p to the nearest path or square plaza on the cube.
+float cube_paths(vec3 p) {
+	float best = 1000.0;
+	for (int i = 0; i < path_count; i++) {
+		vec3 a = on_cube(path_a[i]);
+		vec3 along = on_cube(path_b[i]) - a;
+		float t = clamp(dot(p - a, along) / dot(along, along), 0.0, 1.0);
+		vec3 off = abs(p - a - along * t);
+		best = min(best, max(off.x, max(off.y, off.z)));
+	}
+	for (int i = 0; i < plaza_count; i++) {
+		vec3 off = abs(p - on_cube(plaza_dir[i]));
+		best = min(best, max(off.x, max(off.y, off.z)) - plaza_radius[i] + path_half_width);
+	}
+	return best;
+}
+
 void vertex() {
 	v_pos = VERTEX;
 }
@@ -70,10 +105,21 @@ void fragment() {
 	vec3 d = normalize(v_pos);
 	// Up to about half a metre of wobble so edges look hand-drawn, not ruled.
 	float wobble = (vnoise(v_pos * 0.9) - 0.5) * 0.9;
+	vec3 p = v_pos;
+	if (blocks > 0.0) {
+		p = (floor((v_pos + 0.017) / blocks) + 0.5) * blocks;
+		wobble = 0.0;
+	}
 
 	vec3 lit = grass_lit.rgb;
 	vec3 shade = grass_shade.rgb;
-	if (vnoise(v_pos * 0.22 + 7.3) > 0.56) {
+	if (blocks > 0.0) {
+		vec3 a = abs(v_pos);
+		int side = a.y >= a.x && a.y >= a.z ? (v_pos.y > 0.0 ? 0 : 2) : a.z >= a.x ? (v_pos.z > 0.0 ? 1 : 3) : (v_pos.x > 0.0 ? 4 : 5);
+		bool patch_here = vnoise(p * 0.22 + 7.3) + (hash(p * 1.37) - 0.5) * 0.3 > 0.58;
+		lit = patch_here ? side_patch_lit[side] : side_lit[side];
+		shade = patch_here ? side_patch_shade[side] : side_shade[side];
+	} else if (vnoise(p * 0.22 + 7.3) > 0.56) {
 		lit = clover_lit.rgb;
 		shade = clover_shade.rgb;
 	}
@@ -104,6 +150,9 @@ void fragment() {
 		float plaza_dist = length(d - plaza_dir[i]) * planet_radius - plaza_radius[i] + path_half_width;
 		path_dist = min(path_dist, plaza_dist);
 	}
+	if (blocks > 0.0) {
+		path_dist = cube_paths(on_cube(p));
+	}
 	if (path_dist + wobble * 0.5 < path_half_width) {
 		lit = path_lit.rgb;
 		shade = path_shade.rgb;
@@ -113,6 +162,17 @@ void fragment() {
 	if (pool_distance(d) + wobble < 1.0 || river_distance(d) + wobble < river_half_width + 0.7) {
 		lit = sand_lit.rgb;
 		shade = sand_shade.rgb;
+	}
+
+	if (grid > 0.0) {
+		vec3 line = abs(fract(v_pos / grid_size + 0.5) - 0.5) * grid_size;
+		vec3 side = abs(v_pos) / planet_radius;
+		line += step(vec3(0.97), side) * 10.0;  // not across the side itself
+		float near = grid * (1.0 - smoothstep(5.0, 9.0, length(v_pos - grid_at)));
+		if (min(line.x, min(line.y, line.z)) < 0.05 && max(side.x, max(side.y, side.z)) > 0.99) {
+			lit = mix(lit, vec3(1.0), 0.6 * near);
+			shade = mix(shade, vec3(1.0), 0.45 * near);
+		}
 	}
 
 	v_wobble = paint_over(v_pos, length(VERTEX), 0.8, lit, shade) * 0.45;

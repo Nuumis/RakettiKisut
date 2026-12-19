@@ -22,6 +22,10 @@ const WaterPlanet := preload("res://scripts/water_planet.gd")
 const SakuraPlanet := preload("res://scripts/sakura_planet.gd")
 const MarsPlanet := preload("res://scripts/mars_planet.gd")
 const JunglePlanet := preload("res://scripts/jungle_planet.gd")
+const MazePlanet := preload("res://scripts/maze_planet.gd")
+const WinterPlanet := preload("res://scripts/winter_planet.gd")
+const CubePlanet := preload("res://scripts/cube_planet.gd")
+const ClimbPlanet := preload("res://scripts/climb_planet.gd")
 const Home := preload("res://scripts/home.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Player := preload("res://scripts/player.gd")
@@ -29,7 +33,9 @@ const CameraRig := preload("res://scripts/camera_rig.gd")
 const Fishing := preload("res://scripts/fishing.gd")
 const Rocket := preload("res://scripts/rocket.gd")
 const Rover := preload("res://scripts/rover.gd")
+const MyBike := preload("res://scripts/my_bike.gd")
 const Blaster := preload("res://scripts/blaster.gd")
+const Hook := preload("res://scripts/hook.gd")
 const Pointer := preload("res://scripts/pointer.gd")
 const SKY_SHADER := preload("res://shaders/sky.gdshader")
 const DUST_SHADER := preload("res://shaders/stardust.gdshader")
@@ -46,19 +52,22 @@ const LANDS := [
 	[SakuraPlanet, "SakuraPlanet", Vector3(0.78, 0.62, 0.0), 380.0],
 	[MarsPlanet, "MarsPlanet", Vector3(0.8, -0.6, 0.0), 380.0],
 	[JunglePlanet, "JunglePlanet", Vector3(-0.5, 0.45, 0.74), 400.0],
+	[MazePlanet, "MazePlanet", Vector3(0.52, 0.03, 0.85), 400.0],
+	[WinterPlanet, "WinterPlanet", Vector3(-0.76, -0.52, 0.4), 400.0],
+	[CubePlanet, "CubePlanet", Vector3(-0.07, -1.0, -0.03), 420.0],
+	[ClimbPlanet, "ClimbPlanet", Vector3(-0.09, 0.99, 0.11), 420.0],
 ]
 ## Nothing on any planet is higher than this above the ground, in metres.
 const TALLEST := 14.0
 ## How high above the ground the sky begins to turn into space, and where it is all space.
 const SPACE_BEGINS := 22.0
+## It is never darker than this in her home, whatever the planet outside.
+const ROOM_TINT := Vector3(0.46, 0.42, 0.6)
 const SPACE_FULL := 85.0
 ## Specks of stardust that show how fast the rocket is going: how many, and the
 ## size of the box round the camera they are in, in metres.
 const DUST_COUNT := 220
 const DUST_BOX := 60.0
-## Where it is always twilight, the sun stands this high above the edge of the
-## world, wherever she walks.
-const LOW_SUN := deg_to_rad(24.0)
 ## Petals on the wind: how many there are round her at a time.
 const PETALS := 320
 
@@ -74,7 +83,10 @@ var fishing: Fishing
 var rocket: Rocket
 ## Her rover, put away until she calls it (rover.gd).
 var rover: Rover
+## Her own dirt bike, which she calls in the same way (my_bike.gd).
+var my_bike: MyBike
 var blaster: Blaster
+var hook: Hook
 ## Her home from the inside, the same for every planet.
 var room: Home
 ## The sled, while she is riding it on the ring of the ringed planet
@@ -83,6 +95,7 @@ var sled: Node3D
 
 ## 0 on the ground, 1 out between the planets.
 var spaceness := 0.0
+var _greeted := false  # she has been welcomed, and may be given what is waiting for her
 
 var _sky: ShaderMaterial
 var _sky_dome: MeshInstance3D
@@ -118,6 +131,7 @@ func _ready() -> void:
 			land.process_mode = Node.PROCESS_MODE_DISABLED
 	home = lands[0]
 	here = home
+	Planet.under = here.planet
 	room.settle()
 
 	add_child(rocket)
@@ -125,10 +139,19 @@ func _ready() -> void:
 	rover.name = "Rover"
 	rover.space = self
 	add_child(rover)
+	my_bike = MyBike.new()
+	my_bike.name = "MyBike"
+	my_bike.space = self
+	add_child(my_bike)
 	blaster = Blaster.new()
 	blaster.name = "Blaster"
 	blaster.world = self
 	add_child(blaster)
+	hook = Hook.new()
+	hook.name = "Hook"
+	hook.world = self
+	player.hook = hook
+	add_child(hook)
 	var pointer := Pointer.new()
 	pointer.space = self
 	add_child(pointer)
@@ -142,10 +165,8 @@ func _ready() -> void:
 		_change_planet(lands[number - 1])
 		rocket.put_back()
 		# A little way off with the rocket at her side, so that the camera behind her has room.
-		var spot: Vector3 = rocket.beside()
-		var out := (spot - rocket.global_position.normalized()).normalized()
-		spot = (spot + out * 2.0 / here.planet.ground_radius).normalized()
-		player.place(spot, (spot + spot.cross(out)).normalized())
+		var aside: Vector3 = -rocket.global_basis.z.normalized()
+		player.place((rocket.global_position + aside * 3.9).normalized(), (rocket.global_position + aside * 3.9 + rocket.global_basis.y.cross(aside) * 8.0).normalized())
 	else:
 		rocket.put_back()
 		if home.planet.arc(player.global_position.normalized(), rocket.global_position.normalized()) < 3.5:
@@ -185,6 +206,8 @@ func _spare_far_details(node: Node) -> void:
 func _say_hello() -> void:
 	await get_tree().create_timer(1.2).timeout
 	Game.toast.emit(here.hello())
+	await get_tree().create_timer(7.0).timeout
+	_greeted = true
 
 
 # ------------------------------------------------------------ which planet
@@ -199,6 +222,7 @@ func planet_number() -> int:
 func _change_planet(land: World) -> void:
 	if land == here:
 		return
+	here.left()
 	var shift := -land.position
 	for other in lands:
 		other.position += shift
@@ -209,6 +233,7 @@ func _change_planet(land: World) -> void:
 	here.process_mode = Node.PROCESS_MODE_DISABLED
 	land.process_mode = Node.PROCESS_MODE_INHERIT
 	here = land
+	Planet.under = land.planet
 	player.planet = land.planet
 	fishing.planet = land.planet
 	room.settle()
@@ -217,7 +242,9 @@ func _change_planet(land: World) -> void:
 		if node.get_script() == Player.Clone:
 			node.queue_free()
 	blaster.clear()
+	hook.clear()
 	rover.put_away()
+	my_bike.put_away()
 	# Smoke hangs in the air where it was made, so it does not move with its planet.
 	for smoke in get_tree().get_nodes_in_group("loose_smoke"):
 		smoke.visible = here.is_ancestor_of(smoke)
@@ -235,7 +262,7 @@ func way_to(land: World) -> Vector3:
 	var nearest := from + line * maxf(0.0, (-from).dot(line))
 	if nearest.length() > here.planet.ground_radius + 18.0 or from.dot(line) > 0.0:
 		return to
-	var up := from.normalized()
+	var up := Planet.up(from)
 	var along := line - up * line.dot(up)
 	along = rig.forward(up) if along.length() < 0.05 else along.normalized()
 	return from + (along + up * 0.75).normalized() * 120.0
@@ -249,7 +276,28 @@ func check_planet() -> void:
 			return
 
 
-## The dirt bike she is riding on the jungle planet, or null (dirt_bike.gd).
+## What she called with a remote control and is riding now (the rover or her bike), or null.
+func vehicle() -> Rover:
+	if rover.is_ridden():
+		return rover
+	return my_bike if my_bike.is_ridden() else null
+
+
+## Kiki gives her the remote control of her own dirt bike after the first ride
+## on the jungle track (and at once to those who rode there before it existed).
+func give_bike() -> void:
+	if Game.has("bike_remote") or int(Game.extra.get("bike_rides", 0)) <= 0:
+		return
+	Game.add("bike_remote")
+	var at := Game.bar_items().find("bike_remote")
+	if at >= 0:
+		Game.bar_index = at
+		Game.changed.emit()
+	Sfx.play("catch")
+	Game.toast.emit("Lahja Kikiltä: crossipyörän kaukosäädin! Paina △, niin pyörä tulee luoksesi.")
+
+
+## The dirt bike she is riding on the track of the jungle planet, or null (dirt_bike.gd).
 func bike() -> Node3D:
 	return here.bike if "bike" in here and here.bike.is_ridden() else null
 
@@ -258,9 +306,9 @@ func bike() -> Node3D:
 
 func _process(delta: float) -> void:
 	var at := player.global_position
-	var up := at.normalized()
+	var up := Planet.up(at)
 	# Her room at home floats far out, but it is not a place to see stars from.
-	var height := 0.0 if player.indoors else at.length() - here.planet.ground_radius
+	var height := 0.0 if player.indoors else here.planet.high(at)
 	spaceness = smoothstep(SPACE_BEGINS, SPACE_FULL, height)
 	var day := smoothstep(-0.3, 0.25, up.dot(here.sun_dir)) * here.most_day
 	if here.always >= 0.0:
@@ -275,9 +323,15 @@ func _process(delta: float) -> void:
 	var tint := here.dusk_tint.lerp(here.day_tint, (day - 0.5) * 2.0)
 	if day < 0.5:
 		tint = here.night_tint.lerp(here.dusk_tint, day * 2.0)
+	if player.indoors:
+		tint = tint.max(ROOM_TINT)
 	# Seen from space, the planets have their own plain colours.
-	RenderingServer.global_shader_parameter_set(&"world_tint", tint.lerp(Vector3.ONE, spaceness))
+	tint = tint.lerp(Vector3.ONE, spaceness)
+	RenderingServer.global_shader_parameter_set(&"world_tint", tint)
 	player.daylight = day
+	player.dark = clampf(tint.x / ROOM_TINT.x, 0.06, 1.0)
+	if _greeted and not Game.ui_open and not player.riding and not player.indoors and not rocket.in_flight() and player.is_on_floor():
+		give_bike()
 	_sky.set_shader_parameter("up_dir", up)
 	_sky.set_shader_parameter("day", day)
 	_sky.set_shader_parameter("space", spaceness)
@@ -315,7 +369,7 @@ func _place_sun(up: Vector3) -> void:
 		if _sunward.length() < 0.01:
 			_sunward = up.cross(Vector3(0.31, 0.2, 0.93))
 		_sunward = _sunward.normalized()
-		var low := _sunward * cos(LOW_SUN) + up * sin(LOW_SUN)
+		var low := _sunward * cos(here.sun_slope) + up * sin(here.sun_slope)
 		toward = low.slerp(toward, spaceness) if low.dot(toward) > -0.99 else low
 	if toward.is_equal_approx(_sun.global_basis.z):
 		return
@@ -531,14 +585,16 @@ func _build_dust() -> void:
 ## place, and the meteor falls on one (with `for_rocket` false, as it must not
 ## fall on the rocket). Gives Vector3.ZERO if there is none
 ## within `furthest` metres.
-func open_ground(dir: Vector3, radius: float, furthest: float, for_rocket := true) -> Vector3:
+## In the hedge maze the place is also in sight of `seen_from`, if that is given:
+## not in the next passage.
+func open_ground(dir: Vector3, radius: float, furthest: float, for_rocket := true, seen_from := Vector3.ZERO) -> Vector3:
 	var planet: Planet = here.planet
 	var tall := CylinderShape3D.new()
 	tall.radius = radius
 	tall.height = TALLEST
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = tall
-	query.collision_mask = 1
+	query.collision_mask = 1 | 4  # (4: the greenhouse on Mars and what she has built)
 	query.exclude = [planet.get_rid(), rocket.body_rid()] if for_rocket else [planet.get_rid()]
 	var things: Array[Node] = []
 	for thing in get_tree().get_nodes_in_group("interactable"):
@@ -547,16 +603,25 @@ func open_ground(dir: Vector3, radius: float, furthest: float, for_rocket := tru
 	var space_state := get_world_3d().direct_space_state
 	var east := dir.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	var south := dir.cross(east).normalized()
+	var hedges := seen_from != Vector3.ZERO and "maze" in here
 	var away := 0.0
 	while away <= furthest:
 		var around := maxi(1, roundi(TAU * away / 2.5))
 		for k in around:
 			var bearing := k * TAU / around
 			var spot := planet.offset_dir(dir, east, south, Vector2(cos(bearing), sin(bearing)) * away)
-			if _is_open(spot, radius, query, things, space_state, for_rocket):
+			if _is_open(spot, radius, query, things, space_state, for_rocket) and (not hedges or _in_sight(seen_from, spot, space_state)):
 				return spot
 		away += 2.0
 	return Vector3.ZERO
+
+
+## No hedge between two places on the ground.
+func _in_sight(from: Vector3, spot: Vector3, space_state: PhysicsDirectSpaceState3D) -> bool:
+	var planet: Planet = here.planet
+	var up := from.normalized()  # (only asked on the maze planet, which is round)
+	var ray := PhysicsRayQueryParameters3D.create(planet.ground_point(up) + up * 0.8, planet.ground_point(spot) + spot * 0.8, 1, [planet.get_rid()])
+	return space_state.intersect_ray(ray).is_empty()
 
 
 func _is_open(spot: Vector3, radius: float, query: PhysicsShapeQueryParameters3D, things: Array[Node],
@@ -576,5 +641,5 @@ func _is_open(spot: Vector3, radius: float, query: PhysicsShapeQueryParameters3D
 	for place in get_tree().get_nodes_in_group("keep_clear"):
 		if place.can_process() and place.global_position.distance_to(ground) < radius + float(place.get_meta("radius")):
 			return false
-	query.transform = Transform3D(planet.upright_basis(spot, Vector3.UP), ground + spot * (0.4 + TALLEST * 0.5))
+	query.transform = Transform3D(planet.upright_basis(spot, Vector3.UP), ground + planet.up_at(ground) * (0.4 + TALLEST * 0.5))
 	return space_state.intersect_shape(query, 1).is_empty()
