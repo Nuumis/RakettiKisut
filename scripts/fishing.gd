@@ -12,6 +12,9 @@ extends Node3D
 ## FISH in items.gd). `player` and `planet` must be set before this is added.
 
 const Pal := preload("res://scripts/pal.gd")
+const Icon := preload("res://scripts/icon.gd")
+const Ink := preload("res://scripts/ui_ink.gd")
+const Style := preload("res://scripts/ui_style.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
@@ -441,12 +444,13 @@ func _update_line() -> void:
 ## close the line is to letting go.
 class FightMeter extends Control:
 	const WIDTH := 380.0
-	const HIGH := 54.0
+	const HIGH := 62.0
 
 	var _distance := 1.0
 	var _thrashing := false
 	var _strain := -1.0
 	var _holding := false
+	var _hud: Node
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -457,34 +461,41 @@ class FightMeter extends Control:
 		_thrashing = thrashing
 		_strain = strain
 		_holding = holding
-		# Centred, just above the "press □" line.
+		# Centred, just above the "press □" line, wherever that is.
+		if _hud == null:
+			_hud = get_tree().root.find_child("Hud", true, false)
 		var screen := get_tree().root.get_visible_rect().size
-		position = Vector2((screen.x - WIDTH) * 0.5, screen.y - 230.0)
+		position = _hud.free_above(size) if _hud != null else Vector2((screen.x - WIDTH) * 0.5, screen.y - 180.0)
 		visible = true
 		queue_redraw()
 
 	func _draw() -> void:
-		var panel := Rect2(Vector2.ZERO, Vector2(WIDTH, HIGH))
-		draw_rect(panel.grow(4.0), Pal.COFFEE)
-		draw_rect(panel, Pal.LEMON)
-		var left := 34.0
-		var right := WIDTH - 34.0
+		var item := get_canvas_item()
+		var edge := Ink.outline(Vector2(WIDTH, HIGH), 10.0, 5, 1.4)
+		Ink.shadow(item, edge, Vector2(2.0, 5.0))
+		Ink.cut_out(item, edge, Vector2.ZERO, Style.PAPER, Style.PAPER_DEEP, 12.0)
+		Ink.ink(item, edge, Vector2.ZERO, 2.4, Style.INK, 5)
+		var left := 58.0
+		var right := WIDTH - 40.0
 		var y := HIGH * 0.5
 		# The water, then the line from rod (left) to float (right).
-		draw_rect(Rect2(Vector2(right - 60.0, y - 10.0), Vector2(78.0, 20.0)), Color(Pal.WATER[0], 0.6))
-		draw_line(Vector2(left, y), Vector2(right, y), Pal.COFFEE, 3.0)
-		draw_circle(Vector2(left, y), 9.0, Pal.WOOD[0])
-		draw_circle(Vector2(right, y), 8.0, Pal.SCARLET)
+		var water := Ink.by_hand(Ink.egg(Vector2(right - 12.0, y), Vector2(44.0, 18.0)), 1.6, 3)
+		Ink.cut_out(item, water, Vector2.ZERO, Color(Pal.WATER[0], 0.75), Color(Pal.WATER[0].darkened(0.2), 0.8), 8.0)
+		Icon.paint(self, "rod", Rect2(10.0, y - 22.0, 44.0, 44.0))
+		Ink.stroke(item, PackedVector2Array([Vector2(left - 6.0, y), Vector2(right, y)]), 3.0)
+		var bob := Ink.egg(Vector2(right + 4.0, y), Vector2(7.5, 9.0))
+		draw_colored_polygon(bob, Style.CHOSEN)
+		Ink.ink(item, bob, Vector2.ZERO, 2.2)
 		# The fish, coloured by what to do now.
-		var colour := Pal.SCARLET if _thrashing else Color("4caf6a")
-		var x := lerpf(left + 16.0, right - 4.0, _distance)
-		var wiggle := sin(Time.get_ticks_msec() * 0.04) * (6.0 if _thrashing else 1.5)
-		draw_circle(Vector2(x, y + wiggle), 15.0, Pal.COFFEE)
-		draw_circle(Vector2(x, y + wiggle), 12.0, colour)
-		draw_colored_polygon(PackedVector2Array([Vector2(x + 10.0, y + wiggle), Vector2(x + 22.0, y - 9.0 + wiggle),
-				Vector2(x + 22.0, y + 9.0 + wiggle)]), colour)
+		var paint := Style.CHOSEN if _thrashing else Pal.WILLOW
+		var at := Vector2(lerpf(left + 16.0, right - 10.0, _distance), y + sin(Time.get_ticks_msec() * 0.04) * (6.0 if _thrashing else 1.5))
+		var tail := PackedVector2Array([at + Vector2(13.0, 0.0), at + Vector2(28.0, -11.0), at + Vector2(25.0, 0.0), at + Vector2(28.0, 11.0)])
+		draw_colored_polygon(tail, paint.darkened(0.1))
+		Ink.ink(item, tail, Vector2.ZERO, 2.4)
+		var body := Ink.egg(at, Vector2(19.0, 13.0))
+		Ink.cut_out(item, body, Vector2.ZERO, paint, paint.darkened(0.18), 6.0)
+		Ink.ink(item, body, Vector2.ZERO, 2.6)
+		draw_circle(at + Vector2(-9.0, -2.5), 3.4, Style.INK, true, -1.0, true)
 		# How close a rare fish is to wiggling free.
-		if _strain >= 0.0:
-			var bar := Rect2(Vector2(left, HIGH - 9.0), Vector2((right - left), 5.0))
-			draw_rect(bar, Color(Pal.COFFEE, 0.25))
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_strain, 0.0, 1.0), bar.size.y)), Pal.SCARLET)
+		if _strain > 0.03:
+			Ink.stroke(item, PackedVector2Array([Vector2(left, HIGH - 9.0), Vector2(lerpf(left + 6.0, right, clampf(_strain, 0.0, 1.0)), HIGH - 9.0)]), 6.0, Style.CHOSEN, 7)

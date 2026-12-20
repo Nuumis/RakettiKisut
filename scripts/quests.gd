@@ -14,7 +14,9 @@ extends Node3D
 ##
 ## Where she is in the story is one number, Game.extra["story"] (see STEP).
 ## Each story cat shows "!" when it has something new to say and "?" while it
-## waits for something. world.gd makes this part, sets `world` and adds it.
+## waits for something, and a sign always shows the way to whatever comes next
+## (pointer.gd): this is the first story, and she is still learning how to play.
+## world.gd makes this part, sets `world` and adds it.
 ## The rocket itself is in rocket.gd; this only decides what it is ready for.
 
 const Pal := preload("res://scripts/pal.gd")
@@ -47,6 +49,7 @@ var _hud_node: Node  # found once, as looking through four planets takes time
 
 
 func _ready() -> void:
+	add_to_group("pointed_at")
 	_mirri = _cat("Mirri", world.village(MIRRI_AT), {"fur": Pal.GINGER, "belly": Pal.CREAM, "socks": Pal.WHITE}, _talk_mirri)
 	_nopo = _cat("Nöpö", world.village(NOPO_AT), {"fur": Pal.GREY, "belly": Pal.WHITE, "ears": Pal.DARK}, _talk_nopo)
 	_unikki = _cat("Unikki", world.night(UNIKKI_AT), {"fur": Pal.DARK, "belly": Pal.CREAM, "eyes_shine": true}, _talk_unikki)
@@ -324,7 +327,69 @@ func _rocket_missing() -> Array:
 	return words
 
 
-# ------------------------------------------------------------ markers and the task list
+# ------------------------------------------------------------ the way, the markers and the task list
+
+## The sign to what comes next in the story, all the time until she flies.
+func pointer_info() -> Dictionary:
+	var girl: Node3D = world.player
+	if _rocket.in_flight() or girl.riding or girl.indoors or girl.fishing.is_active():
+		return {}
+	match step():
+		STEP.START, STEP.ENGINE, STEP.FLY:
+			return _to_rocket()
+		STEP.MEET_MIRRI:
+			return _sign(_mirri.global_position, "Mirri")
+		STEP.FISH:
+			if Game.fish_total() >= FISH_WANTED:
+				return _sign(_mirri.global_position, "Mirri")
+			if Game.best_rod() == "":
+				return _sign(world.planet.ground_point(world.village(world.GOODS_AT)), "Tavarakauppa", 4.0)
+			return _sign(world.planet.ground_point(world.planet.pond_dir), "Lampi", 1.5, world.planet.pond_radius + 4.0)
+		STEP.MEET_UNIKKI:
+			return _sign(_unikki.global_position, "Unikki")
+		STEP.METEOR:
+			if Game.has("magic_stone"):
+				return _to_rocket()
+			if not Game.has("blaster"):
+				return _sign(_unikki.global_position, "Unikki")
+			# Near the meteor and near the stone there is a sign of their own (meteor.gd).
+			var meteor: Node3D = world.get_node_or_null("Meteor")
+			if meteor != null and not _part_fitted("stone") and meteor.pointer_info().is_empty():
+				return _sign(world.planet.ground_point(world.night(Vector2.ZERO)), "Yökylä", 4.0, 20.0)
+			if _part_fitted("stone"):
+				return _to_rocket()
+	return {}
+
+
+func _to_rocket() -> Dictionary:
+	if not _rocket.pointer_info().is_empty():
+		return {}  # it shows its own
+	var info := _sign(_rocket.global_position, "Raketti", 6.5, 10.0)
+	if info.get("text", "") == "Raketti":
+		info["color"] = Pal.SCARLET
+		info["rocket"] = true
+	return info
+
+
+## A sign this high above a place, or above the train if that is the quicker way
+## there. There is none when she is nearer than `until`, in metres.
+func _sign(at: Vector3, text: String, high := 2.1, until := 6.0) -> Dictionary:
+	var here: Vector3 = world.player.global_position.normalized()
+	var left: float = world.planet.arc(here, at.normalized())
+	for station in [world.village(world.STATION_AT), world.night(world.STATION_AT)]:
+		var walk: float = world.planet.arc(here, station)
+		if walk < left * 0.5 and left > 60.0:
+			if walk < 9.0:
+				return {}  # the train is coming
+			at = world.planet.ground_point(station)
+			text = "Juna"
+			high = 4.5
+			left = walk
+	if left < until:
+		return {}
+	return {"point": at + at.normalized() * high, "text": text, "color": Pal.YELLOW[0], "on_ground": true}
+
+
 
 func _refresh() -> void:
 	var s := step()

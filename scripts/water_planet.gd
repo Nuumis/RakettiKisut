@@ -44,7 +44,6 @@ var _time := 0.0
 
 func _init() -> void:
 	title = "Vesiplaneetta"
-	sign_color = SEA[0]
 	no_landing_here = "Täällä on vain merta! Lennetään saarelle."
 	house_at = Vector2(-5.5, -5.5)
 	house_faces = Vector2(1.5, 6.0)

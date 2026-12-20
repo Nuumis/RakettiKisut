@@ -11,6 +11,8 @@ extends Node3D
 ## player.gd makes this and asks lift() for her speed up or down on every step.
 
 const Pal := preload("res://scripts/pal.gd")
+const Style := preload("res://scripts/ui_style.gd")
+const Ink := preload("res://scripts/ui_ink.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Planet := preload("res://scripts/planet.gd")
@@ -72,6 +74,9 @@ func call_here() -> void:
 		Sfx.play("nope")
 		Game.toast.emit(only_outside)
 		return
+	if not works_here() and not Game.is_wearing(item):
+		Sfx.play("nope")
+		return
 	if player.riding:
 		Sfx.play("nope")
 		Game.toast.emit("Nouse ensin pois kyydistä!")
@@ -106,7 +111,13 @@ func _fly_in(delta: float) -> void:
 
 
 func worn() -> bool:
-	return Game.is_wearing(item) and not player.indoors
+	return Game.is_wearing(item) and not player.indoors and works_here()
+
+
+## On the climbing planet the jetpack is only a thing on her back.
+func works_here() -> bool:
+	var world: Node = player.get_parent().get("here")
+	return world == null or world.jetpack_works
 
 
 func tank() -> float:
@@ -206,7 +217,13 @@ class Gauge extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(-4.0, -4.0, 26.0, 128.0), Pal.COFFEE)
-		draw_rect(Rect2(0.0, 0.0, 18.0, 120.0), Color(Pal.LEMON, 0.9))
-		var high := 120.0 * clampf(part, 0.0, 1.0)
-		draw_rect(Rect2(0.0, 120.0 - high, 18.0, high), Color("f7a83c") if part > 0.3 else Pal.SCARLET)
+		# A little glass of paper that is filled with paint.
+		var item := get_canvas_item()
+		var glass := Ink.outline(Vector2(22.0, 120.0), 9.0, 6, 1.1)
+		Ink.shadow(item, glass, Vector2(2.0, 4.0))
+		Ink.cut_out(item, glass, Vector2.ZERO, Style.PAPER, Style.PAPER_DEEP, 6.0)
+		var high := 112.0 * clampf(part, 0.0, 1.0)
+		if high > 5.0:
+			var paint := Pal.GOLD if part > 0.3 else Style.CHOSEN
+			Ink.cut_out(item, Ink.outline(Vector2(14.0, high), minf(6.0, high * 0.4), 3, 0.6), Vector2(4.0, 116.0 - high), paint, paint.darkened(0.18), 5.0)
+		Ink.ink(item, glass, Vector2.ZERO, 2.4, Style.INK, 6)

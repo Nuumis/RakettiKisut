@@ -21,11 +21,13 @@ const PITCH := {
 
 ## Messages that are shown without reading them aloud: some come too often to be
 ## nice to hear, and the countdown of the rocket is better without words.
-const QUIET: Array[String] = ["Sait kalan:", "Kolme...", "Kaksi...", "Yksi...", "Lähtö!", "Pehmeä lasku!", "Valojen väri:", "Olet perillä!", "DING DONG!", "Aikasi oli",
+const QUIET: Array[String] = ["Sait kalan:", "Kolme...", "Kaksi...", "Yksi...", "Lähtö!", "Pehmeä lasku!", "Valojen väri:", "Olet perillä!", "Aikasi oli",
 	"Reuna on liian", "Tähän ei voi rakentaa"]
 
 ## Lines that somebody has said without a recording (for the self-test): "who: words".
 static var silent := {}
+## Every recording heard so far, by its path. A browser keeps each copy it is given for good, so there is only one.
+static var _loaded: Dictionary[String, AudioStream] = {}
 
 static var _count_at_end: RegEx
 static var _number: RegEx
@@ -46,7 +48,9 @@ static func find(who: String, line: String) -> AudioStream:
 	for name in [file_name(words), file_name(_number.sub(words, "x", true))]:
 		var path: String = FOLDER + file_name(who) + "/" + name + ".mp3"
 		if ResourceLoader.exists(path):
-			return load(path) as AudioStream
+			if not _loaded.has(path):
+				_loaded[path] = load(path) as AudioStream
+			return _loaded[path]
 	silent["%s: %s" % [who, line]] = true
 	return null
 

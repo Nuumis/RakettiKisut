@@ -17,6 +17,15 @@ const MAX_DISTANCE := 9.0
 const MIN_ROCKET_DISTANCE := 8.0
 const MAX_ROCKET_DISTANCE := 24.0
 const FOV := 62.0
+## While she takes aim (aiming.gd): how wide the view is, how high her eye is above
+## her feet, and how much more slowly the view turns, also over something to shoot at.
+const AIM_FOV := 44.0
+const EYE := 0.86
+const AIM_LOOK := 0.5
+const STICKY := 0.6
+## The camera turns by itself at most this far so that what she pointed at stays
+## in the middle when it comes to her eye, or goes back.
+const AIM_TURN := deg_to_rad(24.0)
 
 var target: Node3D
 var camera: Camera3D
@@ -49,6 +58,15 @@ var rush := 0.0
 var _eye_on := Vector3.ZERO
 ## How long since she last turned the view herself, in seconds, on the ground.
 var _look_rest := 0.0
+## How far the camera has come to her eye: 0 to 1 (aiming.gd).
+var aim := 0.0
+## True while what she could shoot at is in the middle of the picture.
+var sticky := false
+var _over := 0.0     # how far it is over her shoulder now
+var _turn := Vector2.ZERO  # what is left to turn so that the same thing stays in the middle
+var _turn_for := 1.0       # how much of the way to her eye, or back, is left
+var _shake := 0.0
+var _shake_speed := 0.0
 
 
 func _ready() -> void:
@@ -82,6 +100,7 @@ func snap_to(node: Node3D) -> void:
 	global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position + up * 0.95)
 	_tilt.rotation.x = pitch
 	_glide = Vector3.ZERO
+	_turn = Vector2.ZERO
 	_arm.spring_length = distance
 
 
@@ -101,11 +120,12 @@ func follow(delta: float) -> void:
 	var look := Controls.take_look(delta)
 	var zoom := Controls.take_zoom()
 	_look_rest = _look_rest + delta if look.length() < 0.0005 else 0.0
+	look *= lerpf(1.0, AIM_LOOK * (STICKY if sticky else 1.0), aim)
 	if not Game.input_blocked():
 		frame = frame.rotated(up, -look.x)
 		# With the toy blaster in her hand she can look much further up, to aim at the sky.
 		var highest := maxf(AIM_PITCH if Game.holding_tool() else MAX_PITCH, minf(pitch, AIM_PITCH))
-		if target.get("boat") != null or target.get("swimming") or by_water:
+		if aim < 0.5 and (target.get("boat") != null or target.get("swimming") or by_water):
 			# Any lower and the camera would be under water. It eases up to there.
 			highest = maxf(WATER_PITCH, pitch - 1.5 * delta)
 		pitch = clampf(pitch - look.y, MIN_PITCH, highest)
@@ -117,21 +137,79 @@ func follow(delta: float) -> void:
 		var jetpack = target.get("jetpack")
 		if jetpack != null and maxf(jetpack.height, target.wings.height) > 3.0 and _hands_off > 0.6 and pitch > FLYING_PITCH:
 			pitch = move_toward(pitch, FLYING_PITCH, 0.45 * delta)
-		if zoom != 0:
+		if zoom != 0 and aim <= 0.0:
 			set_distance(distance - zoom * 0.6)
 	var pace: Vector3 = target.get("velocity")
 	var fast := smoothstep(6.0, 14.0, pace.length()) if not target.get("riding") else rush
 	_settle(delta, distance, FOV + 9.0 * fast)
+	if aim > 0.0:
+		_arm.spring_length = lerpf(distance, 0.0, aim)
+		camera.fov = lerpf(FOV, AIM_FOV, aim)
+	camera.near = lerpf(0.15, 0.06, aim)
 	if _ghost.is_valid() and _glide.length() < 0.3:
 		_arm.remove_excluded_object(_ghost)
 		_ghost = RID()
-	global_transform = Transform3D(frame, _softly(delta, up) + up * 0.95 + _glide)
-	_tilt.rotation.x = pitch
+	var at := _softly(delta, up).lerp(target.global_position, aim * 0.8)
+	global_transform = Transform3D(frame, at + up * lerpf(0.95, EYE, aim) + _glide * (1.0 - aim))
+	_recoil(delta)
+	_tilt.rotation.x = pitch + _shake
 	# With the blaster in her hand the camera looks over her right shoulder, so
 	# she is not in the way of the aiming dot.
 	# Not at home: the walls there are too near.
-	var aside := SHOULDER if Game.holding_tool() and not target.get("indoors") else 0.0
-	_tilt.position.x = move_toward(_tilt.position.x, aside, delta * 2.5)
+	_over = move_toward(_over, SHOULDER if Game.holding_tool() and not target.get("indoors") else 0.0, delta * 2.5)
+	_tilt.position.x = _over * (1.0 - aim)
+
+
+# ------------------------------------------------------------ taking aim
+
+## How far the camera has come to her eye (0 to 1): aiming.gd says so at every step.
+func set_aim(part: float) -> void:
+	if part == aim:
+		return
+	# What she pointed at stays in the middle: the view turns a little on the way.
+	var left := absf((1.0 if part > aim else 0.0) - aim)
+	var step := _turn * clampf(absf(part - aim) / maxf(left, 0.001), 0.0, 1.0)
+	_turn -= step
+	global_basis = global_basis.rotated(global_basis.y.normalized(), step.x).orthonormalized()
+	pitch = clampf(pitch + step.y, MIN_PITCH, AIM_PITCH)
+	if part == 0.0:
+		_arm.spring_length = distance
+		camera.near = 0.15
+	aim = part
+
+
+## She starts to take aim at the place `point`: it will be in the middle when the
+## camera is at her eye.
+func begin_aim(point: Vector3) -> void:
+	var up := Planet.up(target.global_position)
+	_turn_to(point - target.global_position - up * EYE, up, 0.0)
+
+
+## ...and the other way, when it goes back behind her shoulder.
+func end_aim(point: Vector3) -> void:
+	var up := Planet.up(target.global_position)
+	_turn_to(point - target.global_position - up * 0.95, up, _over)
+
+
+func _turn_to(way: Vector3, up: Vector3, aside: float) -> void:
+	var flat := way - up * way.dot(up)
+	if flat.length() < 1.0:
+		_turn = Vector2.ZERO
+		return
+	# From over her shoulder the same thing is further to the left.
+	var yaw := forward(up).signed_angle_to(flat, up) + asin(clampf(aside / flat.length(), -0.9, 0.9))
+	var slope := atan2(way.dot(up), flat.length()) - pitch
+	_turn = Vector2(clampf(yaw, -AIM_TURN, AIM_TURN), clampf(slope, -AIM_TURN, AIM_TURN))
+
+
+## The kick of a shot: the view jumps up by about `degrees` and comes back by itself.
+func shake(degrees: float) -> void:
+	_shake_speed += deg_to_rad(degrees) * 42.0
+
+
+func _recoil(delta: float) -> void:
+	_shake_speed += (-420.0 * _shake - 34.0 * _shake_speed) * delta
+	_shake += _shake_speed * delta
 
 
 ## The place to look at: hers, but a moment late, so that her jumps, dashes and
@@ -173,6 +251,7 @@ func take_off(body: RID, centre: Vector3) -> void:
 	global_basis = global_basis.rotated(global_basis.x.normalized(), pitch).orthonormalized()
 	_tilt.rotation.x = 0.0
 	_tilt.position.x = 0.0
+	_over = 0.0
 	_was_up = Planet.up(centre)
 
 
@@ -274,7 +353,7 @@ func let_through(body: RID, on: bool) -> void:
 ## Turns the view gently until it looks along `ahead`, unless she has just
 ## turned it herself or drives toward the camera. `strength` is 1 at full speed.
 func swing_behind(ahead: Vector3, delta: float, strength: float) -> void:
-	if _look_rest < 0.8 or strength < 0.05:
+	if _look_rest < 0.8 or strength < 0.05 or aim > 0.0:
 		return
 	var up := global_basis.y.normalized()
 	var turn := forward(up).signed_angle_to(ahead, up)

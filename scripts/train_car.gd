@@ -44,9 +44,9 @@ const PLANKS := [Color("b5835a"), Color("875a3c")]
 
 ## ENGINE or WAGON.
 var kind := ENGINE
-## The main colour, and the driver's fur and belly.
+## The main colour, and who drives it (one of KEEPERS in cat_cast.gd).
 var paint: Array = Pal.RED
-var driver_coat := [Pal.GREY, Pal.WHITE]
+var driver_kind := "train"
 ## Who the engine's driver (a cat) watches when they come near: the girl.
 var watch: Node3D
 ## Wagon only: the spot on the bench where she sits. Its -Z is the way she faces.
@@ -150,9 +150,15 @@ func _build_engine() -> void:
 	Build.cylinder(_body, 0.07, 0.07, 0.03, Mat.glow(Pal.GOLD), Vector3(0.0, 1.55, -1.26), lengthways, 10)
 	_add_lamp(Vector3(0.0, 1.6, -1.9), 6.0)
 
-	# The driver's cab at the back: red walls, a pale band, four posts and a roof.
-	Build.box(_body, Vector3(1.2, 0.74, 0.96), red, Vector3(0.0, 1.005, 0.8))
-	Build.box(_body, Vector3(1.23, 0.08, 0.99), cream, Vector3(0.0, 1.34, 0.8))
+	# The driver's cab at the back: a floor, four red walls with a pale rim round
+	# them, four posts and a roof. It is open inside, and there the driver sits.
+	Build.box(_body, Vector3(1.2, 0.295, 0.96), red, Vector3(0.0, 0.7825, 0.8))
+	Build.box(_body, Vector3(1.06, 0.02, 0.82), Mat.pair(PLANKS), Vector3(0.0, 0.925, 0.8))
+	for side: float in [-1.0, 1.0]:
+		Build.box(_body, Vector3(0.07, 0.445, 0.96), red, Vector3(0.565 * side, 1.1525, 0.8))
+		Build.box(_body, Vector3(1.06, 0.445, 0.07), red, Vector3(0.0, 1.1525, 0.8 + 0.445 * side))
+		Build.box(_body, Vector3(0.11, 0.08, 0.99), cream, Vector3(0.56 * side, 1.34, 0.8))
+		Build.box(_body, Vector3(1.01, 0.08, 0.11), cream, Vector3(0.0, 1.34, 0.8 + 0.44 * side))
 	for x: float in [-0.56, 0.56]:
 		for z: float in [0.36, 1.24]:
 			Build.box(_body, Vector3(0.08, 0.52, 0.08), dark, Vector3(x, 1.63, z))
@@ -161,10 +167,9 @@ func _build_engine() -> void:
 
 	# The driver: a cat, who turns to look at her when she is near.
 	var driver := Cat.new()
-	driver.fur = driver_coat[0]
-	driver.belly = driver_coat[1]
+	driver.kind = driver_kind
 	driver.look_target = watch
-	driver.position = Vector3(0.0, 0.93, 0.8)
+	driver.position = Vector3(0.0, 0.935, 0.86)
 	_body.add_child(driver)
 	Build.no_shadows(driver)  # it sits in the shade of the cab roof anyway
 

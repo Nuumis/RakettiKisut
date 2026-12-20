@@ -16,12 +16,17 @@ extends Node3D
 ## Where she is in a story is one number, saved in Game.extra under `key`. Each
 ## planet makes its own quest, sets `world` and adds it to itself; quests.gd
 ## asks for tasks() to fill the list in the corner of the screen.
+##
+## On the first planet signs show the way all the time. Here she may look around
+## and find things herself: a sign comes to help only when nothing has moved on
+## for PATIENCE seconds, and it goes away again when something does.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
 const StoryCat := preload("res://scripts/story_cat.gd")
+const PATIENCE := 75.0
 
 ## Set by the planet before this is added to it.
 var world
@@ -29,16 +34,52 @@ var world
 var key := ""
 
 var _hud_node: Node
+var _searched := 0.0  # for how long she has looked for the next thing, in seconds
+var _found := ""  # how far she was when that began
 
 
 func _enter_tree() -> void:
+	add_to_group("pointed_at")
 	if not Game.changed.is_connected(refresh):
 		Game.changed.connect(refresh)
+	if not Game.changed.is_connected(_notice):
+		Game.changed.connect(_notice)
 
 
 func _exit_tree() -> void:
 	if Game.changed.is_connected(refresh):
 		Game.changed.disconnect(refresh)
+	if Game.changed.is_connected(_notice):
+		Game.changed.disconnect(_notice)
+
+
+## Something may have moved on: then she gets all the time again.
+func _notice() -> void:
+	if not can_process():
+		return
+	var now := "%d %s" % [step(), tasks()]
+	if now != _found:
+		_found = now
+		_searched = 0.0
+
+
+## Where the next thing is, for the sign that helps (see pointer.gd), or {} for nothing.
+func way() -> Dictionary:
+	return {}
+
+
+## Asked by pointer.gd in every picture in which there may be signs.
+func pointer_info() -> Dictionary:
+	var info := way()
+	if info.is_empty():
+		return {}
+	_searched += get_process_delta_time()
+	return info if _searched >= PATIENCE else {}
+
+
+## Somebody has just told her to follow the arrow: then it comes at once.
+func show_way() -> void:
+	_searched = PATIENCE
 
 
 func step() -> int:

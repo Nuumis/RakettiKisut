@@ -1,6 +1,7 @@
 extends Node
 ## Little signs that show where something important is: the meteor, the magic
-## stone, the rocket she left somewhere, and the planets while she is flying.
+## stone, the rocket she left somewhere. While she flies there are none: the
+## planets are easy to see as they are.
 ## If the thing is in view, its name floats above it. If it is not, an arrow at
 ## the edge of the screen shows which way to turn.
 ##
@@ -16,6 +17,8 @@ extends Node
 ## space.gd makes this and sets `space`.
 
 const Pal := preload("res://scripts/pal.gd")
+const Style := preload("res://scripts/ui_style.gd")
+const Ink := preload("res://scripts/ui_ink.gd")
 
 ## Further than this round the planet the sign shows the way to walk.
 const ROUND_THE_BEND := 24.0
@@ -36,8 +39,8 @@ func _ready() -> void:
 class Signs extends Control:
 	const Planet := preload("res://scripts/planet.gd")
 	## The size of the arrows, and of the letters under them.
-	const ARROW := 0.6
-	const LETTERS := 18
+	const ARROW := 0.75
+	const LETTERS := 23
 	var space
 	var _shown: Array[Dictionary] = []
 	## Where names have already been written in this picture, so that no name covers another.
@@ -51,7 +54,7 @@ class Signs extends Control:
 	func _process(delta: float) -> void:
 		_time += delta
 		_shown.clear()
-		if not Game.ui_open:
+		if not Game.ui_open and not space.rocket.in_flight():
 			_gather()
 		size = get_tree().root.get_visible_rect().size
 		queue_redraw()
@@ -70,20 +73,6 @@ class Signs extends Control:
 			var info: Dictionary = thing.pointer_info()
 			if not info.is_empty():
 				_add(info, girl, camera, small, whole)
-		if space.rocket.in_flight():
-			# While flying, every planet: the one she came from and the ones ahead.
-			for land in space.lands:
-				if land != space.here or space.spaceness > 0.9:
-					var away: float = maxf(0.0, girl.distance_to(land.position) - land.planet.ground_radius)
-					# The sign hangs over the top of the planet as the camera sees it,
-					# or shows the way round if the planet she is at hides it.
-					var point: Vector3 = land.position
-					if land != space.here:
-						point = space.way_to(land)
-					if point == land.position:
-						point += camera.global_basis.y * (land.planet.ground_radius + 5.0)
-					_add({"point": point, "text": "%s  %d m" % [land.title, roundi(away / 5.0) * 5],
-							"color": land.sign_color}, girl, camera, small, whole)
 
 	func _add(info: Dictionary, girl: Vector3, camera: Camera3D, small: Vector2, whole: Vector2) -> void:
 		var point: Vector3 = info["point"]
@@ -113,14 +102,13 @@ class Signs extends Control:
 				return
 		var way := Vector2(seen.x, -seen.y)
 		way = way.normalized() if way.length() > 0.001 else Vector2.RIGHT
-		if not space.rocket.in_flight():
-			# On foot she cannot look over her head and down behind her, so the
-			# arrow says "turn round" until she faces the right way.
-			var flat := point - camera.global_position
-			flat -= up * flat.dot(up)
-			var turn: float = space.rig.forward(up).signed_angle_to(flat, up)
-			if absf(turn) > 0.6:
-				way = Vector2(-signf(turn), 0.0)
+		# She cannot look over her head and down behind her, so the arrow says
+		# "turn round" until she faces the right way.
+		var flat := point - camera.global_position
+		flat -= up * flat.dot(up)
+		var turn: float = space.rig.forward(up).signed_angle_to(flat, up)
+		if absf(turn) > 0.6:
+			way = Vector2(-signf(turn), 0.0)
 		entry["way"] = way
 		entry["at"] = middle + Vector2(way.x * whole.x * 0.4, way.y * whole.y * 0.24)
 		_shown.append(entry)
@@ -157,9 +145,15 @@ class Signs extends Control:
 			_arrow(at, way, entry["color"])
 
 	func _arrow(at: Vector2, way: Vector2, color: Color) -> void:
-		# Long and narrow with a notch at the back, so it is clear which way it points.
-		_shape(at, way, ARROW, [Vector2(0.0, 29.0), Vector2(20.0, -21.0), Vector2(0.0, -10.0), Vector2(-20.0, -21.0)], Pal.COFFEE)
-		_shape(at, way, ARROW, [Vector2(0.0, 19.0), Vector2(12.0, -13.0), Vector2(0.0, -5.0), Vector2(-12.0, -13.0)], color)
+		# Cut out of paper, long and narrow with a notch at the back, so it is clear which way it points.
+		var side := way.orthogonal()
+		var edge := PackedVector2Array()
+		for corner: Vector2 in [Vector2(0.0, 25.0), Vector2(17.0, -17.0), Vector2(0.0, -8.0), Vector2(-17.0, -17.0)]:
+			edge.append(at + (side * corner.x + way * corner.y) * ARROW)
+		var item := get_canvas_item()
+		Ink.shadow(item, edge, Vector2(1.5, 3.0))
+		draw_colored_polygon(edge, color)
+		Ink.ink(item, edge, Vector2.ZERO, 3.4, Style.INK, 4)
 
 	## A little red rocket with its nose toward the real one.
 	func _little_rocket(at: Vector2, way: Vector2) -> void:
@@ -184,17 +178,21 @@ class Signs extends Control:
 			points.append(at + (side * corner.x + way * corner.y) * scaled)
 		draw_colored_polygon(points, color)
 
+	## Its name, on a little tag of paper.
 	func _words(text: String, centre: Vector2) -> void:
-		var font := get_theme_default_font()
+		var font := Style.font_names()
 		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x
+		var tag := Rect2(centre - Vector2(wide * 0.5 + 10.0, 15.0), Vector2(wide + 20.0, 31.0))
 		# Keep the whole name on the screen.
-		var x := clampf(centre.x - wide * 0.5, 12.0, size.x - wide - 12.0)
-		var at := Vector2(x, centre.y + 6.0)
-		for i in 10:  # (there are many planets in the sky)
-			var mine := Rect2(at - Vector2(4.0, 18.0), Vector2(wide + 8.0, 25.0))
-			if not _taken.any(func(other: Rect2) -> bool: return other.intersects(mine)):
+		tag.position.x = clampf(tag.position.x, 12.0, size.x - tag.size.x - 12.0)
+		for i in 4:
+			if not _taken.any(func(other: Rect2) -> bool: return other.intersects(tag)):
 				break
-			at.y += 26.0
-		_taken.append(Rect2(at - Vector2(4.0, 18.0), Vector2(wide + 8.0, 25.0)))
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS, 7, Pal.LEMON)
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS, Pal.COFFEE)
+			tag.position.y += 34.0
+		_taken.append(tag)
+		var item := get_canvas_item()
+		var edge := Ink.outline(tag.size, 6.0, text.length() + 2, 1.1)
+		Ink.shadow(item, edge, tag.position + Vector2(1.5, 3.0))
+		Ink.cut_out(item, edge, tag.position, Style.PAPER, Style.PAPER.lerp(Style.PAPER_DEEP, 0.7), 7.0)
+		Ink.ink(item, edge, tag.position, 1.9, Style.INK, text.length())
+		draw_string(font, tag.position + Vector2(10.0, 23.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS, Style.INK)

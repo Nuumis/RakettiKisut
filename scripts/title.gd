@@ -1,50 +1,55 @@
 extends Control
-## The start screen. First the intro: the view comes down from the stars to a
-## little planet (intro.gd) and the name of the game pops up, letter by letter.
-## Any button goes on to the six save slots. Choosing a slot starts the game
-## there (an empty slot starts a new game). Each slot can also be emptied,
-## after an "are you sure" question. Under them is the button for two players:
-## it starts a second copy of the game on the other screen (twin.gd).
+## The start screen. First the intro: the starry window of the logo (logo.gd)
+## shrinks into its place, and behind it she walks on a little planet while her
+## rocket flies by her side (intro.gd). It is drawn in the look she has chosen
+## for the game. Any button goes on to the six save slots. Each is a card with the name of the
+## game and a picture of her as she is there (portrait.gd). Choosing one starts
+## the game; an empty one starts a new game, which first gets a name
+## (name_board.gd). A game can also get another name, or be emptied after an
+## "are you sure" question. Under the cards is the button for two players: it
+## starts a second copy of the game on the other screen (twin.gd).
 ##
 ## main.gd shows this before building the world, and listens for `chosen`.
 
-signal chosen(slot: int)
+## Play in this slot: an empty one becomes a new game called `named`.
+signal chosen(slot: int, named: String)
 
-const Pal := preload("res://scripts/pal.gd")
-const Hud := preload("res://scripts/hud.gd")
+const Style := preload("res://scripts/ui_style.gd")
 const Intro := preload("res://scripts/intro.gd")
+const Logo := preload("res://scripts/logo.gd")
+const Looks := preload("res://scripts/looks.gd")
+const Portrait := preload("res://scripts/portrait.gd")
+const NameBoard := preload("res://scripts/name_board.gd")
 
-const NAME := "RakettiKisut"
-const LETTER_SIZE := 112
-## When the letters begin to pop up, how far apart they come, and when the
-## "press a button" line is shown. In seconds.
-const LETTERS_FROM := 1.7
-const LETTER_EVERY := 0.11
-const ASK_AT := 3.6
+## The "press a button" line is shown this long after the logo is there, in seconds.
+const ASK_AFTER := 0.4
 ## How long she must leave the buttons alone before the slots can be pressed,
 ## and how long they wait for that at most.
 const QUIET := 0.6
 const LONGEST_WAIT := 3.0
-## How high each row of the list is.
-const ROW := 60.0
-## The picture has about this many rows of big pixels, as in main.gd.
-const TARGET_ROWS := 400
+## How big the card of a save is, and how high the picture of her on it.
+const CARD := Vector2(188.0, 356.0)
+const PICTURE := 236.0
 
 ## Set to true to skip the intro and show the save slots at once (for tests).
 var straight_to_slots := false
 
 var _intro: Intro
-var _picture: TextureRect
-var _banner: Control       # the name of the game
-var _letters: Array[Label] = []
-var _motto: Label
-var _ask: Label
-var _slots_box: PanelContainer
-var _slots: VBoxContainer
-var _loading: Label
+var _looks: Looks
+var _logo: Logo
+var _ask: Control
+var _slots_box: VBoxContainer
+## One for each slot: {"play", "left", "right": its buttons, "name", "coins",
+## "when": what it says, "portrait": her picture (portrait.gd) or null...}.
+var cards: Array[Dictionary] = []
+var _marked := -1  # the card she is on
+var _players: HBoxContainer
+var _board: NameBoard  # open while a game gets its name, otherwise null
+var _board_place: CenterContainer
+var _naming := -1  # the slot that gets it
+var _loading: Control
 var _sure := -1  # the slot she has been asked about: is it to be emptied?
-var _time := 0.0
-var _popped := 0
+var _waited := 0.0  # since the logo was ready
 var _choosing := false
 ## The slots can be pressed only once she has let the buttons be for a moment:
 ## a child taps many times to get past the intro.
@@ -55,162 +60,78 @@ var _shown_for := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	theme = Hud._make_theme()
+	theme = Style.theme()
 	_build_picture()
-	_build_name()
-	_ask = _line("Paina mitä tahansa nappia", 30)
-	_ask.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_ask.offset_top = -84.0
-	_ask.offset_bottom = -34.0
-	_ask.visible = false
+	_logo = Logo.new()
+	add_child(_logo)
+	_ask = _note("Paina mitä tahansa nappia", Control.PRESET_CENTER_BOTTOM, 30.0)
 	_build_slots()
-	_loading = _line("Ladataan…", 44)
-	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_loading.visible = false
-	get_tree().root.size_changed.connect(_fit)
-	_fit()
+	_board_place = CenterContainer.new()
+	_board_place.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_board_place.offset_top = 150.0
+	_board_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_board_place)
+	_loading = _note("Ladataan…", Control.PRESET_CENTER, 0.0)
+	get_tree().root.size_changed.connect(_looks.fit)
 	Twin.changed.connect(_on_friend_changed)
 	if straight_to_slots:
-		_time = ASK_AT
 		_show_slots()
+		_logo.aside(true)
+		_intro.rise(true)
 		_quiet = QUIET
 
 
-func _line(text: String, letters: int) -> Label:
-	var line := Label.new()
-	line.text = text
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	line.add_theme_font_size_override("font_size", letters)
-	line.add_theme_color_override("font_color", Pal.LEMON)
-	line.add_theme_color_override("font_outline_color", Pal.COFFEE)
-	line.add_theme_constant_override("outline_size", 14)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(line)
-	return line
+## A few words on a piece of paper, this far from the edge of the screen.
+func _note(text: String, where: LayoutPreset, away: float) -> Control:
+	var paper := PanelContainer.new()
+	paper.add_theme_stylebox_override("panel", Style.note(4, 26.0, 7.0))
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.visible = false
+	paper.add_child(Style.words(text, Style.BODY, true))
+	add_child(paper)
+	paper.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, int(away))
+	return paper
 
 
 # ------------------------------------------------------------ the intro
 
 func _build_picture() -> void:
-	# The evening sky, from deep violet down to a warm glow behind the planet.
-	var colors := Gradient.new()
-	colors.offsets = PackedFloat32Array([0.0, 0.45, 0.75, 1.0])
-	colors.colors = PackedColorArray([Color("1d1430"), Color("4a2a55"), Color("b0586a"), Color("f29a62")])
-	var sky := GradientTexture2D.new()
-	sky.gradient = colors
-	sky.fill_from = Vector2(0.0, 0.0)
-	sky.fill_to = Vector2(0.0, 1.0)
-	sky.height = 100  # few enough rows to look as chunky as the rest
-	sky.width = 4
-	var back := TextureRect.new()
-	back.texture = sky
-	back.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(back)
-
 	_intro = Intro.new()
 	add_child(_intro)
-	_picture = TextureRect.new()
-	_picture.texture = _intro.get_texture()
-	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_picture)
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	_looks = Looks.new()
+	add_child(_looks)
+	_looks.begin(self, _intro, picture)
 
 
-func _build_name() -> void:
-	_banner = Control.new()
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_banner)
-	var colors := [Pal.LEMON, Pal.GOLD, Color("ff8f7a")]
-	for i in NAME.length():
-		var letter := Label.new()
-		letter.text = NAME[i]
-		letter.add_theme_font_size_override("font_size", LETTER_SIZE)
-		letter.add_theme_color_override("font_color", colors[0] if i < 7 else colors[1])
-		letter.add_theme_color_override("font_outline_color", Pal.COFFEE)
-		letter.add_theme_constant_override("outline_size", 30)
-		letter.scale = Vector2.ZERO
-		letter.z_index = NAME.length() - i
-		_banner.add_child(letter)
-		_letters.append(letter)
-	_motto = Label.new()
-	_motto.text = "Kissatytön avaruusseikkailu"
-	_motto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_motto.add_theme_font_size_override("font_size", 30)
-	_motto.add_theme_color_override("font_color", Pal.LEMON)
-	_motto.add_theme_color_override("font_outline_color", Pal.COFFEE)
-	_motto.add_theme_constant_override("outline_size", 12)
-	_motto.modulate.a = 0.0
-	_banner.add_child(_motto)
-
-
-## Sizes the small picture to whole screen pixels (see main.gd) and puts the
-## letters of the name side by side in the middle.
-func _fit() -> void:
-	var canvas := get_viewport_rect().size
-	var screen := Vector2(DisplayServer.window_get_size())
-	if screen.x < 1.0 or screen.y < 1.0:
-		screen = canvas
-	var block := clampi(roundi(screen.y / TARGET_ROWS), 1, 8)
-	var small := Vector2i(ceili(screen.x / block), ceili(screen.y / block))
-	_intro.size = small
-	_picture.position = Vector2.ZERO
-	_picture.size = Vector2(small * block) / (screen.y / canvas.y)
-
-	var wide := 0.0
-	for letter in _letters:
-		letter.size = letter.get_minimum_size()
-		letter.pivot_offset = letter.size * 0.5
-		wide += letter.size.x
-	var x := -wide * 0.5
-	for letter in _letters:
-		letter.position = Vector2(x, 0.0)
-		x += letter.size.x
-	_motto.size = Vector2(700.0, 40.0)
-	_motto.position = Vector2(-350.0, 148.0)
-	_banner.position.x = canvas.x * 0.5
+## The look of the picture follows this (looks.gd).
+func what_is_seen() -> Dictionary:
+	return _intro.what_is_seen()
 
 
 func _process(delta: float) -> void:
-	_time += delta
-	# The letters pop up one by one.
-	while _popped < _letters.size() and _time > LETTERS_FROM + _popped * LETTER_EVERY:
-		_pop(_popped)
-		_popped += 1
-	# Then they keep bobbing gently, like a wave.
-	for i in _letters.size():
-		_letters[i].position.y = sin(_time * 2.0 - i * 0.5) * 5.0
-	if _popped == _letters.size():
-		_motto.modulate.a = move_toward(_motto.modulate.a, 1.0, delta * 2.0)
 	if _choosing and not _open:
 		_quiet += delta
 		_shown_for += delta
 		if _quiet > QUIET or _shown_for > LONGEST_WAIT:
 			_open = true
 			_focus_free()
-	if not _choosing:
-		_banner.position.y = 72.0
-		if _time > ASK_AT:
-			_ask.visible = true
-			_ask.modulate.a = 0.65 + 0.35 * sin(_time * 4.0)
-
-
-func _pop(which: int) -> void:
-	var letter := _letters[which]
-	letter.rotation = 0.0
-	var tween := create_tween()
-	tween.tween_property(letter, "scale", Vector2.ONE, 0.45).from(Vector2.ONE * 0.1) \
-			.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	if not _choosing:
-		Sfx.play("blip", -14.0, 0.8 + 0.07 * which)
+	if not _choosing and _logo.is_ready():
+		_waited += delta
+		if _waited > ASK_AFTER and not _ask.visible:
+			Style.come(_ask)
 
 
 ## Any key, button or click goes on from the intro to the save slots.
 func _input(event: InputEvent) -> void:
+	if _open and _sure >= 0 and event.is_action_pressed("back"):
+		get_viewport().set_input_as_handled()
+		(cards[_sure]["right"] as Button).grab_focus()
+		_on_right(_sure)  # ○ means no
+		return
 	if _open or not event.is_pressed() or event.is_echo() or not Controls.is_mine(event):
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
@@ -227,93 +148,212 @@ func _input(event: InputEvent) -> void:
 
 func _show_slots() -> void:
 	_choosing = true
-	_intro.hurry()
-	_ask.visible = false
-	_time = maxf(_time, LETTERS_FROM + NAME.length() * LETTER_EVERY)
-	_motto.visible = false
-	var tween := create_tween().set_parallel()
-	tween.tween_property(_banner, "position:y", 22.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_intro.rise()
+	_logo.aside()
+	Style.put(_ask, false)
 	_slots_box.visible = true
 	_slots_box.modulate.a = 0.0
+	# The logo gets out of the way first.
+	var tween := create_tween()
+	tween.tween_interval(0.15)
 	tween.tween_property(_slots_box, "modulate:a", 1.0, 0.25)
 	_fill()
 
 
 # ------------------------------------------------------------ the save slots
 
+## Six cards side by side, each with her as she is in that save, and under each
+## the buttons for its name and for emptying it.
 func _build_slots() -> void:
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	middle.offset_top = 130.0
+	middle.offset_top = 150.0
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(middle)
-	_slots_box = PanelContainer.new()
-	_slots_box.add_theme_stylebox_override("panel", Hud._box(Color(Pal.LEMON, 0.9), Pal.COFFEE, 4, 22, 22))
+	_slots_box = VBoxContainer.new()
+	_slots_box.add_theme_constant_override("separation", 14)
 	_slots_box.visible = false
 	middle.add_child(_slots_box)
-	_slots = VBoxContainer.new()
-	_slots.add_theme_constant_override("separation", 8)
-	_slots_box.add_child(_slots)
-
-
-func _fill() -> void:
-	for child in _slots.get_children():
-		_slots.remove_child(child)
-		child.queue_free()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_slots_box.add_child(row)
 	for i in Game.SLOTS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_slots.add_child(row)
-		if _sure == i:
-			# "Are you sure?" The button she lands on is "No", and it is also
-			# where the mouse is, so a child who keeps tapping or clicking
-			# never empties a slot by accident.
-			var question := Label.new()
-			question.text = "Poistetaanko tallennus %d?" % (i + 1)
-			question.custom_minimum_size = Vector2(530.0, ROW)
-			question.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			row.add_child(question)
-			_slot_button(row, "Poista", 140.0, _delete.bind(i))
-			_slot_button(row, "Ei", 140.0, _keep.bind(i))
-			continue
+		cards.append(_build_card(row, i))
+	_players = HBoxContainer.new()
+	_players.alignment = BoxContainer.ALIGNMENT_CENTER
+	_slots_box.add_child(_players)
+
+
+func _build_card(row: Control, which: int) -> Dictionary:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	row.add_child(column)
+	var card := {"look": null, "portrait": null}
+	var play := Button.new()
+	play.custom_minimum_size = CARD
+	play.clip_contents = false
+	for state: Array in [["normal", Style.PAPER], ["hover", Style.PAGE], ["pressed", Style.PAGE], ["disabled", Style.QUIET]]:
+		play.add_theme_stylebox_override(state[0], Style.note(which + 1, 0.0, 0.0, state[1]))
+	play.add_theme_stylebox_override("focus", Style.ring(8.0, 7.0))
+	play.pressed.connect(_choose.bind(which))
+	column.add_child(play)
+	card["play"] = play
+	var inside := VBoxContainer.new()
+	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 9)
+	inside.add_theme_constant_override("separation", 0)
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play.add_child(inside)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size.y = PICTURE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(frame)
+	card["frame"] = frame
+	var plus := Style.words("+", Style.LOUD, true)
+	plus.add_theme_color_override("font_color", Style.PRESS_SIDE)
+	plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	frame.add_child(plus)
+	card["plus"] = plus
+	for line: Array in [["name", Style.BODY, true], ["coins", Style.SMALL, false], ["when", Style.SMALL, false]]:
+		var label := Style.words("", line[1], line[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.clip_text = true
+		inside.add_child(label)
+		card[line[0]] = label
+	(card["when"] as Label).add_theme_color_override("font_color", Style.INK_SOFT)
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", 6)
+	column.add_child(under)
+	card["under"] = under
+	card["left"] = _small_button(under, _on_left.bind(which))
+	card["right"] = _small_button(under, _on_right.bind(which))
+	for button: Button in [play, card["left"], card["right"]]:
+		button.focus_entered.connect(_mark.bind(which))
+		button.mouse_entered.connect(func() -> void:
+			if _open and not button.disabled:
+				button.grab_focus())
+	return card
+
+
+func _small_button(row: Control, action: Callable) -> Button:
+	var button := Button.new()
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = 48.0
+	button.add_theme_font_size_override("font_size", Style.SMALL)
+	Style.recolor(button, "quiet", 4.0, 4.0)
+	button.pressed.connect(action)
+	row.add_child(button)
+	return button
+
+
+## Writes on the cards what is in the slots now.
+func _fill() -> void:
+	for i in Game.SLOTS:
+		var card: Dictionary = cards[i]
 		var summary := Game.slot_summary(i)
-		var play := _slot_button(row, "Tallennus %d  ·  Uusi peli" % (i + 1), 680.0, _choose.bind(i))
-		play.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		play.disabled = Twin.is_waiting()
-		if Twin.has_taken(i):
-			play.text = "Tallennus %d  ·  Kaveri pelaa tätä" % (i + 1)
-			play.disabled = true
-			continue
-		if not summary.is_empty():
-			play.text = "Tallennus %d  ·  %s  ·  %s" % [i + 1, Game.coins_text(int(summary.get("coins", 0))),
-					String(summary.get("saved_at", ""))]
-			if not Twin.is_waiting():
-				_slot_button(row, "Poista", 140.0, _ask_to_delete.bind(i))
+		var saved := not summary.is_empty()
+		var taken: bool = Twin.has_taken(i)
+		var asking := _sure == i
+		_paint(card, Game.slot_look(summary) if saved else null)
+		(card["plus"] as Label).visible = not saved
+		# An empty one is an empty page; a save has the colour behind her round its edge too.
+		(card["frame"] as Control).add_theme_stylebox_override("panel", Style.note(i + 11, 4.0, 4.0, Portrait.SKY if saved else Style.PAGE))
+		(card["name"] as Label).text = Game.slot_name(i, summary) if saved else "Uusi peli"
+		(card["coins"] as Label).text = Game.coins_text(int(summary.get("coins", 0))) if saved else ""
+		(card["when"] as Label).text = _without_year(String(summary.get("saved_at", "")))
+		if taken:
+			(card["coins"] as Label).text = "Kaveri pelaa tätä"
+		elif asking:
+			(card["coins"] as Label).text = "Poistetaanko?"
+		(card["coins"] as Label).add_theme_color_override("font_color", Style.CHOSEN if asking else Style.INK)
+		(card["frame"] as Control).modulate = Color(1.0, 1.0, 1.0, 0.45 if taken or asking else 1.0)
+		var play: Button = card["play"]
+		play.disabled = taken or asking or Twin.is_waiting()
+		play.focus_mode = Control.FOCUS_NONE if play.disabled else Control.FOCUS_ALL
+		# "Are you sure?" The button she lands on is "No", and it is also where
+		# the mouse is, so a child who keeps tapping or clicking never empties a
+		# slot by accident.
+		(card["left"] as Button).text = "Poista" if asking else "Nimeä"
+		(card["right"] as Button).text = "Ei" if asking else "Poista"
+		Style.recolor(card["left"], "red" if asking else "quiet", 4.0, 4.0)
+		var has_buttons: bool = saved and not taken and not Twin.is_waiting()
+		for side in ["left", "right"]:
+			(card[side] as Button).disabled = not has_buttons
+			(card[side] as Button).focus_mode = Control.FOCUS_ALL if has_buttons else Control.FOCUS_NONE
 	_players_row()
+	_show_marked()
 
 
-## The line under the slots: the button for two players, or which player this is.
+## "20.12.2026 klo 16.12" is too long for a card: the year is left out.
+func _without_year(when: String) -> String:
+	var parts := when.split(" ")
+	var day := parts[0].split(".")
+	if day.size() == 3 and day[2].length() == 4:
+		parts[0] = "%s.%s." % [day[0], day[1]]
+	return " ".join(parts)
+
+
+## Puts a picture of her on the card, if it is not there already.
+func _paint(card: Dictionary, look: Variant) -> void:
+	if card["look"] == look:
+		return
+	card["look"] = look
+	if card["portrait"] != null:
+		card["portrait"].queue_free()
+		card["portrait"] = null
+	if look != null:
+		card["portrait"] = Portrait.new(look)
+		card["frame"].add_child(card["portrait"])
+
+
+## She has come to the card `which`, or to a button under it.
+func _mark(which: int) -> void:
+	_marked = which
+	if _sure >= 0 and _sure != which:
+		_sure = -1  # she went elsewhere: that means no
+		_fill()
+	_show_marked()
+
+
+## Only the marked card shows its buttons, and only there she moves.
+func _show_marked() -> void:
+	for i in cards.size():
+		var here := i == _marked and _open
+		(cards[i]["under"] as Control).modulate.a = 1.0 if here and not (cards[i]["right"] as Button).disabled else 0.0
+		if cards[i]["portrait"] != null:
+			cards[i]["portrait"].live(here)
+
+
+## The line under the cards: the button for two players, or which player this is.
 func _players_row() -> void:
 	if Controls.in_browser:
 		return
-	var row := HBoxContainer.new()
-	_slots.add_child(row)
-	if Twin.role == Twin.Role.ALONE:
-		var both := _slot_button(row, "Kaksi pelaajaa  ·  kaksi näyttöä", 680.0, _invite)
-		both.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		return
-	var line := Label.new()
-	line.custom_minimum_size = Vector2(680.0, ROW)
-	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	line.add_theme_font_size_override("font_size", 24)
+	var says := ""
 	if Twin.is_waiting():
-		line.text = "Toinen peli avautuu…"
-	elif not Twin.is_awake():
-		line.text = "Hetki! Toinen näyttö lataa…"
-	else:
-		line.text = "Olet pelaaja %d. Pelaat %s. Valitse oma tallennus!" % [2 if Twin.role == Twin.Role.SECOND else 1,
+		says = "Toinen peli avautuu…"
+	elif Twin.role != Twin.Role.ALONE and not Twin.is_awake():
+		says = "Hetki! Toinen näyttö lataa…"
+	elif Twin.role != Twin.Role.ALONE:
+		says = "Olet pelaaja %d. Pelaat %s. Valitse oma tallennus!" % [2 if Twin.role == Twin.Role.SECOND else 1,
 				"ohjaimella" if Twin.has_pad() else "näppäimistöllä ja hiirellä"]
-	row.add_child(line)
+	if _players.get_child_count() > 0 and _players.get_meta("says", "") == says:
+		return
+	_players.set_meta("says", says)
+	for child in _players.get_children():
+		_players.remove_child(child)
+		child.queue_free()
+	if says == "":
+		var both := Button.new()
+		both.text = "Kaksi pelaajaa  ·  kaksi näyttöä"
+		Style.recolor(both, "quiet", 28.0)
+		both.pressed.connect(_invite)
+		_players.add_child(both)
+		return
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Style.note(7))
+	_players.add_child(panel)
+	panel.add_child(Style.words(says))
 
 
 func _invite() -> void:
@@ -324,57 +364,42 @@ func _invite() -> void:
 
 
 ## The other player came or went, or took a slot: shows that, and leaves her
-## on the button she was on.
+## where she was if she still can be there.
 func _on_friend_changed() -> void:
 	if not _choosing or _loading.visible:
 		return
-	var at := Vector2i(-1, 0)
-	var marked := get_viewport().gui_get_focus_owner()
-	for i in _slots.get_child_count():
-		if marked != null and _slots.get_child(i).is_ancestor_of(marked):
-			at = Vector2i(i, _slots.get_child(i).find_children("*", "Button", false, false).find(marked))
 	if _sure >= 0 and Twin.has_taken(_sure):
 		_sure = -1
-	_fill()
-	if not _open:
+	if _board != null and Twin.has_taken(_naming):
+		_close_board()  # the other player was quicker
 		return
-	if at.x >= 0 and at.x < Game.SLOTS:
-		var buttons := _slots.get_child(at.x).find_children("*", "Button", false, false)
-		# (Where the row is a shorter one now, its last button might be the one that deletes.)
-		if at.y >= 0 and at.y < buttons.size() and (_sure == at.x or at.y == 0) and not (buttons[at.y] as Button).disabled:
-			(buttons[at.y] as Button).grab_focus()
-			return
-	_focus_free()
+	_fill()
+	if not _open or _board != null:
+		return
+	var at := get_viewport().gui_get_focus_owner()
+	if at == null or (at is Button and (at as Button).disabled):
+		_focus_free()
 
 
 ## Marks the first slot that can be chosen (never a button that deletes).
 func _focus_free() -> void:
-	for i in Game.SLOTS:
-		var play := _slots.get_child(i).find_children("*", "Button", false, false)[0] as Button
-		if not play.disabled and _sure != i:
-			play.grab_focus()
+	for card in cards:
+		if not (card["play"] as Button).disabled:
+			(card["play"] as Button).grab_focus()
 			return
-
-
-func _slot_button(row: Control, text: String, wide: float, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(wide, ROW)
-	button.pressed.connect(action)
-	row.add_child(button)
-	return button
-
-
-## Puts the focus on a button: `which` counts the buttons of that slot's row from the left.
-func _focus(slot: int, which: int) -> void:
-	var buttons := _slots.get_child(slot).find_children("*", "Button", false, false)
-	(buttons[mini(which, buttons.size() - 1)] as Button).grab_focus()
 
 
 func _choose(which: int) -> void:
 	if Twin.has_taken(which) or Twin.is_waiting():
 		Sfx.play("nope")
 		return
+	if Game.slot_summary(which).is_empty():
+		_name_it(which)  # a new game gets a name first
+	else:
+		_start(which, "")
+
+
+func _start(which: int, named: String) -> void:
 	Sfx.play("open")
 	# The other copy hears at once that this slot is taken.
 	Game.slot = which
@@ -393,26 +418,66 @@ func _choose(which: int) -> void:
 		_slots_box.visible = true
 		_on_friend_changed()
 		return
-	chosen.emit(which)
+	chosen.emit(which, named)
 
 
-func _ask_to_delete(which: int) -> void:
-	_sure = which
-	Sfx.play("nope")
+# ------------------------------------------------------------ names, and emptying a slot
+
+## Opens the board of letters for slot `which`.
+func _name_it(which: int) -> void:
+	Sfx.play("open")
+	var summary := Game.slot_summary(which)
+	var others := []
+	for i in Game.SLOTS:
+		if i != which:
+			others.append(Game.slot_name(i, Game.slot_summary(i)))
+	_naming = which
+	_slots_box.visible = false
+	_board = NameBoard.new(Game.slot_look(summary), Game.clean_name(summary.get("name")), others)
+	_board.done.connect(_on_named)
+	_board.left.connect(_close_board)
+	_board_place.add_child(_board)
+
+
+func _on_named(named: String) -> void:
+	var which := _naming
+	if Game.slot_summary(which).is_empty():
+		_board.queue_free()
+		_board = null
+		_start(which, named)
+		return
+	if Game.rename_slot(which, named):
+		Sfx.play("coin")
+	else:
+		Sfx.play("nope")
+	_close_board()
+
+
+## Back to the cards, on the one she came from.
+func _close_board() -> void:
+	_board.queue_free()
+	_board = null
+	_slots_box.visible = true
 	_fill()
-	_focus(which, 1)
+	if (cards[_naming]["play"] as Button).disabled:
+		_focus_free()
+	else:
+		(cards[_naming]["play"] as Button).grab_focus()
 
 
-func _keep(which: int) -> void:
-	_sure = -1
-	Sfx.play("blip")
-	_fill()
-	_focus(which, 1)
-
-
-func _delete(which: int) -> void:
+func _on_left(which: int) -> void:
+	if _sure != which:
+		_name_it(which)
+		return
 	_sure = -1
 	Game.delete_slot(which)
 	Sfx.play("close")
 	_fill()
-	_focus(which, 0)
+	(cards[which]["play"] as Button).grab_focus()
+
+
+func _on_right(which: int) -> void:
+	var asked := _sure == which
+	_sure = -1 if asked else which
+	Sfx.play("blip" if asked else "nope")
+	_fill()

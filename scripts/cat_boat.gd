@@ -13,18 +13,13 @@ const Decor := preload("res://scripts/decor.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Boat := preload("res://scripts/boat.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
+const Cast := preload("res://scripts/cat_cast.gd")
 
 const SIZE := 0.85
 ## A fishing boat drifts in a ring this wide; a sailing one goes this fast, in metres per second.
 const DRIFT := 2.0
 const DRIFT_SPEED := 0.22
 const SAIL_SPEED := 1.3
-const COATS := [
-	{"fur": Pal.GINGER, "belly": Pal.CREAM}, {"fur": Pal.GREY, "belly": Pal.WHITE}, {"fur": Pal.DARK, "belly": Pal.CREAM},
-	{"fur": Pal.WHITE, "belly": Pal.WHITE, "ears": Pal.GINGER}, {"fur": Pal.CREAM, "belly": Pal.WHITE, "ears": Pal.DARK},
-	{"fur": Pal.PLUM, "belly": Pal.CREAM}, {"fur": Pal.GINGER, "belly": Pal.WHITE, "tail_tip": Pal.WHITE},
-	{"fur": Pal.DENIM, "belly": Pal.WHITE},
-]
 const PAINTS := [Pal.YELLOW, Pal.LEAF, Pal.RED, Pal.ROSE, Pal.CREAM, Pal.DENIM, Pal.PLUM, Pal.GRASS]
 const HELLOS := ["Miau! Kala syö hyvin.", "Ahoi!", "Shh... kalat kuulevat.", "Kaunis päivä merellä!", "Mrrau! Moikka!",
 		"Oletko nähnyt lohta?"]
@@ -159,11 +154,9 @@ func _build() -> void:
 		cloth.scale = Vector3.ONE * 0.9
 		Boat.sail(cloth, [Pal.WHITE, PAINTS[(number + 2) % PAINTS.size()]])
 	cat = WalkingCat.new()
-	var coat: Dictionary = COATS[number % COATS.size()]
-	for part in coat:
-		cat.set(part, coat[part])
+	Cast.dress(cat, Cast.CROWD[number % Cast.CROWD.size()])
 	cat.sitting = true
-	cat.scale = Vector3.ONE * 1.5
+	cat.scale = Vector3.ONE * (1.35 if sails else 1.5)  # room for its ears under the sail
 	# Sitting sideways on the bench, toward the float.
 	cat.position = Vector3(0.0, 0.27, 0.42)
 	cat.rotation_degrees.y = -55.0

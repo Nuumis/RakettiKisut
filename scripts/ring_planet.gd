@@ -56,7 +56,6 @@ var _ring_side: Vector3
 
 func _init() -> void:
 	title = "Rengasplaneetta"
-	sign_color = Pal.SCARLET
 	house_at = Vector2(-10.0, -8.0)
 	sky = {
 		"day_horizon": Color("fff4e4"), "day_zenith": Color("f6cdbb"),

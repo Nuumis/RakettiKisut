@@ -42,7 +42,6 @@ var _tipping := 0.0
 
 func _init() -> void:
 	title = "Sokkeloplaneetta"
-	sign_color = LIGHT_LEAF[0]
 	house_at = Vector2(-14.5, 3.0)
 	house_faces = Vector2(0.0, 2.0)
 	var horizon := Color("f2f8e2")

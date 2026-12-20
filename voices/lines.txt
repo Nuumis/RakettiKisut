@@ -451,7 +451,7 @@ Haaav... Jättitornin sänky on pehmein.
 Koukku tarttuu myös kultaisiin renkaisiin.
 
 [Kertoja]
-Tervetuloa! Osta onki tavarakaupasta.
+Tervetuloa! Mennään katsomaan vanhaa rakettia.
 Tervetuloa takaisin!
 Uu-uu-aa! Tervetuloa takaisin viidakkoon!
 Miau-piip! Tervetuloa takaisin Marsiin!
@@ -753,9 +753,7 @@ Savupiippu tulee katon päälle. Katso taloa kohti!
 Talo on valmis! Juttele Palikan kanssa.
 Nyt talo on kotoisa! Juttele Palikan kanssa.
 Kiipeilypuiden sekaan ei voi laskeutua. Lennetään aukiolle!
-Täällä kiivetään! Lentää saa vasta, kun olet ninja.
 Sait tarttumakoukun! Tähtää ja paina △. => Sait tarttumakoukun! Tähtää ja paina kolmiota.
-Ding dong! Kello soi!
 Kaikki kellot soivat! Mestari Tassu odottaa jättipuun huipulla.
 Kellojahti jäi kesken. Juttele Mestari Tassulle, niin pääset uudestaan!
 Olet ninja! Sait ninjan asun.

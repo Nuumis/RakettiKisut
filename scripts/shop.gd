@@ -58,8 +58,6 @@ func _build() -> void:
 
 	var roof_colors: Array = Pal.RED
 	var wall_colors: Array = Pal.CREAM
-	var fur: Array = Pal.GINGER
-	var belly: Array = Pal.CREAM
 	# Long names go on two lines so the letters can stay big. Finnish needs a
 	# hyphen where one word is split over two lines.
 	var board_text := _title.to_upper()
@@ -67,35 +65,25 @@ func _build() -> void:
 		"goods":
 			roof_colors = Pal.LEAF
 			wall_colors = Pal.SAND
-			fur = Pal.DARK
 			board_text = "TAVARA-\nKAUPPA"
 		"clothes":
 			roof_colors = Pal.ROSE
-			fur = Pal.WHITE
-			belly = Pal.PINK
 			board_text = "VAATE-\nKAUPPA"
 		"night":
 			roof_colors = Pal.PLUM
 			wall_colors = Pal.SAND
-			fur = Pal.GREY
 			board_text = "YÖKIOSKI"
 		"shroom":
 			roof_colors = [Color("ef476f"), Color("b83a68")]
 			wall_colors = Pal.WHITE
-			fur = Pal.PLUM
-			belly = Pal.PINK
 			board_text = "SIENI-\nKIOSKI"
 		"mars":
 			roof_colors = [Color("8fdcb4"), Color("5fae8a")]
 			wall_colors = Pal.WHITE
-			fur = [Color("9fdc8c"), Color("69ab66")]
-			belly = [Color("e4f6c6"), Color("b9d59a")]
 			board_text = "MARS-\nKIOSKI"
 		"jungle":
 			roof_colors = [Color("f2d24c"), Color("c9a52e")]
 			wall_colors = Pal.SAND
-			fur = Pal.WHITE
-			belly = Pal.PINK
 			board_text = "BANAANI-\nBAARI"
 	var roof_mat := Mat.pair(roof_colors)
 	var two_lines := board_text.contains("\n")
@@ -148,9 +136,7 @@ func _build() -> void:
 	# The shopkeeper, sitting on a crate so its head shows over the counter.
 	Build.box(self, Vector3(0.7, 0.5, 0.7), dark, Vector3(0.0, 0.37, 0.15))
 	keeper = Cat.new()
-	keeper.fur = fur
-	keeper.belly = belly
-	keeper.feelers = kind == "mars"
+	keeper.kind = kind
 	keeper.position = Vector3(0.0, 0.62, 0.15)
 	add_child(keeper)
 

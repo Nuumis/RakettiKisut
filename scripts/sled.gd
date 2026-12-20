@@ -90,7 +90,6 @@ var _gone := 0.0  # how far round she has come on this ride, in radians
 func _ready() -> void:
 	transform = station
 	add_to_group("interactable")
-	add_to_group("pointed_at")
 	add_to_group("keep_clear")
 	set_meta("radius", 3.0)
 	_build()
@@ -148,12 +147,9 @@ func interact(who: Node) -> void:
 	Game.toast.emit("Pallo nostaa sinut renkaalle!")
 
 
-## What pointer.gd shows: the way to the sled, when she has landed and it is not in front of her.
-func pointer_info() -> Dictionary:
-	if mode != Mode.WAITING or world.space.rocket.in_flight() or world.space.player.indoors:
-		return {}
-	var away: float = world.planet.arc(global_position.normalized(), world.space.player.global_position.normalized())
-	if away < 16.0 or (world.quest != null and not world.quest.pointer_info().is_empty()):
+## The way to the sled, when it is not in front of her (race_quest.gd).
+func way() -> Dictionary:
+	if mode != Mode.WAITING or world.planet.arc(global_position.normalized(), world.space.player.global_position.normalized()) < 16.0:
 		return {}
 	return {"point": global_position + global_basis.y * 6.0, "text": "Kelkkamäki", "color": Pal.SCARLET, "on_ground": true}
 

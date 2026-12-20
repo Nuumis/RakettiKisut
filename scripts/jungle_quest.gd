@@ -254,18 +254,13 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------ the signs
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 func _exit_tree() -> void:
 	super()
 	if is_instance_valid(_carried) and not is_ancestor_of(_carried):
 		_carried.queue_free()
 
 
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if not on_foot() or world.bike.is_ridden():
 		return {}
 	match step():

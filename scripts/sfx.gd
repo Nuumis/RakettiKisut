@@ -1,19 +1,19 @@
 extends Node
-## All sound is made here from simple tones, so the game needs no audio files
-## (other than the recorded voices of the characters, see voices.gd).
-## Short effects are played by name with `Sfx.play("coin")`. A quiet music box
-## plays gentle, slowly wandering notes in the background.
+## Short effects are made here from simple tones and played by name with
+## `Sfx.play("coin")`. The recorded voices of the characters (voices.gd) are played
+## here too, and `Sfx.music` is the music (music.gd).
 
 signal music_changed(on: bool)
 
+const Music := preload("res://scripts/music.gd")
 const RATE := 22050
+## How much softer the narrator is than the characters: as loud as the effects.
+const NARRATOR_DB := -7.0
 
-# The music box plays one bell sound at different speeds to get different notes.
-# These are steps of a five-note scale, which sounds pleasant in any order.
-const SCALE_SEMITONES := [-12, -5, 0, 2, 4, 7, 9, 12, 14, 16, 19]
-const BEAT_SECONDS := 0.46
-
-var music_on := true
+var music: Music
+var music_on: bool:
+	get:
+		return music.on
 
 var _sounds := {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -23,14 +23,12 @@ var _next_words: AudioStream  # a message that waits for its turn
 var _calling: AudioStreamPlayer  # who called out last near her, and when
 var _called_at := 0
 var _next_voice := 0
-var _chimes: Array[AudioStreamPlayer] = []
-var _beat := 0
-var _degree := 5
-var _until_beat := 2.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	music = Music.new()
+	add_child(music)
 	for i in 8:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -86,16 +84,17 @@ func _ready() -> void:
 	_sounds["land"] = _noise(0.09, 0.35, 0.15, 90.0)
 	_sounds["step"] = _noise(0.05, 0.16, 0.35, 0.0)
 	_sounds["splash"] = _noise(0.28, 0.3, 0.5, 0.0)
+	# Her toys that shoot: a soft dart, a snowball, the string of the hook, a dart
+	# that sticks, a hit, the drum that turns, and the gun coming up to her eye.
+	_sounds["thwip"] = _shot(0.16, 1500.0, 300.0, 0.34, 0.5, 0.6)
+	_sounds["foomp"] = _shot(0.3, 300.0, 62.0, 0.75, 0.42, 0.22)
+	_sounds["twang"] = _tones([[190.0, 180.0, 0.0, 0.3, 0.34], [382.0, 360.0, 0.0, 0.2, 0.2], [1500.0, 700.0, 0.0, 0.05, 0.16]])
+	_sounds["stick"] = _tones([[880.0, 250.0, 0.0, 0.05, 0.45], [300.0, 420.0, 0.05, 0.09, 0.2]])
+	_sounds["hit"] = _tones([[660.0, 1320.0, 0.0, 0.07, 0.35], [1568.0, 1568.0, 0.06, 0.1, 0.28], [2093.0, 2093.0, 0.12, 0.22, 0.24]])
+	_sounds["ratchet"] = _tones([[1900.0, 900.0, 0.1, 0.02, 0.4], [2400.0, 1100.0, 0.16, 0.02, 0.4], [1500.0, 700.0, 0.22, 0.03, 0.5]])
+	_sounds["sight"] = _tones([[900.0, 1300.0, 0.0, 0.03, 0.3], [1500.0, 1500.0, 0.05, 0.05, 0.26]])
 
-	var bell := _bell(349.23, 2.6)
-	_sounds["bell"] = bell
-	for semitones in SCALE_SEMITONES:
-		var chime := AudioStreamPlayer.new()
-		chime.stream = bell
-		chime.pitch_scale = pow(2.0, float(semitones) / 12.0)
-		chime.volume_db = -20.0
-		add_child(chime)
-		_chimes.append(chime)
+	_sounds["bell"] = _bell(349.23, 2.6)
 
 
 func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
@@ -109,15 +108,16 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	voice.play()
 
 
-## Somebody says something: one voice at a time. The music box plays more softly meanwhile.
-func speak(words: AudioStream, pitch := 1.0) -> void:
+## Somebody says something: one voice at a time. The music is softer meanwhile.
+func speak(words: AudioStream, pitch := 1.0, volume_db := 0.0) -> void:
 	_next_words = null
 	_speaker.stream = words
+	_speaker.volume_db = volume_db
 	_speaker.pitch_scale = pitch
 	_speaker.play()
 
 
-## Reads a message when what is being said has been said. If several messages
+## The narrator reads a message when what is being said has been said. If several messages
 ## come meanwhile, only the newest of them is read.
 func speak_next(words: AudioStream) -> void:
 	if speaking() and _speaker.stream == words:
@@ -128,12 +128,12 @@ func speak_next(words: AudioStream) -> void:
 	if busy or called_just_now:
 		_next_words = words
 	else:
-		speak(words)
+		speak(words, 1.0, NARRATOR_DB)
 
 
 func _say_next() -> void:
 	if _next_words != null and not speaking():
-		speak(_next_words)
+		speak(_next_words, 1.0, NARRATOR_DB)
 
 
 func hush() -> void:
@@ -176,38 +176,25 @@ func call_out(who: Node, words: AudioStream, away: float, pitch := 1.0) -> void:
 		_called_at = Time.get_ticks_msec()
 
 
-## Turns the music on or off without a word.
+## Turns the music on or off in this copy of the game, without remembering it.
 func set_music(on: bool) -> void:
-	music_on = on
+	music.turn(on)
+	music_changed.emit(on)
+
+
+## She turns it on or off herself, and it stays so.
+func choose_music(on: bool) -> void:
+	music.choose_on(on)
 	music_changed.emit(on)
 
 
 func toggle_music() -> void:
-	set_music(not music_on)
+	choose_music(not music_on)
 	Game.toast.emit("Musiikki päällä" if music_on else "Musiikki pois")
 
 
-func _process(delta: float) -> void:
-	if not music_on:
-		return
-	_until_beat -= delta
-	if _until_beat > 0.0:
-		return
-	_until_beat += BEAT_SECONDS
-	_beat += 1
-	# A soft low note at the start of every bar of eight beats.
-	if _beat % 8 == 1:
-		_chime(randi() % 2, -2.0)
-	# The tune wanders a step or two up or down, and rests about a third of the time.
-	if randf() < 0.62:
-		_degree = clampi(_degree + randi_range(-2, 2), 2, _chimes.size() - 1)
-		_chime(_degree, 0.0)
-
-
-func _chime(index: int, volume_db: float) -> void:
-	var chime := _chimes[index]
-	chime.volume_db = -20.0 + volume_db - (8.0 if speaking() else 0.0)
-	chime.play()
+func _process(_delta: float) -> void:
+	music.words = speaking()
 
 
 ## Builds a sound out of one or more beeps that can slide in pitch.
@@ -247,6 +234,24 @@ func _noise(seconds: float, loudness: float, brightness: float, thump_pitch: flo
 		phase += TAU * thump_pitch / RATE
 		var envelope := minf(1.0, float(i) / (0.003 * RATE)) * pow(1.0 - t, 2.0)
 		buffer[i] = (hiss + sin(phase) * 0.6) * envelope * loudness
+	return _wav(buffer)
+
+
+## A shot of a toy: a tone that drops from one pitch to another, and a puff of air.
+func _shot(seconds: float, from: float, to: float, tone: float, air: float, brightness: float) -> AudioStreamWAV:
+	var length := int(seconds * RATE)
+	var buffer := PackedFloat32Array()
+	buffer.resize(length)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var hiss := 0.0
+	var phase := 0.0
+	for i in length:
+		var t := float(i) / float(length)
+		phase += TAU * lerpf(to, from, exp(-t * 9.0)) / RATE
+		hiss = lerpf(hiss, rng.randf_range(-1.0, 1.0), brightness)
+		var start := minf(1.0, float(i) / (0.002 * RATE))
+		buffer[i] = (sin(phase) * tone * pow(1.0 - t, 2.2) + hiss * air * pow(1.0 - t, 3.5)) * start
 	return _wav(buffer)
 
 

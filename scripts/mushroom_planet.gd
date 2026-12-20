@@ -42,7 +42,6 @@ var _caps := {}  # colour name -> its glowing material
 
 func _init() -> void:
 	title = "Sieniplaneetta"
-	sign_color = PINK
 	house_at = Vector2(-13.0, -8.0)
 	sky = {
 		# It never gets brighter than an evening, so "day" is hardly ever seen.

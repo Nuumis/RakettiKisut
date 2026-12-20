@@ -5,7 +5,9 @@ extends Node
 ##   Look        mouse, arrow keys  right stick
 ##   Zoom        mouse wheel
 ##   Jump        Space              A
-##   Run         Shift              B or right trigger
+##   Run         Shift              B
+##   Shoot       left mouse button  right trigger
+##   Take aim    right mouse button left trigger
 ##   Use         E                  X
 ##   Action bar  Q / R choose, F uses, 1-9 use a slot   L1 / R1 choose, triangle uses
 ##   Pause       Esc                Start
@@ -73,6 +75,7 @@ func _ready() -> void:
 	_action("run", [KEY_SHIFT], [JOY_BUTTON_B])
 	# Shooting the toy blaster (△ shoots too, when the blaster is chosen).
 	_action("fire", [], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], [MOUSE_BUTTON_LEFT])
+	_action("aim", [], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]], [MOUSE_BUTTON_RIGHT])
 	_action("interact", [KEY_E], [JOY_BUTTON_X])
 	_action("eat", [KEY_F], [JOY_BUTTON_Y])
 	_action("bar_prev", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER])

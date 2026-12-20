@@ -285,14 +285,13 @@ func _snowball(_point: Vector3) -> void:
 
 # ------------------------------------------------------------ the sign
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
-## To the factory, once she has the snow cannon.
-func pointer_info() -> Dictionary:
-	if step() != STEP.FACTORY or not on_foot() or world.space.sled != null:
+## To the sled and Lumi, and then to the factory, once she has the snow cannon.
+func way() -> Dictionary:
+	if not on_foot() or world.space.sled != null:
+		return {}
+	if step() in [STEP.START, STEP.RACE]:
+		return world.sled.way()
+	if step() != STEP.FACTORY:
 		return {}
 	if snowballs() >= SNOWBALLS:
 		if away(_viima.global_position) < 5.0:

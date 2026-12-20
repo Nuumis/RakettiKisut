@@ -1,6 +1,6 @@
 extends Node3D
-## The meteor. Once the story wakes it (see quests.gd), a glowing, rumbling
-## rock circles slowly and low over the night town, and never leaves it. One
+## The meteor. Once the story wakes it (see quests.gd), a glowing, softly
+## murmuring rock circles slowly and low over the night town, and never leaves it. One
 ## soft dart brings it down. It falls to the nearest open ground below, and
 ## there it lies in a smoking crater with a magic stone (taikakivi) to pick up
 ## with □. A sign shows where it is while she is near (pointer.gd).
@@ -25,9 +25,11 @@ const HEIGHT := 8.5
 ## How long one time round takes, in seconds. That is about 1.3 metres a second.
 const LAP := 44.0
 const FALL_TIME := 1.3
-## It can be heard this far away, in metres, and is this loud right under it.
-const HEARD := 95.0
-const LOUDEST := 1.0
+## It can be heard this far away, in metres, and is this loud right under it: a
+## murmur, a little softer than the music.
+const HEARD := 45.0
+const LOUDEST := -24.0
+const SILENT := -60.0
 ## The sign that points to it shows when she is at most this far away.
 const SIGN_REACH := 60.0
 ## How wide the crater is, from its middle to its rim, and how long it stays
@@ -68,7 +70,7 @@ func _ready() -> void:
 	_build()
 	_rumble = AudioStreamPlayer.new()
 	_rumble.stream = Sfx.rumble()
-	_rumble.volume_db = -60.0
+	_rumble.volume_db = SILENT
 	add_child(_rumble)
 	_set_visible(false)
 
@@ -102,7 +104,7 @@ func hit_by_dart(_point: Vector3) -> void:
 	_lies_at = world.space.open_ground(global_position.normalized(), CRATER, 14.0, false)
 	if _lies_at == Vector3.ZERO:
 		_lies_at = world.night(world.METEOR_CRASH_AT)
-	Sfx.play("land", 2.0, 1.4)
+	Sfx.play("land", -4.0, 1.4)
 	Game.toast.emit("Osuma! Nyt meteori putoaa!")
 
 
@@ -126,8 +128,8 @@ func _process(delta: float) -> void:
 				_crash()
 	if _rumble.playing:
 		var away := global_position.distance_to(world.player.global_position)
-		var quieter := 0.0 if story else 14.0
-		_rumble.volume_db = lerpf(LOUDEST, -42.0, clampf((away - HEIGHT) / HEARD, 0.0, 1.0)) - quieter
+		var quieter := 0.0 if story else 6.0
+		_rumble.volume_db = lerpf(LOUDEST, SILENT, clampf((away - HEIGHT) / HEARD, 0.0, 1.0)) - quieter
 	# After the rocket is fixed, a small meteor comes by now and then.
 	if Game.extra.get("rocket_fixed", false) and state == State.HIDDEN:
 		_next_small -= delta
@@ -141,8 +143,8 @@ func _crash() -> void:
 	state = State.CRASHED
 	_rumble.stop()
 	_set_visible(false)
-	Sfx.play("land", 2.0, 0.6)
-	Sfx.play("splash", 0.0, 0.5)
+	Sfx.play("land", -6.0, 0.6)
+	Sfx.play("splash", -9.0, 0.5)
 	world.planet.splash(global_position)
 	_make_crater()
 	if story:

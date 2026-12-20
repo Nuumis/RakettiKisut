@@ -70,7 +70,6 @@ var _time := 100.0
 func _init() -> void:
 	title = "Mars"
 	title_found = "Marsin"
-	sign_color = Color("ffa070")
 	house_at = Vector2(-13.0, -9.5)
 	# By day the sky is peach. Sunsets on Mars are blue, really!
 	sky = {

@@ -144,11 +144,11 @@ var station := 0
 ## How many times it has tooted at her for being in the way (handy for tests).
 var toots := 0
 
-## How high above the smooth ground the line runs, the colour of the train, the
-## coat of its driver and what it says at the stations. bridge_train.gd has others.
+## How high above the smooth ground the line runs, the colour of the train, its
+## driver and what it says at the stations. bridge_train.gd has others.
 var raise := 0.0
 var paint: Array = Pal.RED
-var driver_coat := [Pal.GREY, Pal.WHITE]
+var driver_kind := "train"
 var station_name := "ASEMA"
 
 var _planet: Planet
@@ -897,7 +897,7 @@ func _build_train() -> void:
 	_engine = Car.new()
 	_engine.kind = Car.ENGINE
 	_engine.paint = paint
-	_engine.driver_coat = driver_coat
+	_engine.driver_kind = driver_kind
 	_engine.watch = _player
 	_engine.name = "Engine"
 	add_child(_wagon)

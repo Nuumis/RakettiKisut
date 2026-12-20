@@ -11,6 +11,8 @@ signal effects_changed               # a soda or lollipop started or wore off
 const Items := preload("res://scripts/items.gd")
 const START_COINS := 10
 const SAVE_VERSION := 1
+## Every fishing rod, the best one first.
+const RODS := ["rod_best", "rod_good", "rod"]
 ## How long a soda or a lollipop works, in seconds (unless items.gd says otherwise).
 const EFFECT_SECONDS := 120.0
 ## The most of anything a save file may claim.
@@ -21,6 +23,8 @@ const SLOTS := 6
 ## The one save file of the very first version, which becomes slot 1.
 const OLD_SAVE := "user://save.json"
 const OLD_SAVE_MOVED := "user://save_moved.txt"
+## How many letters there can be in the name of a save.
+const LONGEST_NAME := 12
 const SAVE_FAILED := "Tallennus ei onnistunut. Levy voi olla täynnä."
 
 ## Which slot is being played (0 is the first), or -1 before one has been chosen on
@@ -30,9 +34,12 @@ var slot := -1
 var save_path := "user://slot1.json"
 ## The start of every slot's file name. Tests use a different one.
 var slot_prefix := "user://slot"
+## What the player has called this game: "" in saves from before they had names.
+var save_name := ""
 ## Fingerprint of the save file as this window last read or wrote it: "" = not
 ## watched (tests), "none" = there was no file. See _claim().
 var _known := ""
+var _stamp := ""  # what _write() wrote last
 
 var coins := START_COINS
 var counts := {}   # item id -> how many, for things that stack (fish, candy)
@@ -64,9 +71,6 @@ var _prompt := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# The signs of the buttons (△ □ ○ ✕) and the tick are not in the font of the
-	# game. Windows would find them somewhere, but a browser shows empty boxes.
-	ThemeDB.fallback_font.fallbacks = [load("res://fonts/symbols.ttf")] as Array[Font]
 	for arg in OS.get_cmdline_user_args():
 		var word: String = arg
 		if word == "--nosave":
@@ -84,13 +88,18 @@ func _ready() -> void:
 		_move_old_save()
 
 
-## Starts playing in save slot `which`: an empty slot is a new game.
-func choose_slot(which: int) -> void:
+## Starts playing in save slot `which`: an empty slot is a new game, with the
+## name `named` if one is given.
+func choose_slot(which: int, named := "") -> void:
 	slot = which
 	save_path = slot_path(which)
 	_start_fresh()
 	load_game()
 	_claim()
+	if clean_name(named) != "":
+		# Saved at once, so that the name is there even if she stops right away.
+		save_name = clean_name(named)
+		save_game()
 	changed.emit()
 	effects_changed.emit()
 
@@ -110,6 +119,73 @@ func slot_summary(which: int) -> Dictionary:
 	return data if data != null else {}
 
 
+## What slot `which` is called on the start screen. `data` is its slot_summary().
+func slot_name(which: int, data: Dictionary) -> String:
+	var called := clean_name(data.get("name"))
+	return called if called != "" else "Tallennus %d" % (which + 1)
+
+
+## A name that fits on the start screen: only letters, numbers, single spaces and
+## hyphens, and not too long. "" for anything that is not a name at all.
+func clean_name(text: Variant) -> String:
+	if typeof(text) != TYPE_STRING:
+		return ""
+	var clean := ""
+	for letter: String in text:
+		if letter.to_lower() != letter.to_upper() or letter in "0123456789-":
+			clean += letter
+		elif letter == " " and clean != "" and not clean.ends_with(" "):
+			clean += letter
+	return clean.left(LONGEST_NAME).strip_edges()
+
+
+## Gives the game in slot `which` another name and leaves all the rest as it is.
+func rename_slot(which: int, named: String) -> bool:
+	if not save_enabled:
+		return false
+	var path := slot_path(which)
+	if _read(path) == null:
+		# As in load_game(): what is damaged goes aside, so that it does not take
+		# the place of the good backup.
+		if FileAccess.file_exists(path) and not _move(path, path + ".broken"):
+			return false
+		if _read(path + ".tmp") != null and not _move(path + ".tmp", path):
+			return false
+	var data := slot_summary(which)
+	if data.is_empty() or clean_name(named) == "":
+		return false
+	data["name"] = clean_name(named)
+	return _write(path, data)
+
+
+## How she looks in a save (its slot_summary()): {"wearing": part of her -> item
+## id, "rod": the rod on her back, "held": what is in her hand} ("" for nothing).
+func slot_look(data: Dictionary) -> Dictionary:
+	var hers := {}
+	if typeof(data.get("owned")) == TYPE_ARRAY:
+		for id in data["owned"]:
+			if typeof(id) == TYPE_STRING and Items.ITEMS.has(id):
+				hers[id] = true
+	var worn := {}
+	if typeof(data.get("wearing")) == TYPE_DICTIONARY:
+		for part in data["wearing"]:
+			var id = data["wearing"][part]
+			if typeof(id) == TYPE_STRING and hers.has(id):
+				worn[Items.ITEMS[id].get("wear", part)] = id
+	var rod := ""
+	for id in RODS:
+		if hers.has(id):
+			rod = id
+			break
+	var many: Dictionary = data["counts"] if typeof(data.get("counts")) == TYPE_DICTIONARY else {}
+	var bar := Items.BAR.filter(func(id: String) -> bool:
+		return hers.has(id) if Items.ITEMS[id].get("tool", false) else _whole(many.get(id), 0) > 0)
+	var held = data.get("held")
+	if typeof(held) != TYPE_STRING or not bar.has(held):
+		held = bar[0] if not bar.is_empty() else ""
+	return {"wearing": worn, "rod": rod, "held": "" if Items.ITEMS.get(held, {}).has("wear") else held}
+
+
 ## Empties a save slot for good (with its backup).
 func delete_slot(which: int) -> void:
 	for ending in ["", ".bak", ".tmp", ".broken", ".open"]:
@@ -119,6 +195,7 @@ func delete_slot(which: int) -> void:
 
 
 func _start_fresh() -> void:
+	save_name = ""
 	coins = START_COINS
 	counts.clear()
 	owned.clear()
@@ -281,7 +358,7 @@ func first_cookable() -> String:
 
 ## The best fishing rod she owns, or "" if she has none.
 func best_rod() -> String:
-	for id in ["rod_best", "rod_good", "rod"]:
+	for id in RODS:
 		if has(id):
 			return id
 	return ""
@@ -436,39 +513,43 @@ func save_game() -> bool:
 		# The game has been started twice, and the other window is the newer one.
 		toast.emit.call_deferred("Tätä peliä on pelattu toisessa ikkunassa. Sulje tämä ikkuna.")
 		return false
-	# Write a fresh file beside the save, then swap it in and keep the old save
-	# as a backup. A power cut in the middle can then never leave her with nothing.
-	var fresh := save_path + ".tmp"
-	var file := FileAccess.open(fresh, FileAccess.WRITE)
-	if file == null:
-		toast.emit.call_deferred(SAVE_FAILED)
-		return false
-	file.store_string(JSON.stringify({
+	if not _write(save_path, {
 		"version": SAVE_VERSION,
+		"name": save_name,
 		"coins": coins,
 		"counts": counts,
 		"owned": owned.keys(),
 		"wearing": wearing,
+		"held": bar_selected(),
 		"extra": extra,
 		"saved_at": _today(),
-	}))
+	}):
+		toast.emit.call_deferred(SAVE_FAILED)
+		return false
+	if _known != "":
+		_known = _stamp
+	return true
+
+
+## Writes a save. First a fresh file beside it, then that is swapped in and the
+## old save is kept as a backup. A power cut in the middle can then never leave
+## her with nothing.
+func _write(path: String, data: Dictionary) -> bool:
+	var fresh := path + ".tmp"
+	var file := FileAccess.open(fresh, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data))
 	file.close()
 	# On a full disk the file is cut short without a word: read it back before
 	# it takes the place of the good one.
 	if _read(fresh) == null:
-		toast.emit.call_deferred(SAVE_FAILED)
 		return false
-	var stamp := FileAccess.get_md5(fresh)
+	_stamp = FileAccess.get_md5(fresh)
 	# If the old save cannot be moved aside it must stay where it is.
-	if FileAccess.file_exists(save_path) and not _move(save_path, save_path + ".bak"):
-		toast.emit.call_deferred(SAVE_FAILED)
+	if FileAccess.file_exists(path) and not _move(path, path + ".bak"):
 		return false
-	if not _move(fresh, save_path):
-		toast.emit.call_deferred(SAVE_FAILED)  # the new save waits in .tmp, and load_game() finds it there
-		return false
-	if _known != "":
-		_known = stamp
-	return true
+	return _move(fresh, path)  # (if that fails it waits in .tmp, and load_game() finds it there)
 
 
 ## Remembers what the save holds now. If it later holds something else, another
@@ -506,6 +587,7 @@ func load_game() -> void:
 			data = _read(save_path + ".bak")
 	if data == null:
 		return
+	save_name = clean_name(data.get("name"))
 	coins = _whole(data.get("coins"), START_COINS)
 	counts.clear()
 	owned.clear()
@@ -531,6 +613,8 @@ func load_game() -> void:
 				wearing[Items.ITEMS[worn].get("wear", part)] = worn
 	var saved_extra = data.get("extra")
 	extra = saved_extra.duplicate(true) if typeof(saved_extra) == TYPE_DICTIONARY else {}
+	# What she had in her hand is there again, as in the picture on the start screen.
+	bar_index = maxi(0, bar_items().find(data.get("held")))
 
 
 ## The contents of a save file, or null if it is missing or not readable.

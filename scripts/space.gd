@@ -35,10 +35,13 @@ const Rocket := preload("res://scripts/rocket.gd")
 const Rover := preload("res://scripts/rover.gd")
 const MyBike := preload("res://scripts/my_bike.gd")
 const Blaster := preload("res://scripts/blaster.gd")
+const Aiming := preload("res://scripts/aiming.gd")
 const Hook := preload("res://scripts/hook.gd")
 const Pointer := preload("res://scripts/pointer.gd")
 const SKY_SHADER := preload("res://shaders/sky.gdshader")
 const DUST_SHADER := preload("res://shaders/stardust.gdshader")
+const GLITTER_SHADER := preload("res://shaders/glitter.gdshader")
+const MagicDust := preload("res://scripts/magic_dust.gd")
 
 ## Every planet: [its script, its name in the scene tree, which way it lies
 ## from home, how far away its middle is]. A saved game remembers the planet by
@@ -68,6 +71,11 @@ const SPACE_FULL := 85.0
 ## size of the box round the camera they are in, in metres.
 const DUST_COUNT := 220
 const DUST_BOX := 60.0
+## Wisps of magic dust that twinkle between the planets: how many, how many stars
+## there are in each, and the size of the box round the camera they are in.
+const WISPS := 16
+const WISP_STARS := 46
+const GLITTER_BOX := 84.0
 ## Petals on the wind: how many there are round her at a time.
 const PETALS := 320
 
@@ -87,6 +95,7 @@ var rover: Rover
 var my_bike: MyBike
 var blaster: Blaster
 var hook: Hook
+var aiming: Aiming
 ## Her home from the inside, the same for every planet.
 var room: Home
 ## The sled, while she is riding it on the ring of the ringed planet
@@ -108,6 +117,9 @@ var _sunward := Vector3.RIGHT
 var _dust: MultiMeshInstance3D
 var _dust_material: ShaderMaterial
 var _drift := Vector3.ZERO
+var _glitter: MultiMeshInstance3D
+var _glitter_material: ShaderMaterial
+var _glitter_drift := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -152,12 +164,18 @@ func _ready() -> void:
 	hook.world = self
 	player.hook = hook
 	add_child(hook)
+	aiming = Aiming.new()
+	aiming.name = "Aiming"
+	aiming.world = self
+	player.aiming = aiming
+	add_child(aiming)
 	var pointer := Pointer.new()
 	pointer.space = self
 	add_child(pointer)
 	_build_motes()
 	_build_petals()
 	_build_dust()
+	_build_glitter()
 	_dress_sky()
 
 	var number := clampi(int(Game.extra.get("planet", 1)), 1, lands.size())
@@ -167,6 +185,9 @@ func _ready() -> void:
 		# A little way off with the rocket at her side, so that the camera behind her has room.
 		var aside: Vector3 = -rocket.global_basis.z.normalized()
 		player.place((rocket.global_position + aside * 3.9).normalized(), (rocket.global_position + aside * 3.9 + rocket.global_basis.y.cross(aside) * 8.0).normalized())
+	elif home.is_new_game():
+		rocket.put_back()
+		home.show_rocket()
 	else:
 		rocket.put_back()
 		if home.planet.arc(player.global_position.normalized(), rocket.global_position.normalized()) < 3.5:
@@ -229,6 +250,7 @@ func _change_planet(land: World) -> void:
 	land.position = Vector3.ZERO
 	player.global_position += shift
 	rocket.global_position += shift
+	rocket.dust.shift(shift)
 	rig.global_position += shift
 	here.process_mode = Node.PROCESS_MODE_DISABLED
 	land.process_mode = Node.PROCESS_MODE_INHERIT
@@ -243,6 +265,7 @@ func _change_planet(land: World) -> void:
 			node.queue_free()
 	blaster.clear()
 	hook.clear()
+	aiming.clear()
 	rover.put_away()
 	my_bike.put_away()
 	# Smoke hangs in the air where it was made, so it does not move with its planet.
@@ -251,21 +274,6 @@ func _change_planet(land: World) -> void:
 	_dress_sky()
 	# The list in the corner shows what there is to do on this planet.
 	Game.changed.emit.call_deferred()
-
-
-## The point to fly at to get to another planet. If the planet she is at is in
-## the way, that is up and along the ground first, round the edge of it.
-func way_to(land: World) -> Vector3:
-	var from := player.global_position
-	var to := land.position
-	var line := (to - from).normalized()
-	var nearest := from + line * maxf(0.0, (-from).dot(line))
-	if nearest.length() > here.planet.ground_radius + 18.0 or from.dot(line) > 0.0:
-		return to
-	var up := Planet.up(from)
-	var along := line - up * line.dot(up)
-	along = rig.forward(up) if along.length() < 0.05 else along.normalized()
-	return from + (along + up * 0.75).normalized() * 120.0
 
 
 ## Called by the rocket as it flies: whichever planet is nearest is the one she is at.
@@ -357,6 +365,13 @@ func _process(delta: float) -> void:
 		_dust_material.set_shader_parameter("drift", _drift)
 		_dust_material.set_shader_parameter("streak", rocket.velocity * 0.02)
 		_dust_material.set_shader_parameter("amount", spaceness)
+	_glitter.visible = _dust.visible
+	if _glitter.visible:
+		_glitter.global_position = eye
+		_glitter_drift += rocket.velocity * delta
+		_glitter_drift = Vector3(fposmod(_glitter_drift.x, GLITTER_BOX), fposmod(_glitter_drift.y, GLITTER_BOX), fposmod(_glitter_drift.z, GLITTER_BOX))
+		_glitter_material.set_shader_parameter("drift", _glitter_drift)
+		_glitter_material.set_shader_parameter("amount", smoothstep(0.3, 1.0, spaceness))
 
 
 ## The sun stands still, so one side of each planet has day and the other night.
@@ -575,6 +590,47 @@ func _build_dust() -> void:
 	_dust.custom_aabb = AABB(Vector3.ONE * -DUST_BOX, Vector3.ONE * DUST_BOX * 2.0)
 	_dust.visible = false
 	add_child(_dust)
+
+
+## Magic dust: curling wisps of little coloured stars in a box of their own
+## round the camera (see glitter.gdshader).
+func _build_glitter() -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.use_custom_data = true
+	batch.mesh = MagicDust.star_mesh()
+	batch.instance_count = WISPS * (WISP_STARS if not Controls.light else WISP_STARS >> 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	var each := batch.instance_count / WISPS
+	for w in WISPS:
+		var at := Vector3(rng.randf(), rng.randf(), rng.randf())
+		var way := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var bend := Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.12
+		var paint := Color(MagicDust.COLORS[w % MagicDust.COLORS.size()])
+		for k in each:
+			var t := float(k) / each
+			way = (way + bend).normalized()
+			at += way * 0.34 / each
+			# Dense along its middle, and loose round it.
+			var loose := 0.012 + 0.03 * sin(t * PI)
+			var place := at + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * loose
+			var i := w * each + k
+			batch.set_instance_transform(i, Transform3D.IDENTITY)
+			batch.set_instance_custom_data(i, Color(fposmod(place.x, 1.0), fposmod(place.y, 1.0), fposmod(place.z, 1.0), rng.randf()))
+			batch.set_instance_color(i, (paint if rng.randf() < 0.65 else Color(MagicDust.COLORS[rng.randi() % MagicDust.COLORS.size()])).srgb_to_linear())
+	_glitter_material = ShaderMaterial.new()
+	_glitter_material.shader = GLITTER_SHADER
+	_glitter_material.set_shader_parameter("box", GLITTER_BOX)
+	_glitter = MultiMeshInstance3D.new()
+	_glitter.name = "Glitter"
+	_glitter.multimesh = batch
+	_glitter.material_override = _glitter_material
+	_glitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glitter.custom_aabb = AABB(Vector3.ONE * -GLITTER_BOX, Vector3.ONE * GLITTER_BOX * 2.0)
+	_glitter.visible = false
+	add_child(_glitter)
 
 
 # ------------------------------------------------------------ open ground

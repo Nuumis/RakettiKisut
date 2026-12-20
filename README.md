@@ -1,4 +1,4 @@
-# RakettiKisut
+<h1 align="center"><img src="web/logo.webp" width="440" alt="RakettiKisut"></h1>
 
 A small, warm and calm 3D game about a girl with cat ears on a tiny round planet.
 Designed by a young Finnish game designer; built with [Godot 4.7](https://godotengine.org).
@@ -7,7 +7,7 @@ All in-game text is in Finnish.
 ## Pelaa / Play
 
 **In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
-keyboard and mouse or a controller. Nothing to install; about 21 MB is downloaded the first time.
+keyboard and mouse or a controller. Nothing to install; about 35 MB is downloaded the first time.
 Saved games stay in that browser.
 
 **On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
@@ -22,7 +22,8 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Juokse | ○ | Shift |
 | Syö valittu tai kutsu se luokse | △ | F |
 | Valitse | L1 / R1 | Q / R |
-| Ammu (lelupyssy, lumitykki, tarttumakoukku) | R2 tai △ | hiiri tai F |
+| Ammu (lelupyssy, lumitykki, tarttumakoukku) | R2 tai △ | hiiren vasen nappi tai F |
+| Tähtää | pidä L2 pohjassa | pidä hiiren oikea nappi pohjassa |
 | Ilmassa: kuperkeikka ylöspäin | ✕ uudestaan | välilyönti uudestaan |
 | Ilmassa: syöksy eteenpäin | ○ | Shift |
 | Ponnista seinästä (enintään kolme kertaa) | ✕ seinää vasten | välilyönti seinää vasten |
@@ -30,7 +31,19 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Uistimet (vaihda tai ota pois) | ristiohjain ylös | U |
 | Tauko | Options | Esc |
 
+Each of the six save slots has a name and a picture of the girl as she is in that game, with her clothes and what
+she carries. A new game asks for a name: there are ready-made ones, a board of letters for the controller, and the
+keyboard works too. *Nimeä* on the start screen gives a game another name.
+
+The toy blaster, the snow cannon and the grappling hook can be shot straight away, and then it is enough to point
+roughly at something. Taking aim first brings the eye to the sight of the gun, and the shot goes just where the dot is.
+
+The screen is kept quiet: coins, fish, the bag and the rows of buttons come when they are needed and go away again.
+*Näppäimet* in the pause menu shows every button, for the controller and the keyboard. In the shops, the wardrobe and
+the book of fish the arrows or the left stick choose a picture, L1 and R1 change the rack or the page, and ○ closes.
+
 The pause menu has *Grafiikka*: three ways to draw the world (picture book, ordinary and glowing) and the size of the pixels.
+*Musiikki* there (or M) turns the music on and off, and the left and right arrows on it change the volume.
 
 Raketin lentäminen / Flying the rocket:
 
@@ -101,6 +114,7 @@ mouse belong to whichever window was clicked last. Trains, cats and animals are 
 
 A story: the old rocket is broken, and cat friends help fix it. Mirri swaps the engine and the window for any
 two fish, and Unikki gives her a toy blaster for shooting down a meteor, which has a magic stone inside.
+Signs show the way through this first story; on the other planets one only comes to help after a long search.
 Then she can fly the rocket herself, round the planet or through space to ten others. On each of them somebody needs help,
 and helping them gives her something new:
 
@@ -147,7 +161,7 @@ and helping them gives her something new:
   bounce, tunnels, cardboard boxes and toy mice. Mestari Tassu, the ninja cat, gives her a **grappling hook** that
   takes hold of edges, walls and golden rings, and pulls her there. It works on every planet. Five tall trees
   have a bell to ring, each with a different way up, and the tallest tree needs the hook. At the top she gets the
-  **clothes of a ninja**, and after that the bells can be rung against the clock.
+  **clothes of a ninja**, and after that the bells can be rung against the clock. The jetpack does not work here.
 
 On every planet there are wild animals to pet and five small hidden things to find.
 
@@ -159,11 +173,12 @@ one kind gives a tummy ache); campfires for cooking; a kiosk, a goods shop and a
 with lots of jackets and necklaces; her own home with a bed, a coat rack and furniture; a park with a swing,
 trampoline, sandpit and play rocket; wandering cats that meow; a magic banana; a little steam
 train to the night town on the far side of the planet, and a second railway on a long wooden bridge
-high above it; and six save slots.
+high above it; and six save slots with names.
 
 ## For developers
 
-Everything is built from code at start-up, apart from the voices: there are no other art or sound files.
+Everything in the world is built from code at start-up: there are no models or textures. The only ready-made files are
+the voices, the music, the logo, two fonts and the small pictures of the screen, which are painted from code too (see below).
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
 moved so that the next one is. `scripts/world.gd` builds the home planet, and
@@ -171,7 +186,10 @@ moved so that the next one is. `scripts/world.gd` builds the home planet, and
 `jungle_planet.gd` the others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
 `fawn_quest.gd`, `mars_quest.gd`, `jungle_quest.gd`, `maze_quest.gd` and `winter_quest.gd`. The plan of the maze is `maze.gd` and its hedges `hedges.gd`; the strings of lights are `fairy_lights.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
 `dirt_bike.gd` (her bike) and `monkey_riders.gd` (the monkeys and the race); animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
-everything that can be bought, eaten and worn. Run the self-test with:
+everything that can be bought, eaten and worn. The rocket is
+`rocket_model.gd`, with its trail of stars in `magic_dust.gd`; the models of the guns are `guns.gd`, taking aim is `aiming.gd`, and
+the shots are `blaster.gd` and `hook.gd`. The start screen is `title.gd`, with the moving picture in `intro.gd`, the logo in `logo.gd`, the pictures of the saves in `portrait.gd` and the board
+of letters in `name_board.gd`. Run the self-test with:
 
 ```
 godot --headless --path . --fixed-fps 60 -- --nosave --selftest
@@ -181,12 +199,31 @@ Everyone speaks Finnish. The voices are AI voices, recorded beforehand with Elev
 whom, is in `voices/lines.txt`, `voices/make_voices.py` records the lines that have no recording yet (with your
 own ElevenLabs key), and `scripts/voices.gd` finds them in the game. A line without a recording is only text.
 
+The music is three slow pieces that `music/make_music.py` calculates from scratch (it needs Python with numpy, and
+Windows for the MP3 encoder): chords, drums and a low hum, with no recordings in them. `scripts/music.gd` plays them
+one at a time, the same one first and then any of the three, with 20 to 30 seconds of silence between them.
+`--questtest=music` tests it.
+
 For two players the first copy of the game starts a second one, and they talk over UDP inside the
 computer (`twin.gd`; `friend.gd` shows the other girl). `--twintest` tests that with two real copies
 (without `--fixed-fps`).
 
+Everything that is drawn on the screen gets its looks from `scripts/ui_style.gd`: the colours by what they mean, the two
+fonts, the sizes, and the paper, the buttons and the red ring, whose uneven edges are drawn in `ui_ink.gd`. `hud.gd` is what is seen
+while playing, with `ui_bar.gd` (the bag) and `ui_task_note.gd`; `ui_shelves.gd` is the shops, the wardrobe and
+the book of fish, and `ui_menu.gd` the pause menu, the buttons and the graphics. The small pictures are shapes in `icon.gd`,
+and `ui/make_ui.py` paints them with ink and watercolour into `ui/icons.png`: run it again after adding one.
+`--ui=`, `--shop=`, `--pause`, `--graphics` and `--book` open a screen at once, to take a picture of it.
+
+The fonts are [Bubblegum Sans](https://fonts.google.com/specimen/Bubblegum+Sans) for names and headings and
+[Andika](https://software.sil.org/andika/), made for children who are learning to read, for the rest. Both have the SIL Open Font
+License, which is beside them in `fonts/`.
+
 The signs of the buttons (△ □ ○ ✕) and the tick are in a small font of their own, `fonts/symbols.ttf`, drawn by
 `fonts/make_symbols.py`: a browser has no other fonts to borrow them from.
+
+The logo and the icon are drawn by `logo/make_logo.py`, letters and all; no font is used in them. `web/make_page.py` puts the
+logo on the page of the browser version.
 
 Other developer flags are described at the top of `scripts/dev.gd`.
 

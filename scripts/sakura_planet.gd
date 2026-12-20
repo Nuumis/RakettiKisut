@@ -46,7 +46,6 @@ var _rest: Array[Vector3] = []  # open places: no trees here
 
 func _init() -> void:
 	title = "Sakuraplaneetta"
-	sign_color = PINK[0]
 	house_at = Vector2(-13.0, -8.0)
 	var horizon := Color("e995ad")
 	var high := Color("3d2848")

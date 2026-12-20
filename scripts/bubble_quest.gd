@@ -225,11 +225,6 @@ func _leap(kind: String, at: Vector3, up: Vector3) -> void:
 
 # ------------------------------------------------------------ the sign
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## True while she is out on the water: in a boat, on the board, swimming or in the floating rover.
 func _at_sea() -> bool:
 	var girl := player()
@@ -238,7 +233,7 @@ func _at_sea() -> bool:
 
 
 ## While there are still fish to free: the nearest bubble. Then Nelli.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if step() != STEP.POP or not on_foot():
 		return {}
 	if popped() >= WANTED:

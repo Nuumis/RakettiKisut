@@ -28,7 +28,7 @@ var _frame: Node3D
 func _init() -> void:
 	raise = HIGH
 	paint = [Color("3f8f8a"), Color("2c6a6c")]
-	driver_coat = [Pal.WHITE, Pal.CREAM]
+	driver_kind = "bridge_train"
 	station_name = "SILTAJUNA"
 
 

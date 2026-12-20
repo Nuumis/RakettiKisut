@@ -65,6 +65,10 @@ const LEDGE := 1.15
 const LEAP_SPEED := 6.4
 ## After a fall faster than this she rolls on landing, if she is on the move.
 const ROLL_FALL := 11.0
+## How fast she walks while she takes aim, compared with her usual pace, and how
+## quickly she turns to where she shoots.
+const AIM_PACE := 0.55
+const AIM_TURN := 22.0
 ## How close she has to be to a shop counter to use it, in metres.
 const REACH := 2.4
 const STEP_LENGTH := 1.2
@@ -93,6 +97,8 @@ var jetpack: Jetpack
 var wings: Wings
 ## The grappling hook, which may pull her (hook.gd). Set by space.gd.
 var hook: Node3D
+## Taking aim (aiming.gd). Set by space.gd.
+var aiming: Node3D
 ## The way she is facing, as an arrow along the ground.
 var facing := Vector3.FORWARD
 
@@ -207,6 +213,8 @@ func place(dir: Vector3, toward: Vector3) -> void:
 	_carrier = null
 	if hook != null:
 		hook.clear()
+	if aiming != null:
+		aiming.clear()
 	if _seat != null:
 		_seat = null
 		boat = null
@@ -388,6 +396,9 @@ func _ride(delta: float) -> void:
 	jetpack.lift(delta, 0.0, false, false)
 	wings.lift(delta, 0.0, false, false)
 	girl.global_basis = global_basis
+	if boat != null and _takes_aim():
+		# She turns round on her bench to where she shoots.
+		girl.global_basis = Basis.looking_at(rig.forward(global_basis.y), global_basis.y)
 	girl.speed = 0.0
 	girl.on_floor = true
 	velocity = Vector3.ZERO
@@ -489,9 +500,10 @@ func _physics_process(delta: float) -> void:
 	var grounded := _air_time < COYOTE_TIME
 	var rising := velocity.dot(up)
 	var along := velocity - up * rising
-	var running := not blocked and Input.is_action_pressed("run")
+	var taking_aim: bool = aiming != null and aiming.is_on()
+	var running := not blocked and not taking_aim and Input.is_action_pressed("run")
 	var icy: bool = grounded and not indoors and _on_ice(place)
-	var top_speed := RUN_SPEED if running else WALK_SPEED
+	var top_speed := RUN_SPEED if running else WALK_SPEED * (AIM_PACE if taking_aim else 1.0)
 	var push := GROUND_ACCEL
 	if swimming:
 		top_speed = SWIM_SPEED
@@ -701,7 +713,10 @@ func _physics_process(delta: float) -> void:
 
 	# Turn smoothly toward where she is going.
 	var turned := 0.0
-	if wish.length() > 0.1 and _dash <= 0.0 and _lock <= 0.0:
+	if _takes_aim() and _dash <= 0.0 and _lock <= 0.0 and not fishing.is_active():
+		# She faces what she shoots at, whichever way she walks.
+		facing = facing.rotated(up, facing.signed_angle_to(rig.forward(up), up) * (1.0 - exp(-AIM_TURN * delta)))
+	elif wish.length() > 0.1 and _dash <= 0.0 and _lock <= 0.0:
 		var turn := facing.signed_angle_to(wish.normalized(), up)
 		turned = turn * minf(1.0, TURN_SPEED * delta)
 		facing = facing.rotated(up, turned)
@@ -758,6 +773,11 @@ func _physics_process(delta: float) -> void:
 	# When a wall pushes the camera right up to her, hide her so the view is not full of hair.
 	girl.visible = rig.reach() > 0.8
 	_use_things(blocked)
+
+
+## She has the gun up: she is taking aim, or has just shot.
+func _takes_aim() -> bool:
+	return aiming != null and aiming.holds_up()
 
 
 ## The hook has taken hold, and she flies after it.
@@ -858,9 +878,8 @@ func _use_things(blocked: bool) -> void:
 	Game.set_prompt("" if Game.ui_open else line)
 
 	# The action bar: L1/R1 (Q/R) choose, triangle (F) uses the chosen thing,
-	# and the number keys use a slot straight away. This works even with a
-	# shop window open, since that is where she buys things.
-	# (In a shop window L1/R1 belong to the window, for the clothes racks.)
+	# and the number keys use a slot straight away, even with a shop window open.
+	# (In a shop window L1/R1 and the triangle belong to the window.)
 	for ride in get_tree().get_nodes_in_group("ride"):
 		if not riding or not ride.is_ridden():
 			continue
@@ -889,7 +908,8 @@ func _use_things(blocked: bool) -> void:
 			Game.bar_index = i
 			Game.changed.emit()  # the bar and her hand show the new choice
 			_use_item(carrying[i])
-	if Input.is_action_just_pressed("eat"):
+	# In a shop △ belongs to the window (it sells all the fish of one kind).
+	if not Game.ui_open and Input.is_action_just_pressed("eat"):
 		var chosen := Game.bar_selected()
 		if chosen == "":
 			Game.toast.emit("Sinulla ei ole mitään syötävää. Kioskista saa!")

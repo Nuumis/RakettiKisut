@@ -16,9 +16,9 @@ extends Node3D
 ## What a cat looks like and how it moves its body is in walking_cat.gd.
 ## This script is where the cats live and what they decide to do.
 
-const Pal := preload("res://scripts/pal.gd")
 const Planet := preload("res://scripts/planet.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
+const Cast := preload("res://scripts/cat_cast.gd")
 const Clone := preload("res://scripts/clone.gd")
 
 ## What a cat can say. One is picked at random, never the same twice running.
@@ -178,24 +178,15 @@ func _ready() -> void:
 
 	# The cats. The two numbers are the cat's home, in metres from the plaza of
 	# its town (see world.gd): east, and toward the railway station. Homes must
-	# be at least 6 m from a station. The rest is the coat, as colour pairs from
-	# pal.gd; walking_cat.gd says what each part of a coat is.
-	var tabby := [Pal.GINGER[1], Pal.GINGER[1].darkened(0.18)]
+	# be at least 6 m from a station. What each looks like is in cat_cast.gd.
 	# Day town: on the plaza, on the path to the pond, by the rocket, toward the station.
-	_add_cat(false, Vector2(1.2, 2.2), {"fur": Pal.GINGER, "belly": Pal.CREAM, "socks": Pal.WHITE,
-			"tail_tip": Pal.CREAM, "stripes": tabby})
-	_add_cat(false, Vector2(6.6, 3.4), {"fur": Pal.WHITE, "belly": Pal.WHITE, "tail_tip": Pal.DARK,
-			"ears": Pal.GINGER, "patches": [Pal.GINGER, Pal.DARK, Pal.GINGER]})
-	_add_cat(false, Vector2(-10.2, 6.8), {"fur": Pal.DARK, "belly": Pal.WHITE, "socks": Pal.WHITE,
-			"tail_tip": Pal.WHITE, "eyes_shine": true})
-	_add_cat(false, Vector2(-3.5, 8.5), {"fur": Pal.GREY, "belly": Pal.WHITE, "socks": Pal.WHITE})
+	var day_homes := [Vector2(1.2, 2.2), Vector2(6.6, 3.4), Vector2(-10.2, 6.8), Vector2(-3.5, 8.5)]
+	for i in day_homes.size():
+		_add_cat(false, day_homes[i], Cast.BY_DAY[i])
 	# Night town: by the campfire, near the kiosk, on the way to the station.
-	# Pale coats and shining eyes, so that they show in the dark.
-	_add_cat(true, Vector2(3.0, 1.6), {"fur": Pal.CREAM, "belly": Pal.WHITE, "socks": Pal.DARK,
-			"tail_tip": Pal.DARK, "ears": Pal.DARK})
-	_add_cat(true, Vector2(-4.0, -5.0), {"fur": Pal.WHITE, "belly": Pal.WHITE})
-	_add_cat(true, Vector2(-2.5, 7.0), {"fur": Pal.CREAM, "belly": Pal.WHITE, "tail_tip": Pal.GINGER,
-			"stripes": Pal.GINGER})
+	var night_homes := [Vector2(3.0, 1.6), Vector2(-4.0, -5.0), Vector2(-2.5, 7.0)]
+	for i in night_homes.size():
+		_add_cat(true, night_homes[i], Cast.BY_NIGHT[i])
 
 	# The plaza cat sits looking at her when the game starts: the first thing she sees.
 	var first := cats[0]
@@ -218,7 +209,7 @@ func copy_nearest(from: Vector3, seconds: float, count: int) -> bool:
 	talk_to(s)
 	for i in count:
 		var model := WalkingCat.new()
-		for part in ["fur", "belly", "socks", "tail_tip", "ears", "stripes", "patches", "eyes_shine"]:
+		for part in WalkingCat.LOOKS:
 			model.set(part, s.cat.get(part))
 		var copy := Clone.new()
 		copy.planet = _planet
@@ -233,8 +224,7 @@ func copy_nearest(from: Vector3, seconds: float, count: int) -> bool:
 func _add_cat(by_night: bool, home: Vector2, coat: Dictionary) -> void:
 	var cat := WalkingCat.new()
 	cat.eyes_shine = by_night
-	for part in coat:
-		cat.set(part, coat[part])
+	Cast.dress(cat, coat)
 	add_child(cat)
 
 	var s := Stroller.new()
@@ -360,9 +350,16 @@ func _think(s: Stroller, index: int, delta: float, girl: Vector3) -> float:
 				return 0.0
 			return _stroll(s, index, delta)
 		Mood.SIT:
+			if s.cat.rest == "sleep" and girl_distance < WATCH_DISTANCE * 0.7:
+				s.cat.rest = "loaf"  # it has heard her
 			if s.wait <= 0.0:
-				# Up again. A short stand gives the legs time to unfold.
-				_stand(s, 0.7)
+				if s.cat.rest == "sleep" or s.cat.rest == "loaf":
+					# First a good long stretch.
+					s.cat.rest = "stretch"
+					s.wait = 1.9
+				else:
+					# Up again. A short stand gives the legs time to unfold.
+					_stand(s, 0.7)
 		Mood.STAND:
 			# If she is close but too far round to see by turning the head alone,
 			# the cat turns its whole body to look at her.
@@ -386,7 +383,7 @@ func _stroll(s: Stroller, index: int, delta: float) -> float:
 	if left < ARRIVE:
 		# There. Have a rest: sitting down, or just standing about.
 		if not s.sat_last_time and _rng.randf() < SIT_CHANCE:
-			_sit(s, _rng.randf_range(7.0, 14.0))
+			_sit(s, _rng.randf_range(7.0, 14.0), Cast.RESTS[_rng.randi() % Cast.RESTS.size()])
 		else:
 			s.sat_last_time = false
 			_stand(s, _rng.randf_range(2.0, 5.5))
@@ -498,7 +495,8 @@ func _stand(s: Stroller, seconds: float) -> void:
 	s.turning_to_her = false
 
 
-func _sit(s: Stroller, seconds: float) -> void:
+func _sit(s: Stroller, seconds: float, rest := "sit") -> void:
+	s.cat.rest = rest
 	s.mood = Mood.SIT
 	s.speed = 0.0
 	s.wait = seconds

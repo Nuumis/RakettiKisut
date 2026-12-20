@@ -32,19 +32,28 @@ func _ready() -> void:
 	if Game.slot < 0:
 		# Nobody has chosen a save slot yet: show the start screen first.
 		Controls.release()
-		Looks.plain_light()
 		var title := Title.new()
 		title.name = "Title"
-		title.straight_to_slots = OS.get_cmdline_user_args().has("--title=slots") or Twin.role == Twin.Role.SECOND
+		title.straight_to_slots = Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--title=") and arg != "--title=play") or Twin.role == Twin.Role.SECOND
 		add_child(title)
-		title.chosen.connect(func(which: int) -> void:
+		title.chosen.connect(func(which: int, named: String) -> void:
 			if Controls.in_browser:
 				Controls.capture()  # a browser only gives the mouse right after a click
 			title.queue_free()
-			Game.choose_slot(which)
+			Game.choose_slot(which, named)
 			_start_game())
 	else:
 		_start_game()
+
+
+## Where the camera and the girl (her middle) are, and what the light is like
+## there: the look of the picture follows them (looks.gd).
+func what_is_seen() -> Dictionary:
+	if space == null:
+		return {}
+	var at := space.player.global_position
+	return {"camera": space.rig.camera, "girl": at + space.here.planet.up_at(at) * 0.6, "sun": space.sun_way(),
+			"day": space.here.day, "sky": space.here.sky, "spaceness": space.spaceness, "indoors": space.player.indoors}
 
 
 ## Builds the world and everything on screen, for the chosen save slot.

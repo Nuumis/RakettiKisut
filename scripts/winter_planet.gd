@@ -69,7 +69,6 @@ var _pines: Array = []  # [direction, size] of the trees that get lights
 
 func _init() -> void:
 	title = "Talviplaneetta"
-	sign_color = Color("a9d4f5")
 	house_at = Vector2(-13.5, -1.5)
 	house_faces = Vector2(0.0, 1.0)
 	sky = {

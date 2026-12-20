@@ -301,6 +301,62 @@ static func board_with_hole(parent: Node3D, size: Vector3, radius: float, up: fl
 	return add(parent, _meshes[key], mat, pos, rot_deg)
 
 
+## A board sawn along `outline` (its corners, as Vector2), `thick` metres thick and
+## with its edges planed off by `bevel`: a fin, a star, a paw. It lies in the
+## XY plane, with its middle at `pos`.
+static func plate(parent: Node3D, outline: Array, thick: float, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO, bevel := 0.02) -> MeshInstance3D:
+	var key := ["plate", outline, thick, bevel]
+	if not _meshes.has(key):
+		var rim := PackedVector2Array(outline)
+		var area := 0.0
+		for i in rim.size():
+			area += rim[i].cross(rim[(i + 1) % rim.size()])
+		if area < 0.0:
+			rim.reverse()  # anticlockwise from the front
+		var inner := PackedVector2Array()
+		for i in rim.size():
+			var a := (rim[i] - rim[posmod(i - 1, rim.size())]).normalized()
+			var b := (rim[(i + 1) % rim.size()] - rim[i]).normalized()
+			var in_way := (a.orthogonal() + b.orthogonal()) * -0.5
+			inner.append(rim[i] + in_way * bevel / maxf(0.35, in_way.length_squared()))
+		var h := thick * 0.5
+		var quads := []
+		for i in rim.size():
+			var j := (i + 1) % rim.size()
+			var steps := [[inner, h], [rim, h - minf(bevel, h)], [rim, minf(bevel, h) - h], [inner, -h]]
+			for k in 3:
+				var top: PackedVector2Array = steps[k][0]
+				var low: PackedVector2Array = steps[k + 1][0]
+				if k == 1 and bevel >= h:
+					continue
+				quads.append([[_lift(low[i], steps[k + 1][1]), _lift(low[j], steps[k + 1][1]), _lift(top[j], steps[k][1]), _lift(top[i], steps[k][1])], []])
+		var faces := Geometry2D.triangulate_polygon(inner)
+		for t in range(0, faces.size(), 3):
+			var a := inner[faces[t]]
+			var b := inner[faces[t + 1]]
+			var c := inner[faces[t + 2]]
+			if (b - a).cross(c - a) < 0.0:
+				var swap := b
+				b = c
+				c = swap
+			quads.append([[_lift(a, h), _lift(b, h), _lift(c, h), _lift(c, h)], []])
+			quads.append([[_lift(c, -h), _lift(b, -h), _lift(a, -h), _lift(a, -h)], []])
+		_meshes[key] = _patch(quads)
+	return add(parent, _meshes[key], mat, pos, rot_deg)
+
+
+static func _lift(at: Vector2, z: float) -> Vector3:
+	return Vector3(at.x, at.y, z)
+
+
+## The corners of a star with `points` points, for plate().
+static func star(points: int, outer: float, inner: float) -> Array:
+	var corners := []
+	for k in points * 2:
+		corners.append(Vector2.from_angle(PI * 0.5 + k * PI / points) * (outer if k % 2 == 0 else inner))
+	return corners
+
+
 ## Flat pieces with four corners each, as [[a, b, c, d], [a normal for each, or
 ## none]]. The corners go anticlockwise seen from the side that shows.
 static func _patch(quads: Array) -> ArrayMesh:

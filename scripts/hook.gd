@@ -1,9 +1,9 @@
 extends Node3D
 ## The ninja's grappling hook (tarttumakoukku), from Mestari Tassu on the
 ## climbing planet. With it in her hand the camera looks over her shoulder, and
-## a golden ring shows where the hook would hold. △ (or R2, or a mouse click)
-## shoots it there, and she flies after it. ✕ on the way lets go, and △ shoots
-## again, from the air too.
+## a golden ring shows where the hook would hold. R2 (or △, or a mouse click)
+## shoots it there, and she flies after it. ✕ on the way lets go, and R2 shoots
+## again, from the air too. With L2 she can take aim first (aiming.gd).
 ##
 ## It is forgiving: pointing close to something is enough, and if there is an
 ## edge just above the place (or she points under a platform), the hook takes
@@ -15,10 +15,13 @@ extends Node3D
 ## pull() while `pulling` is true.
 
 const Pal := preload("res://scripts/pal.gd")
+const Style := preload("res://scripts/ui_style.gd")
+const Ink := preload("res://scripts/ui_ink.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Puffs := preload("res://scripts/puffs.gd")
+const Guns := preload("res://scripts/guns.gd")
 
 const ITEM := "grapple"
 ## How far it reaches, and how far to the ground it must be at least, in metres.
@@ -69,7 +72,7 @@ func _ready() -> void:
 	_dot = AimDot.new()
 	_dot.visible = false
 	screen.add_child(_dot)
-	_head = head()
+	_head = Guns.paw()
 	add_child(_head)
 	_rope = Build.cylinder(self, 0.022, 0.022, 1.0, Mat.pair(Pal.PLUM), Vector3.ZERO, Vector3.ZERO, 6)
 	_mark = Node3D.new()
@@ -87,18 +90,6 @@ func _ready() -> void:
 	ball.radius = 0.24
 	_ball.shape = ball
 	_ball.collision_mask = 1 | 4
-
-
-## The hook itself: a cat's paw with three golden claws, pointing along -Z.
-static func head() -> Node3D:
-	var paw := Node3D.new()
-	var fur := Mat.pair(Pal.PLUM)
-	Build.sphere(paw, 0.085, fur, Vector3.ZERO, Vector3(1.0, 0.8, 1.1), 10)
-	for k in 3:
-		var toe := Build.pivot(paw, Vector3.ZERO, Vector3(0.0, 0.0, k * 120.0))
-		Build.sphere(toe, 0.045, fur, Vector3(0.0, 0.06, -0.07), Vector3.ONE, 8)
-		Build.cylinder(toe, 0.0, 0.022, 0.11, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.085, -0.135), Vector3(-72.0, 0.0, 0.0), 6)
-	return paw
 
 
 ## It is in her hand, and she can use it here.
@@ -138,8 +129,14 @@ func fire() -> void:
 		way -= world.player.up_direction * way.dot(world.player.up_direction)
 		if way.length() > 0.3:
 			world.player.facing = way.normalized()
+	world.aiming.kick(1.2)
 	Sfx.play("whoosh", -4.0, 1.7)
-	Sfx.play("plop", -6.0, 1.9)
+	Sfx.play("twang", -4.0)
+
+
+## The hook is out of the gun.
+func is_out() -> bool:
+	return _state != IDLE
 
 
 ## ✕: she lets go and flies on by herself.
@@ -221,6 +218,7 @@ func _follow_thing() -> void:
 func _physics_process(delta: float) -> void:
 	var ready_now := held()
 	_dot.visible = ready_now
+	_dot.near = world.rig.aim
 	if pulling and (world.player.riding or world.player.indoors or world.rocket.in_flight()):
 		clear()
 		world.player.girl.roped = false
@@ -396,18 +394,20 @@ func _clear(from: Vector3, to: Vector3, short: float) -> bool:
 # ------------------------------------------------------------ showing it
 
 func _hand() -> Vector3:
-	var held_thing: Node3D = world.player.girl._held
-	return held_thing.global_position if held_thing != null else world.player.global_position + world.player.up_direction * 0.8
+	return world.aiming.muzzle()
 
 
 func _process(_delta: float) -> void:
 	var out := _state != IDLE
 	_head.visible = out
 	_rope.visible = out
+	var girl: Node3D = world.player.girl
+	girl.hook_away = out
 	if not out:
 		return
 	var hand := _hand()
 	var way := _tip - hand
+	girl.reel = way.length() * 4.0  # (the reel turns as the rope runs out)
 	if way.length() < 0.05:
 		_rope.visible = false
 		return
@@ -437,6 +437,7 @@ func _show_mark(delta: float) -> void:
 ## The aiming dot: golden when the hook would hold.
 class AimDot extends Control:
 	var hooked := false
+	var near := 0.0  # she is taking aim: the dot is smaller
 	var _open := 0.0
 
 	func _ready() -> void:
@@ -449,12 +450,16 @@ class AimDot extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var paint := Pal.LEMON.lerp(Color("ffc83a"), _open)
-		draw_circle(Vector2.ZERO, 6.0 + _open * 2.0, Pal.COFFEE)
-		draw_circle(Vector2.ZERO, 3.5 + _open * 2.0, paint)
+		var item := get_canvas_item()
+		var paint := Style.PAGE.lerp(Pal.GOLD, _open)
+		var dot := Ink.egg(Vector2.ZERO, Vector2.ONE * (4.5 + _open * 2.0 * (1.0 - near)))
+		draw_colored_polygon(dot, paint)
+		Ink.ink(item, dot, Vector2.ZERO, 2.6, Style.INK, 2)
 		# Three claws that open when there is something to hold.
 		for k in 3:
 			var a := k * TAU / 3.0 - PI * 0.5
-			var r := 14.0 + _open * 5.0
-			draw_arc(Vector2.ZERO, r, a - 0.42, a + 0.42, 10, Pal.COFFEE, 6.0)
-			draw_arc(Vector2.ZERO, r, a - 0.36, a + 0.36, 10, paint, 2.5)
+			var line := PackedVector2Array()
+			for i in 9:
+				line.append(Vector2.from_angle(a + lerpf(-0.46, 0.46, i / 8.0)) * (14.0 + _open * 5.0))
+			Ink.stroke(item, line, 7.0, Style.INK, k)
+			Ink.stroke(item, line, 3.2, paint, k)

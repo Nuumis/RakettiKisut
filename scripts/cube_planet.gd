@@ -51,7 +51,6 @@ var _plants := {}
 
 func _init() -> void:
 	title = "Kuutioplaneetta"
-	sign_color = Pal.YELLOW[0]
 	house_at = Vector2(-13.0, 11.0)
 	house_faces = Vector2(0.0, 11.0)
 	var horizon := Color("eef8ee")

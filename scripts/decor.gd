@@ -6,6 +6,7 @@ extends RefCounted
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
+const Guns := preload("res://scripts/guns.gd")
 
 
 static func tree(rng: RandomNumberGenerator) -> Node3D:
@@ -161,27 +162,9 @@ static func planter(rng: RandomNumberGenerator) -> Node3D:
 	return p
 
 
-## The rocket. For now it is only something lovely to look at.
+## The rocket with all its parts in place, only to look at (see rocket_model.gd).
 static func rocket() -> Node3D:
-	var r := Node3D.new()
-	var cream := Mat.pair(Pal.CREAM)
-	var red := Mat.pair(Pal.RED)
-	var dark := Mat.pair(Pal.DARK)
-	# Three fins: one at the back and two at the front corners, so none hides the window.
-	for i in 3:
-		var arm := Build.pivot(r, Vector3.ZERO, Vector3(0.0, i * 120.0, 0.0))
-		Build.box(arm, Vector3(0.12, 1.5, 0.9), cream, Vector3(0.0, 0.7, 0.98), Vector3(-18.0, 0.0, 0.0))
-	Build.cylinder(r, 0.45, 0.62, 0.55, dark, Vector3(0.0, 0.55, 0.0), Vector3.ZERO, 12)
-	# A red body with pale bands: pale alone would vanish against the pale sky.
-	Build.cylinder(r, 0.78, 0.78, 2.4, red, Vector3(0.0, 2.0, 0.0), Vector3.ZERO, 16)
-	Build.cylinder(r, 0.8, 0.8, 0.26, cream, Vector3(0.0, 1.05, 0.0), Vector3.ZERO, 16)
-	Build.cylinder(r, 0.8, 0.8, 0.16, cream, Vector3(0.0, 3.12, 0.0), Vector3.ZERO, 16)
-	Build.cylinder(r, 0.0, 0.78, 1.3, red, Vector3(0.0, 3.85, 0.0), Vector3.ZERO, 16)
-	Build.sphere(r, 0.12, cream, Vector3(0.0, 4.5, 0.0), Vector3.ONE, 8)
-	Build.cylinder(r, 0.38, 0.38, 0.1, cream, Vector3(0.0, 2.3, -0.76), Vector3(90.0, 0.0, 0.0), 16)
-	Build.cylinder(r, 0.28, 0.28, 0.12, Mat.pair(Pal.WATER), Vector3(0.0, 2.3, -0.78), Vector3(90.0, 0.0, 0.0), 16)
-	solid_cylinder(r, 1.0, 4.2)
-	return r
+	return load("res://scripts/rocket_model.gd").whole()
 
 
 ## What each kind of fish looks like: body, belly, stripes (or none), fins,
@@ -279,31 +262,11 @@ static func held(id: String) -> Node3D:
 		"soda":
 			Build.cylinder(h, 0.03, 0.035, 0.11, Mat.pair(Pal.RED), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 8)
 			Build.cylinder(h, 0.014, 0.025, 0.05, Mat.pair(Pal.RED), Vector3(0.0, 0.015, 0.0), Vector3.ZERO, 8)
-		"blaster":
-			# A chunky toy blaster held out in front.
-			var blue := Mat.cel(Color("4a8fd0"), Color("2f6aa0"))
-			var orange := Mat.cel(Color("f08a3c"), Color("c86a26"))
-			Build.box(h, Vector3(0.08, 0.1, 0.26), blue, Vector3(0.0, -0.02, -0.08))
-			Build.cylinder(h, 0.035, 0.035, 0.16, orange, Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 8)
-			Build.box(h, Vector3(0.05, 0.12, 0.06), orange, Vector3(0.0, -0.09, 0.0))
-		"snow_cannon":
-			# Like the blaster, but ice blue, with a wide white mouth.
-			var ice := Mat.cel(Color("8fd3ea"), Color("5f9fc0"))
-			Build.box(h, Vector3(0.09, 0.11, 0.26), ice, Vector3(0.0, -0.02, -0.08))
-			Build.sphere(h, 0.075, Mat.pair(Pal.WHITE), Vector3(0.0, 0.07, -0.05), Vector3.ONE, 9)
-			Build.cylinder(h, 0.04, 0.065, 0.18, Mat.pair(Pal.WHITE), Vector3(0.0, 0.0, -0.28), Vector3(90.0, 0.0, 0.0), 10)
-			Build.box(h, Vector3(0.05, 0.12, 0.06), Mat.cel(Color("4a8fd0"), Color("2f6aa0")), Vector3(0.0, -0.09, 0.0))
-		"grapple":
-			# A plum-coloured launcher with a reel of rope, and the paw hook at its end.
-			Build.cylinder(h, 0.035, 0.045, 0.24, Mat.pair(Pal.PLUM), Vector3(0.0, 0.0, -0.1), Vector3(90.0, 0.0, 0.0), 10)
-			Build.torus(h, 0.035, 0.052, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.0, -0.2), Vector3(90.0, 0.0, 0.0))
-			Build.cylinder(h, 0.065, 0.065, 0.06, Mat.pair(Pal.WHITE), Vector3(0.0, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
-			Build.cylinder(h, 0.075, 0.075, 0.015, Mat.pair(Pal.PLUM), Vector3(0.037, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
-			Build.cylinder(h, 0.075, 0.075, 0.015, Mat.pair(Pal.PLUM), Vector3(-0.037, -0.05, -0.04), Vector3(0.0, 0.0, 90.0), 12)
-			var paw: Node3D = load("res://scripts/hook.gd").head()
-			paw.position = Vector3(0.0, 0.0, -0.27)
-			paw.scale = Vector3.ONE * 0.8
-			h.add_child(paw)
+		"blaster", "snow_cannon", "grapple":
+			# (The middle of the grip is in the middle of her hand.)
+			var gun := Guns.model(id)
+			gun.position = Vector3(0.0, 0.022, -0.016)
+			h.add_child(gun)
 		"rover_remote":
 			# A little box with a big red button and a feeler.
 			Build.box(h, Vector3(0.1, 0.035, 0.15), Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, -0.05), Vector3(14.0, 0.0, 0.0))

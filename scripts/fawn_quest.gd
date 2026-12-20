@@ -258,13 +258,8 @@ func _light(lantern: Dictionary, with_sound: bool) -> void:
 
 # ------------------------------------------------------------ the signs
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## Points at the next lantern on the way, and at last at the big tree.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if step() != STEP.LOST or not on_foot():
 		return {}
 	var tree: Vector3 = world.glade()

@@ -113,7 +113,9 @@ func _talk() -> void:
 		STEP.BELLS:
 			if not Game.has("grapple"):
 				_give_hook()
-			say("Mestari Tassu", [["Nuoli näyttää lähimmän kellon. Kiipeä puun huipulle!", "Koukku tarttuu reunoihin, seiniin ja renkaisiin.", "Jos putoat, yritä uudestaan. Niin ninjatkin tekevät!"][randi() % 3]])
+			var tip := randi() % 3
+			say("Mestari Tassu", [["Nuoli näyttää lähimmän kellon. Kiipeä puun huipulle!", "Koukku tarttuu reunoihin, seiniin ja renkaisiin.", "Jos putoat, yritä uudestaan. Niin ninjatkin tekevät!"][tip]],
+					show_way if tip == 0 else Callable())
 		STEP.GIANT:
 			_staying = STEP.GIANT
 			Game.extra[key] = STEP.DONE
@@ -186,12 +188,10 @@ func _ring(i: int) -> void:
 	if step() == STEP.BELLS and list.size() >= world.bells.size():
 		go_to(STEP.GIANT)
 		Sfx.play("go")
-		hud().show_big("DING DONG!")
 		Game.toast.emit("Kaikki kellot soivat! Mestari Tassu odottaa jättipuun huipulla.")
 	else:
 		Game.save_game()
 		Game.changed.emit()
-		Game.toast.emit("Ding dong! Kello soi! %d/%d" % [list.size(), world.bells.size()])
 
 
 static func _time_text(seconds: float) -> String:
@@ -248,7 +248,7 @@ func tasks() -> Array:
 			return ["Kiipeilyplaneetta", [["Hypi kiipeilypuun huipulle", false], ["Juttele Mestari Tassun kanssa", false]]]
 		STEP.BELLS:
 			var many := rung().size()
-			return ["Kiipeilyplaneetta", [["Soita kellot %d/%d" % [many, world.bells.size()], false], ["Tarttumakoukku: △", false]]]
+			return ["Kiipeilyplaneetta", [["Soita kellot %d/%d" % [many, world.bells.size()], false]]]
 		STEP.GIANT:
 			return ["Kiipeilyplaneetta", [["Kellot soivat!", true], ["Nouse jättipuun huipulle", false]]]
 	if running:
@@ -266,13 +266,8 @@ func refresh() -> void:
 	_move_tassu()
 
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## The sign points to Tassu, or to the nearest silent bell.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if not on_foot():
 		return {}
 	if step() in [STEP.START, STEP.GIANT]:

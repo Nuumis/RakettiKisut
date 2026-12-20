@@ -76,6 +76,12 @@ VOICES = {
     "Apina": ["Liam"],
 }
 
+# How they are asked to speak. Those who are not here speak as the words make them.
+# The narrator was much too keen at first: the game is calm, and so is its storyteller.
+# (Keep this short: a longer direction is sometimes read aloud. Listen for that in one-word lines.)
+CALM = "[calm] "
+MOODS = {"Kertoja": CALM, "Raketti": CALM}
+
 
 def stop(message):
     print("\n" + message)
@@ -184,9 +190,13 @@ def find_voice(voices, names):
     return None
 
 
-def fetch(server, key, voice, text, goal):
-    sound = ask(server, key, f"/v1/text-to-speech/{urllib.parse.quote(voice['voice_id'])}?output_format=mp3_24000_48",
-                {"text": text, "model_id": MODEL, "language_code": "fi"})
+def fetch(server, key, voice, text, goal, mood=""):
+    body = {"text": text, "model_id": MODEL, "language_code": "fi"}
+    if mood:
+        # Every exclamation mark makes the voice shout a little.
+        body["text"] = mood + text.replace("!", ".")
+        body["voice_settings"] = {"stability": 1.0, "similarity_boost": 0.75, "style": 0.0}
+    sound = ask(server, key, f"/v1/text-to-speech/{urllib.parse.quote(voice['voice_id'])}?output_format=mp3_24000_48", body)
     if len(sound) < 1000 or not (sound[:3] == b"ID3" or (sound[0] == 0xFF and sound[1] & 0xE0 == 0xE0)):
         stop(f"What came for \"{text}\" is not a recording, so it was not saved.")
     goal.parent.mkdir(exist_ok=True)
@@ -258,7 +268,7 @@ def main():
             print(f"  {who}: {used[who]['name']}")
         done = 0
         with concurrent.futures.ThreadPoolExecutor(2) as helpers:
-            jobs = [helpers.submit(fetch, server, key, used[who], text, goal) for who, text, goal in wanted]
+            jobs = [helpers.submit(fetch, server, key, used[who], text, goal, MOODS.get(who, "")) for who, text, goal in wanted]
             try:
                 for job in concurrent.futures.as_completed(jobs):
                     job.result()

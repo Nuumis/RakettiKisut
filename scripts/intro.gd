@@ -1,107 +1,164 @@
 extends SubViewport
-## The moving picture behind the start screen: the girl and her cat walk on and
-## on round a tiny planet, past her house and trees, while the rocket flies by
-## under the stars and the other planets. It begins among the stars, and the
-## view comes down to the little planet.
+## The moving picture behind the start screen: the girl walks on and on round a
+## tiny planet at sunset, past houses and trees, and her rocket flies by her
+## side with a trail of magic dust.
 ##
-## It is drawn small and shown with big pixels, just like the game itself.
-## title.gd makes this and shows its picture.
+## It has the same sky and the same light as the game, and looks.gd paints it in
+## the look she has chosen. title.gd makes this and shows its picture.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
 const Girl := preload("res://scripts/girl.gd")
-const WalkingCat := preload("res://scripts/walking_cat.gd")
+const RocketModel := preload("res://scripts/rocket_model.gd")
+const MagicDust := preload("res://scripts/magic_dust.gd")
 const House := preload("res://scripts/house.gd")
+const SKY := preload("res://shaders/sky.gdshader")
 
 ## The little planet: its size, and how fast she walks on it, in metres.
 const RADIUS := 16.0
 const PACE := 1.7
-## How long the view takes to come down from the stars.
-const ARRIVAL := 2.6
-## The rocket flies by this often, and takes this long.
-const FLYBY_EVERY := 11.0
-const FLYBY_TIME := 5.0
+## How long the view takes to settle down at the beginning.
+const ARRIVAL := 3.2
+## What time of day it is: 0.5 is sunset, 0 is night (sky.gdshader).
+const DAY := 0.42
+const TINT := Vector3(1.0, 0.88, 0.8)
+## Which way the sun is: low, behind the one who looks.
+const SUN := Vector3(-0.55, 0.5, 0.67)
+## The view shows this much from top to bottom, in degrees, on a screen of
+## this shape. A narrower screen shows as much from side to side instead.
+const VIEW := 48.0
+const SHAPE := 16.0 / 9.0
+## Where on the path she is, how big she is on this tiny planet, and how far she
+## is turned toward the one who looks, in degrees.
+const GIRL_AT := 1.9
+const GIRL_SIZE := 1.85
+const GIRL_TURNED := 34.0
+## Where the middle of the rocket is, how big it is, how far it leans and how
+## fast it seems to fly.
+const ROCKET_AT := Vector3(7.0, RADIUS + 5.9, -4.0)
+const ROCKET_SIZE := 1.2
+const ROCKET_LEANS := 57.0
+const ROCKET_SPEED := 9.0
+## When the save slots come, the rocket is off: how fast it gains speed, and how
+## long it can still be seen. The view rises into the sky by this much, in degrees.
+const OFF := 26.0
+const OFF_TIME := 1.6
+const RISES := 20.0
+const RISE_TIME := 0.9
 
+## The sunset of the first planet (world.gd), only deeper at the top.
+var _colors := {
+	"day_horizon": Color("fdfbee"), "day_zenith": Color("faf5de"),
+	"dusk_horizon": Color("f29a62"), "dusk_zenith": Color("2b1a5c"),
+	"night_horizon": Color("4a2f3d"), "night_zenith": Color("17103a"),
+	"cloud_dusk": Color("fac299"), "cloud_night": Color("5c4257"),
+	"star_color": Pal.LEMON,
+}
 var _globe: Node3D
 var _girl: Girl
-var _cat: WalkingCat
 var _camera: Camera3D
 var _rocket: Node3D
 var _flame: Node3D
-var _smoke: CPUParticles3D
+var _dust: MagicDust
 var _planets: Array[Node3D] = []
 var _time := 0.0
+## How long ago the save slots came, or below 0 if they have not.
+var _since := -1.0
 
 
 func _ready() -> void:
 	own_world_3d = true
-	transparent_bg = true  # title.gd paints the evening sky behind
-	msaa_3d = Viewport.MSAA_DISABLED
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	RenderingServer.global_shader_parameter_set(&"world_tint", Vector3.ONE)
+	RenderingServer.global_shader_parameter_set(&"world_tint", TINT)
 
 	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = _colors["dusk_zenith"]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color.BLACK
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
+	sun.basis = Basis.looking_at(-SUN.normalized())
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	if Controls.light:
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	add_child(sun)
 	_camera = Camera3D.new()
-	_camera.fov = 48.0
-	_camera.far = 400.0
+	_camera.far = 4000.0
 	add_child(_camera)
+	size_changed.connect(_fit)
+	_fit()
 
-	_build_planet()
-	_build_walkers()
 	_build_sky()
+	_build_planet()
+	_girl = Girl.new()
+	add_child(_girl)
+	var up := Vector3.UP.rotated(Vector3.BACK, -GIRL_AT / RADIUS)
+	_girl.position = up * (RADIUS + 0.02)
+	_girl.basis = Basis(Vector3.BACK, -GIRL_AT / RADIUS) * Basis(Vector3.UP, deg_to_rad(-90.0 - GIRL_TURNED)) * Basis.from_scale(Vector3.ONE * GIRL_SIZE)
+	_girl.on_floor = true
+	_build_far_planets()
 	_build_rocket()
 	_process(0.0)
 
 
-## Jumps to the end of the arrival (when she cannot wait).
-func hurry() -> void:
-	_time = maxf(_time, ARRIVAL)
+func _fit() -> void:
+	var shape := minf(float(size.x) / maxf(size.y, 1.0), SHAPE)
+	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(VIEW * 0.5)) * SHAPE / shape))
+
+
+## The save slots come: the rocket flies off and the view rises into the sky,
+## where it is quiet behind them. At once, if there was nothing to see before.
+func rise(at_once := false) -> void:
+	_since = maxf(_since, 0.0)
+	if at_once:
+		_time = ARRIVAL
+		_since = OFF_TIME
+
+
+## For looks.gd: see what_is_seen() in main.gd.
+func what_is_seen() -> Dictionary:
+	return {"camera": _camera, "girl": _girl.position + _girl.basis.y * 0.6, "sun": SUN.normalized(),
+			"day": DAY, "sky": _colors, "spaceness": 0.0, "indoors": false}
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	_time += minf(delta, 0.05)
+	if _since >= 0.0:
+		_since += minf(delta, 0.05)
 	_globe.rotation.z = _time * PACE / RADIUS
-	# The view comes down from the stars, and then sways a little.
+	_girl.speed = PACE / GIRL_SIZE * 1.5
+	# The view settles down, and then sways a little.
 	var k := 1.0 - pow(1.0 - clampf(_time / ARRIVAL, 0.0, 1.0), 3.0)
-	var at := Vector3(sin(_time * 0.25) * 0.5, RADIUS + lerpf(9.0, 2.5, k), 10.5)
-	_camera.position = at
-	_camera.rotation_degrees = Vector3(lerpf(38.0, 4.0, k), rad_to_deg(sin(_time * 0.25) * 0.04), 0.0)
-	_girl.speed = PACE * 1.5
-	_cat.pace = PACE * 0.8
+	_camera.position = Vector3(sin(_time * 0.25) * 0.4, RADIUS + lerpf(5.0, 2.6, k), lerpf(14.0, 10.5, k))
+	var up := smoothstep(0.0, RISE_TIME, _since) * (RISES + (_camera.fov - VIEW) * 0.5)
+	_camera.rotation_degrees = Vector3(lerpf(-6.0, 2.5, k) + up, rad_to_deg(sin(_time * 0.25) * 0.03), 0.0)
 	for i in _planets.size():
 		_planets[i].rotation.y = _time * (0.1 + 0.04 * i)
-	_fly_by()
+	_fly(delta)
 
 
-## The rocket comes from the left, climbs over the planets and is gone again.
-func _fly_by() -> void:
-	var t := fposmod(_time - 1.4, FLYBY_EVERY) / FLYBY_TIME
-	var flying := _time > 1.4 and t < 1.0
-	_rocket.visible = flying
-	_smoke.emitting = flying and t < 0.95
-	if not flying:
+## The rocket stays by her side and rocks a little; it is the dust that streams
+## past, as if it flew.
+func _fly(delta: float) -> void:
+	_rocket.visible = _since < OFF_TIME
+	if not _rocket.visible:
+		_dust.fly(delta, _rocket.global_transform, 0.0)
 		return
-	var here := _path(t)
-	var way := (_path(t + 0.01) - here).normalized()
-	_rocket.position = here
-	_rocket.basis = Basis(Quaternion(Vector3.UP, way)).rotated(way, _time * 1.2)
-	_flame.scale.y = 1.0 + 0.2 * sin(_time * 40.0)
-
-
-func _path(t: float) -> Vector3:
-	return Vector3(lerpf(-19.0, 21.0, t), RADIUS + 2.2 + sin(t * PI * 0.8) * 6.5 + t * 2.0, -12.0 + sin(t * PI) * 5.0)
+	var gone := maxf(_since, 0.0)
+	var lean := deg_to_rad(-ROCKET_LEANS + sin(_time * 0.7) * 3.0)
+	_rocket.basis = Basis(Vector3.BACK, lean) * Basis(Vector3.UP, PI + 0.1 + sin(_time * 0.43) * 0.2) * Basis.from_scale(Vector3.ONE * ROCKET_SIZE)
+	var way := _rocket.basis.y.normalized()
+	_rocket.position = ROCKET_AT + Vector3(sin(_time * 0.5) * 0.25, sin(_time * 0.9) * 0.22, 0.0) - way * (2.4 * ROCKET_SIZE - OFF * 0.5 * gone * gone)
+	_flame.scale.y = 0.75 + 0.1 * sin(_time * 40.0) + minf(gone, 0.5)
+	_dust.shift(way * -ROCKET_SPEED * delta)
+	_dust.fly(delta, _rocket.global_transform, 0.4 if gone == 0.0 else 1.0)
 
 
 # ------------------------------------------------------------ building
@@ -149,58 +206,48 @@ func _build_planet() -> void:
 		_place(flower, rng.randf() * round_it, rng.randf_range(0.8, 4.2) * (1.0 if rng.randf() < 0.65 else -1.0))
 
 
-func _build_walkers() -> void:
-	_girl = Girl.new()
-	add_child(_girl)
-	_girl.position = Vector3(0.35, RADIUS + 0.02, 0.1)
-	_girl.rotation_degrees.y = -90.0
-	_girl.on_floor = true
-	_cat = WalkingCat.new()
-	_cat.position = Vector3(-0.95, RADIUS, 0.3)
-	_cat.rotation_degrees.y = -90.0
-	_cat.scale = Vector3.ONE * 1.25
-	add_child(_cat)
-
-
+## The sky of the game (see space.gd).
 func _build_sky() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = SKY
+	for part: String in _colors:
+		paint.set_shader_parameter(part, _colors[part])
+	paint.set_shader_parameter("sun_dir", SUN.normalized())
+	paint.set_shader_parameter("day", DAY)
+	var ball := SphereMesh.new()
+	ball.radius = 1500.0
+	ball.height = 3000.0
+	var dome := MeshInstance3D.new()
+	dome.mesh = ball
+	dome.material_override = paint
+	dome.position.y = RADIUS
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dome)
+
+
+## The red planet with its ring, the water planet and the mushroom planet.
+func _build_far_planets() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var speck := SphereMesh.new()
-	speck.radius = 0.16
-	speck.height = 0.32
-	speck.radial_segments = 4
-	speck.rings = 2
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = speck
-	batch.instance_count = 420
-	for i in batch.instance_count:
-		var at := Vector3(rng.randf_range(-95.0, 95.0), rng.randf_range(0.0, 130.0), -90.0 - rng.randf() * 20.0)
-		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.5, 1.8)), at))
-	var stars := MultiMeshInstance3D.new()
-	stars.multimesh = batch
-	stars.material_override = Mat.glow(Pal.LEMON)
-	add_child(stars)
-
-	# The red planet with its ring, the water planet and the mushroom planet.
-	var red := _far_planet(Vector3(29.0, RADIUS + 12.0, -42.0), 4.2, Mat.cel(Color("dd3a42"), Color("a82335")))
+	var red := _far_planet(Vector3(3.5, RADIUS + 20.5, -46.0), 2.7, Mat.cel(Color("dd3a42"), Color("a82335")))
 	red.rotation_degrees = Vector3(22.0, 0.0, 16.0)
-	Build.torus(red, 6.0, 7.9, Mat.pair(Pal.CREAM), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.12, 1.0))
-	var blue := _far_planet(Vector3(-25.0, RADIUS + 8.0, -46.0), 3.4, Mat.cel(Color("35b5d6"), Color("2391b8")))
+	Build.torus(red, 3.9, 5.1, Mat.pair(Pal.CREAM), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.12, 1.0))
+	var blue := _far_planet(Vector3(35.0, RADIUS + 7.0, -46.0), 3.4, Mat.cel(Color("35b5d6"), Color("2391b8")))
+	blue.scale.x = 0.82  # (so near the edge the view stretches things sideways)
 	Build.sphere(blue, 1.2, Mat.pair(Pal.GRASS), Vector3(0.6, 1.2, 2.6), Vector3(1.0, 1.0, 0.5), 12)
 	Build.sphere(blue, 0.9, Mat.pair(Pal.GRASS), Vector3(-1.4, -0.5, -2.7), Vector3(1.0, 1.0, 0.5), 12)
-	var green := _far_planet(Vector3(13.0, RADIUS + 8.5, -50.0), 2.6, Mat.cel(Color("06d6a0"), Color("0aa787")))
+	var green := _far_planet(Vector3(-35.0, RADIUS + 20.0, -50.0), 2.6, Mat.cel(Color("06d6a0"), Color("0aa787")))
 	for i in 26:
 		var dir := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
 		Build.sphere(green, rng.randf_range(0.25, 0.55), Mat.glow([Color("ef476f"), Color("ffd166"), Color("ff8fa8")][i % 3]), dir * 2.65, Vector3.ONE, 7)
 
 
-func _far_planet(at: Vector3, size: float, mat: Material) -> Node3D:
+func _far_planet(at: Vector3, big: float, mat: Material) -> Node3D:
 	var tilt := Node3D.new()
 	tilt.position = at
 	add_child(tilt)
 	var ball := Build.pivot(tilt)
-	Build.sphere(ball, size, mat, Vector3.ZERO, Vector3.ONE, 28)
+	Build.sphere(ball, big, mat, Vector3.ZERO, Vector3.ONE, 28)
 	_planets.append(ball)
 	return tilt
 
@@ -211,33 +258,10 @@ func _build_rocket() -> void:
 	var model := Decor.rocket()
 	for body in model.find_children("*", "StaticBody3D", true, false):
 		body.free()
-	model.scale = Vector3.ONE * 0.75
 	_rocket.add_child(model)
-	_flame = Build.pivot(_rocket, Vector3(0.0, 0.1, 0.0))
-	Build.cylinder(_flame, 0.32, 0.0, 1.9, Mat.glow(Color("ff9a3c")), Vector3(0.0, -0.95, 0.0), Vector3.ZERO, 10)
-	Build.cylinder(_flame, 0.19, 0.0, 1.1, Mat.glow(Color("fff0a8")), Vector3(0.0, -0.55, 0.0), Vector3.ZERO, 10)
-	_smoke = CPUParticles3D.new()
-	var puff := SphereMesh.new()
-	puff.radius = 0.4
-	puff.height = 0.8
-	puff.radial_segments = 7
-	puff.rings = 4
-	_smoke.mesh = puff
-	_smoke.material_override = Mat.pair(Pal.WHITE)
-	_smoke.amount = 40
-	_smoke.lifetime = 1.6
-	_smoke.local_coords = false
-	_smoke.gravity = Vector3.ZERO
-	_smoke.direction = Vector3.DOWN
-	_smoke.spread = 12.0
-	_smoke.initial_velocity_min = 0.6
-	_smoke.initial_velocity_max = 1.4
-	var fade := Curve.new()
-	fade.add_point(Vector2(0.0, 0.6))
-	fade.add_point(Vector2(0.3, 1.0))
-	fade.add_point(Vector2(1.0, 0.0))
-	_smoke.scale_amount_curve = fade
-	_smoke.position = Vector3(0.0, -1.9, 0.0)
-	_smoke.emitting = false
-	_rocket.add_child(_smoke)
+	_flame = RocketModel.flames()
+	_flame.position.y = 0.07
+	_rocket.add_child(_flame)
 	Build.no_shadows(_rocket)
+	_dust = MagicDust.new()
+	add_child(_dust)

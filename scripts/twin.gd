@@ -185,7 +185,7 @@ func _join(where: String) -> void:
 	role = Role.SECOND
 	_heard = 0.0
 	Controls.use_pad(PAD)
-	Sfx.set_music(false)  # one music box is enough
+	Sfx.set_music(false)  # the first copy plays the music
 
 
 ## The other one is gone: this copy goes on by itself.
@@ -201,7 +201,7 @@ func _left() -> void:
 	if was == Role.SECOND:
 		_feel(0, 0, PackedFloat32Array())
 		Input.flush_buffered_events()
-		Sfx.set_music(true)
+		Sfx.set_music(Sfx.music.chosen_on)
 	Controls.use_pad(Controls.ANY_PAD)
 	if knew:
 		Game.toast.emit("Kaverisi lähti. Voit jatkaa yksin.")
@@ -381,7 +381,7 @@ func _my_state() -> Dictionary:
 		"at": girl.global_position, "turn": girl.global_basis.get_rotation_quaternion(),
 		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting, "cheer": girl._cheer > 0.0,
 		"tricks": girl.tricks, "trick": girl.trick_name, "glide": girl.gliding, "rope": [girl.roped, girl.rope_slope],
-		"wear": wear, "held": girl._held_id, "rod": girl._has_rod, "fish": girl._holding,
+		"wear": wear, "held": girl._held_id, "aim": [girl.raised, girl.aim_pitch], "rod": girl._has_rod, "fish": girl._holding,
 		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still,
 		"craft": craft[0], "craft_at": craft[1],
 		"flies": space.rocket.in_flight(), "rocket": space.rocket.global_transform, "power": space.rocket._power,

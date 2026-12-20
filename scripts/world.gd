@@ -50,6 +50,9 @@ const PARTS := [
 ## side, looking at the goods shop, so that walking straight ahead leads to
 ## its counter and not into the flower bed in the middle of the plaza.
 const SPAWN := Vector2(3.0, 4.5)
+## A new game starts here instead: on the path to the old rocket, which stands in
+## full view a little to the right of her (see show_rocket()).
+const FIRST_AT := Vector2(-6.4, 2.9)
 const PLAZA_RADIUS := 3.6
 const KIOSK_AT := Vector2(-6.0, -4.5)
 const GOODS_AT := Vector2(0.0, -7.5)
@@ -161,7 +164,8 @@ var mote_color := Pal.WHITE[0]
 var title := "Kotiplaneetta"
 ## The same as in "Löysit Sieniplaneetan!". Empty for names that end in -ta: those just get an n.
 var title_found := ""
-var sign_color := Pal.WILLOW
+## False where the jetpack does nothing at all.
+var jetpack_works := true
 ## What is said when the rocket has to fly a long way to a landing place.
 var no_landing_here := "Etsitään hyvä laskeutumispaikka…"
 
@@ -261,7 +265,7 @@ func nearest_land(dir: Vector3) -> Vector3:
 	return dir
 
 
-## False where the jetpack must not burn, and what is said then.
+## False where she must not fly yet, and what is said if she tries with the jetpack.
 func may_fly() -> bool:
 	return true
 
@@ -278,9 +282,21 @@ func push_out(_at: Vector3) -> Vector3:
 
 ## What is said when the game starts here.
 func hello() -> String:
-	if Game.best_rod() != "":
-		return "Tervetuloa takaisin!"
-	return "Tervetuloa! Osta onki tavarakaupasta."
+	return "Tervetuloa! Mennään katsomaan vanhaa rakettia." if is_new_game() else "Tervetuloa takaisin!"
+
+
+## True until she has looked at the old rocket for the first time.
+func is_new_game() -> bool:
+	return int(Game.extra.get("story", 0)) == 0 and Game.best_rod() == "" and not Game.extra.get("rocket_fixed", false)
+
+
+## The first picture of a new game: she stands on the path with the old rocket
+## ahead, all of it in sight between the message and the ground.
+func show_rocket() -> void:
+	player.place(village(FIRST_AT), village(ROCKET_AT))
+	var up := Planet.up(player.global_position)
+	rig.pitch = deg_to_rad(-5.0)
+	rig.global_basis = rig.global_basis.rotated(up, deg_to_rad(13.0)).orthonormalized()
 
 
 # ------------------------------------------------------------ for parts to use

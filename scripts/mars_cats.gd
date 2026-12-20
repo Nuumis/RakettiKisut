@@ -8,6 +8,7 @@ extends Node3D
 
 const Planet := preload("res://scripts/planet.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
+const Cast := preload("res://scripts/cat_cast.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
 
 ## Where each lives, in metres from the landing place (x is east, y south).
@@ -65,6 +66,10 @@ func _ready() -> void:
 		k.body.belly = coat[1]
 		k.body.feelers = true
 		k.body.feeler_glow = coat[2]
+		k.body.build = ["cat", "round", "slim", "kitten", "fluffy"][i % 5]
+		if i % 3 == 1:
+			k.body.stripes = [coat[0][1], coat[0][1].darkened(0.2)]
+			k.body.freckles = true
 		k.body.scale = Vector3.ONE * _rng.randf_range(1.15, 1.45)
 		add_child(k.body)
 		k.home = world.village(HOMES[i])
@@ -112,6 +117,8 @@ func _stroll(k: Kitty, delta: float, away: float) -> void:
 	var planet: Planet = world.planet
 	if away < 2.2:
 		k.wait = maxf(k.wait, 0.7)  # it stops to look at her
+		if k.body.rest != "loaf":
+			k.body.rest = "sit"
 	if k.wait > 0.0:
 		k.wait -= delta
 		k.speed = move_toward(k.speed, 0.0, delta * 3.0)
@@ -123,6 +130,7 @@ func _stroll(k: Kitty, delta: float, away: float) -> void:
 		var to := k.goal - k.place * k.goal.dot(k.place)
 		if planet.arc(k.place, k.goal) < 0.3 or to.length() < 0.0001:
 			k.wait = _rng.randf_range(1.0, 7.0)
+			k.body.rest = Cast.RESTS.pick_random()
 		else:
 			k.facing = k.facing.slerp(to.normalized(), minf(1.0, 4.0 * delta)).normalized()
 			k.speed = move_toward(k.speed, PACE, delta * 2.0)

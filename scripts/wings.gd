@@ -40,6 +40,10 @@ func lift(_delta: float, rising: float, airborne: bool, held: bool) -> float:
 	return rising
 
 
+func works_here() -> bool:
+	return true
+
+
 ## How many flaps she has before she must land. Where she must not fly yet it is only one.
 func flaps() -> int:
 	var world: Node = player.get_parent().get("here")

@@ -11,6 +11,7 @@ const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Outfit := preload("res://scripts/outfit.gd")
 const Decor := preload("res://scripts/decor.gd")
+const Guns := preload("res://scripts/guns.gd")
 
 const CHEER_TIME := 0.8
 ## Her middle, which she turns round when she somersaults: metres above her feet.
@@ -19,8 +20,13 @@ const MIDDLE := 0.5
 const GLIDE_TILT := deg_to_rad(-66.0)
 ## Every trick and how long it takes, in seconds.
 const TRICKS := {"flip": 0.46, "twist": 0.62, "kick": 0.44, "dash": 0.32, "roll": 0.42, "climb": 0.3}
-## Things she points with an outstretched arm.
-const AIMED := ["blaster", "snow_cannon", "grapple"]
+## Things she holds in her right hand, with the left one under them.
+const AIMED := Guns.ALL
+## How far she turns her left shoulder forward then, and where her right hand is:
+## while she only carries it, and when she has raised it to her eye.
+const TWIST := 0.5
+const CARRIED := Vector3(0.12, 0.425, -0.13)
+const RAISED := Vector3(0.07, 0.525, -0.185)
 
 const IRIS := Color("a5633a")
 const LIPS := [Color("b03a45"), Color("8a2636")]
@@ -76,8 +82,23 @@ var _glow_tint := Color.WHITE
 var _rod_back: Node3D
 var _rod_hand: Node3D
 var _rod_kind := "none"
-var _held: Node3D
+## The rod she has in a picture of another game than this one (portrait.gd).
+var only_rod = null
+var _held: Node3D    # what is in her hand hangs from this: one of the next two
+var _held_l: Node3D
+var _held_r: Node3D
 var _held_id := ""
+## The gun in her hand (guns.gd), or null.
+var gun: Node3D
+## How far she has raised it to her eye (0 to 1), and how far up it points then.
+var raised := 0.0
+var aim_pitch := 0.0
+## True while the hook is out, and how far its reel has turned (hook.gd).
+var hook_away := false
+var reel := 0.0
+var _raise := 0.0
+var _shots := 0
+var _since_shot := 9.0
 var _dressed = null  # the clothes set_outfit() made last
 var _rod_tip: Node3D
 
@@ -103,6 +124,7 @@ var _ride := 0.0
 var _skid := 0.0
 var _cling := 0.0
 var _bank := 0.0
+var _turned_away := 0.0  # how far her body is turned from where she is going
 ## True while she glides with the butterfly wings: head first, lying on the air.
 var gliding := false
 var _glide := 0.0
@@ -134,7 +156,9 @@ func _ready() -> void:
 
 	# The fishing rod exists twice: slung on her back, and in her hand while fishing.
 	_rod_back = Build.pivot(_body, Vector3(0.03, 0.5, 0.135), Vector3(0.0, 0.0, 28.0))
-	_held = Build.pivot(_fore_l, Vector3(0.0, -0.155, -0.02))
+	_held_l = Build.pivot(_fore_l, Vector3(0.0, -0.155, -0.02))
+	_held_r = Build.pivot(_fore_r, Vector3(0.0, -0.128, -0.006))
+	_held = _held_l
 	_rod_hand = Build.pivot(_fore_r, Vector3(0.0, -0.135, 0.0), Vector3(-125.0, 0.0, 0.0))
 	_rod_tip = Build.pivot(_rod_hand, Vector3(0.0, 1.075, 0.0))
 	_dress_rods()
@@ -347,7 +371,7 @@ func _ear(side: float, fur: Material, inner: Material) -> Node3D:
 
 ## Puts her best rod on her back and in her hand, each kind with its own looks.
 func _dress_rods() -> void:
-	var kind := Game.best_rod()
+	var kind: String = only_rod if only_rod != null else Game.best_rod()
 	if kind == _rod_kind:
 		return
 	_rod_kind = kind
@@ -432,19 +456,15 @@ func _process(delta: float) -> void:
 		turn += Vector3(GLIDE_TILT * _glide, 0.0, clampf(turning * 0.12, -0.5, 0.5) * _glide)
 	if _rope > 0.01:
 		# After the hook: the arm with it stretched out ahead, and the rest of her behind it.
-		_blend(pose, [-0.25 + legs * 2.0, 0.55, 0.3, 1.3, 2.9, 0.35, 0.05, 0.7, 0.0, 0.5, 0.05, 0.0], _rope)
+		_blend(pose, [-0.25 + legs * 2.0, 0.55, 0.3, 1.3, 0.35, 2.9, 0.7, 0.05, 0.5, 0.0, 0.05, 0.0], _rope)
 		turn = turn.lerp(Vector3(clampf(rope_slope - PI * 0.5, -1.75, 0.0), 0.0, 0.0), _rope)
 	if _hold > 0.0:
 		# The right arm holds the rod out in front; a cast flicks it back, then forward.
 		pose[ARM_R] = lerpf(pose[ARM_R], 1.25 - sin(_cast_kick * PI) * 1.5, _hold)
 		pose[OUT_R] = lerpf(pose[OUT_R], 0.0, _hold)
 		pose[ELBOW_R] = lerpf(pose[ELBOW_R], 0.0, _hold)
-	var aim := _aim * (1.0 - _rope) * (1.0 - _swim) * (1.0 - _air * 0.4) * (1.0 - cheer) if _trick_time < 0.0 else 0.0
-	if aim > 0.0:
-		pose[ARM_L] = lerpf(pose[ARM_L], 1.05, aim)
-		pose[OUT_L] = lerpf(pose[OUT_L], 0.05, aim)
-		pose[ELBOW_L] = lerpf(pose[ELBOW_L], 0.45, aim)
-	_held.rotation.x = lerpf(-(pose[ARM_L] + pose[ELBOW_L]) * aim, -1.35, _rope)
+	_raise = lerpf(_raise, raised, 1.0 - exp(-16.0 * delta))
+	var aim := _aim * (1.0 - _rope) * (1.0 - _swim) * (1.0 - _ride) * (1.0 - _air * 0.4 * (1.0 - _raise)) * (1.0 - cheer) if _trick_time < 0.0 else 0.0
 	# On a dirt bike her feet are on the pegs and her hands on the handlebars.
 	_blend(pose, [0.72, 0.72, 0.1, 0.1, 1.12 + cheer * 1.2, 1.12 + cheer * 1.2, 0.2, 0.2, 0.0, 0.0, 0.3, -0.2], _ride)
 
@@ -454,8 +474,10 @@ func _process(delta: float) -> void:
 	_shin_r.rotation.x = -pose[KNEE_R]
 	_arm_l.rotation = Vector3(pose[ARM_L], 0.0, -pose[OUT_L])
 	_arm_r.rotation = Vector3(pose[ARM_R], 0.0, pose[OUT_R])
-	_fore_l.rotation.x = pose[ELBOW_L]
-	_fore_r.rotation.x = pose[ELBOW_R]
+	_fore_l.rotation = Vector3(pose[ELBOW_L], 0.0, 0.0)
+	_fore_r.rotation = Vector3(pose[ELBOW_R], 0.0, 0.0)
+	_held_r.rotation = Vector3(-1.35 * _rope, 0.0, 0.0)
+	_hold_gun(aim, delta)
 
 	# Bob while walking, bounce while running, breathe while standing still.
 	# Sitting, her whole body drops so that her hips rest on this node's position.
@@ -465,13 +487,68 @@ func _process(delta: float) -> void:
 	_body.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash + breath, 1.0 + _squash * 0.5)
 	var upright := (1.0 - _sit) * (1.0 - _ride) * (1.0 - _swim)
 	var whirl := cheer_progress * TAU if _cheer > 0.0 and _ride <= 0.0 else 0.0
-	_body.rotation = Vector3(pose[LEAN], s * 0.13 * _swing * upright + whirl, _bank * upright)
+	_body.rotation = Vector3(pose[LEAN], s * 0.13 * _swing * upright * (1.0 - aim) + whirl - TWIST * aim, _bank * upright)
+	_turned_away = TWIST * aim
 	_tumble.rotation = turn
 	var rolling := trick_name == "roll" and _trick_time >= 0.0
 	_tumble.position.y = MIDDLE - (0.17 * sin(clampf(_trick_time / float(TRICKS["roll"]), 0.0, 1.0) * PI) if rolling else 0.0)
 
 	_move_head(s, cheer, delta)
 	_move_loose_ends(delta)
+
+
+## Both hands on the gun, as far as `aim` says: the right one on its grip, the
+## left one under it. It points ahead, or along `aim_pitch` when she has raised it.
+func _hold_gun(aim: float, delta: float) -> void:
+	_since_shot += delta
+	if gun == null:
+		return
+	Guns.pose(gun, _shots, _since_shot, hook_away, reel)
+	if aim <= 0.001:
+		return
+	# The kick of a shot: back and up at once, and then softly down again.
+	var kick := exp(-_since_shot * 9.0) * minf(1.0, _since_shot * 60.0)
+	var slope := lerpf(-0.2, clampf(aim_pitch, -0.9, 1.2), _raise) + kick * 0.3
+	# (Her body is turned, and the gun must still point ahead.)
+	var ahead := Basis(Vector3.UP, TWIST * aim + lerpf(0.12, 0.0, _raise)) * Basis(Vector3.RIGHT, slope)
+	var hand := CARRIED.lerp(RAISED, _raise)
+	# Pointing up or down, it turns about her shoulders.
+	var shoulders := Vector3(0.0, 0.6, 0.0)
+	hand = shoulders + Basis(Vector3.RIGHT, slope * 0.75 * _raise) * (hand - shoulders) + Vector3(0.0, 0.012, 0.045) * kick
+	hand = Basis(Vector3.UP, TWIST * aim) * hand
+	_reach(_arm_r, _fore_r, hand, Vector3(0.75, -1.0, 0.35), aim)
+	var arm := _arm_r.basis * _fore_r.basis
+	_held_r.basis = Basis(_held_r.basis.get_rotation_quaternion().slerp((arm.inverse() * ahead).get_rotation_quaternion(), aim))
+	var fore := gun.get_node(^"Fore") as Node3D
+	_reach(_arm_l, _fore_l, hand + ahead * (fore.position + gun.position + Vector3(0.0, -0.02, 0.0)), Vector3(-0.9, -1.0, 0.1), aim)
+
+
+## Bends an arm so that the middle of her hand comes to `to` (a place on her body),
+## with the elbow out toward `elbow`. `part` is how much of the way it goes there.
+func _reach(arm: Node3D, fore: Node3D, to: Vector3, elbow: Vector3, part: float) -> void:
+	const UPPER := 0.115
+	const LOWER := 0.126
+	var way := to - arm.position
+	var far := clampf(way.length(), 0.06, UPPER + LOWER - 0.002)
+	var u := way.normalized()
+	var bend := PI - acos(clampf((UPPER * UPPER + LOWER * LOWER - far * far) / (2.0 * UPPER * LOWER), -1.0, 1.0))
+	# Where her hand is when the elbow bends so much and the shoulder not at all.
+	var hand := Vector3(0.0, -UPPER - LOWER * cos(bend), -LOWER * sin(bend)).normalized()
+	var out := (elbow - u * elbow.dot(u)).normalized()
+	var turned := Basis(out.cross(u), u, -out) * Basis(Vector3.RIGHT, hand, Vector3.RIGHT.cross(hand)).inverse()
+	arm.quaternion = arm.quaternion.slerp(turned.get_rotation_quaternion(), part)
+	fore.rotation.x = lerpf(fore.rotation.x, bend, part)
+
+
+## The gun in her hand has gone off.
+func shoot() -> void:
+	_shots += 1
+	_since_shot = 0.0
+
+
+## Where the shot comes out.
+func muzzle() -> Vector3:
+	return (gun.get_node(^"Muzzle") as Node3D).global_position if gun != null else _held.global_position
 
 
 ## Standing, walking and running, with knees and elbows that bend.
@@ -547,7 +624,7 @@ func _play_trick(pose: Array, delta: float) -> Vector3:
 ## Her head looks where she is turning, and her face shows how she feels.
 func _move_head(s: float, cheer: float, delta: float) -> void:
 	_head.rotation.z = sin(_time * 0.9) * 0.035 - _bank * 0.5
-	_head.rotation.y = lerpf(_head.rotation.y, clampf(turning * 0.06, -0.5, 0.5) - s * 0.08 * _swing, 1.0 - exp(-10.0 * delta))
+	_head.rotation.y = lerpf(_head.rotation.y, clampf(turning * 0.06, -0.5, 0.5) - s * 0.08 * _swing + _turned_away, 1.0 - exp(-10.0 * delta))
 	# Swimming, her head tips back so her face stays out of the water. In the
 	# air she looks up on the way up and down on the way down.
 	var nod := sin(_time * 0.6) * 0.02 - _body.rotation.x * 0.7 + clampf(_moved.y * 0.03, -0.25, 0.2) * _air
@@ -684,15 +761,21 @@ func set_rod(has_rod: bool) -> void:
 	_update_rods()
 
 
-## Puts a small model of item `id` in her left hand ("" for empty hands).
+## Puts a small model of item `id` in her left hand ("" for empty hands), or a gun in her right hand.
 func hold_item(id: String) -> void:
 	if id == _held_id:
 		return
 	_held_id = id
 	for child in _held.get_children():
 		child.queue_free()
+	_held = _held_r if id in AIMED else _held_l
+	gun = null
 	if id != "":
-		_held.add_child(Decor.held(id))
+		var thing := Decor.held(id)
+		_held.add_child(thing)
+		if id in AIMED:
+			gun = thing.get_child(0)
+			_since_shot = 9.0
 	_spread_glow(self)
 
 
@@ -712,6 +795,7 @@ func rod_tip() -> Vector3:
 
 func _update_rods() -> void:
 	_rod_hand.visible = _has_rod and _holding
+	_held_r.visible = not _holding  # (that hand has the rod now)
 	_rod_back.visible = _has_rod and not _holding
 
 

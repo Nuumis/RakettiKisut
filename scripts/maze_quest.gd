@@ -182,7 +182,7 @@ func tasks() -> Array:
 		STEP.START:
 			return ["Pensassokkelo", [["Juttele Siirin kanssa portilla", false]]]
 		STEP.SEARCH:
-			return ["Pensassokkelo", [["Etsi Nappi sokkelon keskeltä", false], ["Taikakerä (△) näyttää tien", false]]]
+			return ["Pensassokkelo", [["Etsi Nappi sokkelon keskeltä", false]]]
 		STEP.FOUND:
 			return ["Pensassokkelo", [["Löysit Napin!", true], ["Palaa Siirin luo portille", false]]]
 	if _hiding >= 0:

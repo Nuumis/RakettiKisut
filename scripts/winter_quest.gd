@@ -233,13 +233,8 @@ func refresh() -> void:
 	_tiuku.set_mark("!" if step() in [STEP.START, STEP.LIT] else ("?" if step() == STEP.LIGHTS else ""))
 
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## The sign that points to Tiuku or to the next button.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if not on_foot():
 		return {}
 	if step() in [STEP.START, STEP.LIT]:

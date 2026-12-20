@@ -65,6 +65,9 @@ var look_name: String = LOOKS.keys()[0]
 var pixels := _suits(look_name)
 var look := {}
 
+## Whose picture this is: the game (main.gd) or the start screen (title.gd). It
+## says in what_is_seen() where the camera and the girl are, and what the light
+## is like there.
 var _main: Control
 var _world: SubViewport
 var _picture: TextureRect
@@ -73,12 +76,6 @@ var _paint_view: SubViewport
 var _finish: ShaderMaterial
 var _mask: MeshInstance3D
 var _brush: MeshInstance3D
-
-
-## The start screen is always plain, also after a game in another look.
-static func plain_light() -> void:
-	RenderingServer.global_shader_parameter_set(&"look_edge", PLAIN["edge"])
-	RenderingServer.global_shader_parameter_set(&"look_paint", PLAIN["surface"])
 
 
 func begin(main: Control, world_view: SubViewport, picture: TextureRect) -> void:
@@ -250,29 +247,32 @@ func _process(_delta: float) -> void:
 
 ## The air, the glow and the sunlight follow the place she is in and its time of day.
 func _follow() -> void:
-	if look.is_empty() or look["raw"] or _main.space == null:
+	if look.is_empty() or look["raw"]:
 		return
-	var space: Node = _main.space
-	var camera: Camera3D = space.rig.camera
+	var seen: Dictionary = _main.what_is_seen()
+	if seen.is_empty():
+		return
+	var camera: Camera3D = seen["camera"]
 	for sheet in [_mask, _brush]:
 		if sheet.get_parent() != camera:
 			camera.add_child(sheet)
-		sheet.material_override.set_shader_parameter(&"girl", space.player.global_position + space.here.planet.up_at(space.player.global_position) * 0.6)
-	var day: float = space.here.day
-	var indoors: bool = space.player.indoors
-	var sky: Dictionary = space.here.sky
+		sheet.material_override.set_shader_parameter(&"girl", seen["girl"])
+	var day: float = seen["day"]
+	var indoors: bool = seen["indoors"]
+	var sky: Dictionary = seen["sky"]
+	var spaceness: float = seen["spaceness"]
 	var air: Color = sky["dusk_horizon"].lerp(sky["day_horizon"], clampf(day * 2.0 - 1.0, 0.0, 1.0))
 	if day < 0.5:
 		air = sky["night_horizon"].lerp(sky["dusk_horizon"], day * 2.0)
 	air = air.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set(&"look_air", Vector3(air.r, air.g, air.b))
 	var surface: Vector4 = look["surface"]
-	surface.z *= 0.0 if indoors else 1.0 - space.spaceness
+	surface.z *= 0.0 if indoors else 1.0 - spaceness
 	RenderingServer.global_shader_parameter_set(&"look_paint", surface)
 	# The glow is stronger in the dark.
 	_finish.set_shader_parameter(&"shine", lerpf(look["night"], look["day"], smoothstep(0.15, 0.9, day)))
 	# Sunlight falls into the picture from the side where the sun is.
-	var sun: Vector3 = camera.global_basis.inverse() * space.sun_way()
+	var sun: Vector3 = camera.global_basis.inverse() * (seen["sun"] as Vector3)
 	var at := Vector2(sun.x, -sun.y)
 	at = at.normalized() * 1.25 if at.length() > 0.01 else Vector2(0, -1.25)
 	var warm := Color(1.0, 0.72, 0.4).lerp(Color(1.0, 0.9, 0.66), clampf(day * 2.0 - 1.0, 0.0, 1.0))
@@ -280,7 +280,7 @@ func _follow() -> void:
 	if indoors:
 		strength = 0.0
 	_finish.set_shader_parameter(&"flare_at", at)
-	_finish.set_shader_parameter(&"flare", Vector3(warm.r, warm.g, warm.b) * strength * (1.0 - space.spaceness))
+	_finish.set_shader_parameter(&"flare", Vector3(warm.r, warm.g, warm.b) * strength * (1.0 - spaceness))
 
 
 func _exit_tree() -> void:

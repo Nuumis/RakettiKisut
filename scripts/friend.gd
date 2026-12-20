@@ -17,6 +17,7 @@ const Wings := preload("res://scripts/wings.gd")
 const Rover := preload("res://scripts/rover.gd")
 const DirtBike := preload("res://scripts/dirt_bike.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
+const MagicDust := preload("res://scripts/magic_dust.gd")
 
 const NAME := "Kaveri"
 const COLOR := Color("ff8fb8")
@@ -51,6 +52,7 @@ var _craft: Node3D
 var _craft_kind := ""
 var _rocket: Node3D
 var _flame: Node3D
+var _dust: MagicDust
 var _seen: Array[Dictionary] = []  # the last few states, oldest first
 var _clock := 0.0
 var _time := 0.0
@@ -162,6 +164,9 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 		_girl.trick(b["trick"])
 	_tricks = int(b["tricks"])
 	_girl.gliding = b.get("glide", false)
+	var aim: Array = b.get("aim", [0.0, 0.0])
+	_girl.raised = float(aim[0])
+	_girl.aim_pitch = float(aim[1])
 	_girl.roped = b.get("rope", [false])[0]
 	if _girl.roped:
 		_girl.rope_slope = float(b["rope"][1])
@@ -173,7 +178,7 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 		_flames[i].scale = Vector3(1.0, 0.8 + 0.35 * absf(sin(_time * 31.0 + i * 1.7)), 1.0)
 	_name.visible = here and space.player.global_position.distance_to(_girl.global_position) < NEAR + 1.0
 	_show_craft(kind, (a["craft_at"] as Transform3D).interpolate_with(b["craft_at"], part) if a["craft"] == kind and part < 1.0 else b["craft_at"], delta)
-	_show_rocket(a, b, part)
+	_show_rocket(a, b, part, delta)
 
 
 func _dress(state: Dictionary) -> void:
@@ -264,7 +269,7 @@ func _copy(thing: Node3D) -> Node3D:
 	return copy
 
 
-func _show_rocket(a: Dictionary, b: Dictionary, part: float) -> void:
+func _show_rocket(a: Dictionary, b: Dictionary, part: float, delta: float) -> void:
 	var from: Transform3D = a["rocket"]
 	var to: Transform3D = b["rocket"]
 	var flies: bool = b["flies"]
@@ -276,11 +281,15 @@ func _show_rocket(a: Dictionary, b: Dictionary, part: float) -> void:
 		_rocket = space.rocket.picture()
 		_flame = _rocket.get_node("Flame")
 		add_child(_rocket)
+		_dust = MagicDust.new()
+		add_child(_dust)
 	_rocket.visible = apart
 	_rocket.global_transform = at
 	var power := lerpf(a["power"], b["power"], part)
 	_flame.visible = flies and power > 0.05
 	_flame.scale = Vector3(1.0, maxf(0.01, power * (1.0 + 0.15 * sin(_time * 40.0))), 1.0)
+	var high: float = space.here.planet.high(at.origin)
+	_dust.fly(delta, at, clampf(power, 0.1, 1.0) * smoothstep(space.SPACE_BEGINS, space.SPACE_FULL, high) if flies else 0.0)
 
 
 # ------------------------------------------------------------ doing things together
@@ -323,6 +332,7 @@ func _on_told(what: String, data: Variant) -> void:
 			return
 		_hug()
 	elif what == "shot" and not get_tree().paused and typeof(data) == TYPE_ARRAY and data.size() == 3:
+		_girl.shoot()
 		space.blaster.their_shot(data[0], data[1], data[2])
 
 

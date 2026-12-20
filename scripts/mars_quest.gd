@@ -74,9 +74,10 @@ func _ready() -> void:
 	_hide_stones()
 	_piip = WalkingCat.new()
 	_piip.voice = "Pikku-Piip"
+	_piip.build = "kitten"
 	for part in _coat(3):
 		_piip.set(part, _coat(3)[part])
-	_piip.scale = Vector3.ONE * 0.85
+	_piip.scale = Vector3.ONE * 1.1
 	add_child(_piip)
 	_piip_wheel = Rover.wheel()
 	_piip_wheel.scale = Vector3.ONE * 0.8
@@ -133,7 +134,8 @@ func _talk_bipsu() -> void:
 			else:
 				say("Bipsu", ["Hienoa! Sinulla on %d %s." % [have, "rengas" if have == 1 else "rengasta"],
 						"Yksi rengas on Pikku-Piipillä. Se leikkii piilosta!" if not wheels().has(PIIPS_WHEEL)
-						else ("Seuraa nuolta, niin löydät loputkin!" if have < WHEELS - 1 else "Seuraa nuolta, niin löydät viimeisenkin!")])
+						else ("Seuraa nuolta, niin löydät loputkin!" if have < WHEELS - 1 else "Seuraa nuolta, niin löydät viimeisenkin!")],
+						show_way if wheels().has(PIIPS_WHEEL) else Callable())
 		STEP.VERSO, STEP.STONES:
 			say("Bipsu", ["Miten mönkijä kulkee?", "Se osaa hypätä, ja se kelluu vedessä!"])
 		_:
@@ -427,13 +429,8 @@ func _got_stone(number: int) -> void:
 
 # ------------------------------------------------------------ the signs
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## Points at the nearest thing still to find, and at whoever waits for them.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if world.space.rocket.in_flight() or player().indoors:
 		return {}
 	match step():

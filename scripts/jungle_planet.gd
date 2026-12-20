@@ -75,7 +75,6 @@ var _by_track := 11.6  # how far from the middle of the track things have to be
 func _init() -> void:
 	title = "Viidakkoplaneetta"
 	title_found = "Viidakkoplaneetan"
-	sign_color = Color("7fe08a")
 	house_at = Vector2(-12.5, -9.0)
 	# Warm, misty air: pale green by day, pink in the evening, deep teal by night.
 	sky = {

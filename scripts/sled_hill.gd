@@ -11,6 +11,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
+const Cast := preload("res://scripts/cat_cast.gd")
 
 const SNOW_CATS := 14
 ## The ramps: one on the way down each hill, where the stars lead her. How long
@@ -28,12 +29,6 @@ const HOOP_WIDE := 2.0
 ## The sled flies through with its seat in the middle of the hoop.
 const SEAT := 0.8
 const RACERS := 7
-## The coats of the sledding cats.
-const COATS := [
-	{"fur": Pal.GINGER, "belly": Pal.CREAM}, {"fur": Pal.GREY, "belly": Pal.WHITE}, {"fur": Pal.DARK, "belly": Pal.CREAM},
-	{"fur": Pal.WHITE, "belly": Pal.WHITE, "ears": Pal.GINGER}, {"fur": Pal.CREAM, "belly": Pal.WHITE, "ears": Pal.DARK},
-	{"fur": Pal.GINGER, "belly": Pal.WHITE, "tail_tip": Pal.WHITE}, {"fur": Pal.PLUM, "belly": Pal.CREAM},
-]
 const CHEERS := ["Juhuu!", "Miauuu!", "Jee!", "Kovempaa!", "Hiii!"]
 const BUMPS := ["Hei!", "Miau!", "Hups!", "Hihii!"]
 
@@ -316,9 +311,7 @@ func _build_racers(rng: RandomNumberGenerator) -> void:
 		for side in [-1.0, 1.0]:
 			Build.box(node, Vector3(0.05, 0.08, 1.0), Mat.pair(Pal.DARK), Vector3(0.19 * side, 0.05, -0.02))
 		var cat := WalkingCat.new()
-		var coat: Dictionary = COATS[i % COATS.size()]
-		for part in coat:
-			cat.set(part, coat[part])
+		Cast.dress(cat, Cast.CROWD[i % Cast.CROWD.size()])
 		cat.sitting = true
 		cat.position = Vector3(0.0, 0.14, 0.08)
 		cat.scale = Vector3.ONE * 1.25

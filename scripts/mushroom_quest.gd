@@ -160,13 +160,8 @@ func _berry() -> Node3D:
 
 # ------------------------------------------------------------ the sign
 
-func _enter_tree() -> void:
-	super()
-	add_to_group("pointed_at")
-
-
 ## Points at the nearest berry, and at Helmi when there are enough.
-func pointer_info() -> Dictionary:
+func way() -> Dictionary:
 	if step() != STEP.COLLECT or not on_foot():
 		return {}
 	var picked := _picked()

@@ -21,13 +21,16 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
-const Decor := preload("res://scripts/decor.gd")
+const Model := preload("res://scripts/rocket_model.gd")
+const MagicDust := preload("res://scripts/magic_dust.gd")
 const Planet := preload("res://scripts/planet.gd")
 
 enum Mode { PARKED, COUNTDOWN, RISING, FLYING, LANDING }
 
 ## From the bottom of the rocket to its middle, which it turns around.
 const MIDDLE := 2.2
+## How far above the rocket the camera rises in space, in metres.
+const ABOVE := 3.6
 const COUNTDOWN := ["Kolme...", "Kaksi...", "Yksi...", "Lähtö!"]
 const COUNT_TIME := 0.7
 ## Taking off: it rises by itself to this height, clear of every roof and tree.
@@ -71,9 +74,13 @@ var _engine: Node3D
 var _window: Node3D
 var _stone: Node3D
 var _holes: Array[Node3D] = []
+var _star: Array[Node3D] = []  # the one on its nose: dull, and shining
+var _wear: Node3D  # planks, a patch and ivy, until it is fixed
 var _mark: Label3D
 var _leak: CPUParticles3D
 var _flame: Node3D
+## The glittering trail it leaves out in space.
+var dust: MagicDust
 var _puffs: CPUParticles3D
 var _seat: Node3D
 var _ring: Node3D
@@ -141,8 +148,9 @@ func picture() -> Node3D:
 	shell.rotation = Vector3.ZERO  # (this one may be broken and lean)
 	for part: Node3D in [_engine, _window, _stone]:
 		(shell.get_child(part.get_index()) as Node3D).visible = true
-	for hole in _holes:
-		(shell.get_child(hole.get_index()) as Node3D).visible = false
+	for old: Node3D in _holes + [_wear, _star[0]]:
+		(shell.get_child(old.get_index()) as Node3D).visible = false
+	(shell.get_child(_star[1].get_index()) as Node3D).visible = true
 	for body in shell.find_children("*", "CollisionObject3D", true, false):
 		body.free()
 	copy.add_child(shell)
@@ -161,6 +169,9 @@ func show_parts(engine: bool, window: bool, stone: bool) -> void:
 	_holes[2].visible = not stone
 	var fixed := engine and window and stone
 	_leak.emitting = not fixed
+	_wear.visible = not fixed
+	_star[0].visible = not fixed
+	_star[1].visible = fixed
 	# A broken rocket leans a little; a fixed one stands straight.
 	_model.rotation_degrees.z = 0.0 if fixed else 7.0
 
@@ -178,12 +189,10 @@ func reach_distance(from: Vector3) -> float:
 
 func prompt() -> String:
 	match mode:
-		Mode.COUNTDOWN, Mode.RISING:
+		Mode.COUNTDOWN, Mode.RISING, Mode.LANDING:
 			return ""
 		Mode.FLYING:
 			return "[E]  Laskeudu" if _height() < NEAR_HEIGHT else ""
-		Mode.LANDING:
-			return "Laskeudutaan…"
 	if quests == null:
 		return ""
 	if quests.can_fly():
@@ -233,10 +242,11 @@ func climb_in(who: CharacterBody3D) -> void:
 	_show_guide(true)
 
 
+## The buttons for flying are shown until she has found her first planet.
 func _show_guide(on: bool) -> void:
 	var hud := get_tree().root.find_child("Hud", true, false)
 	if hud != null:
-		hud.call("show_guide", "rocket" if on else "")
+		hud.call("show_guide", "rocket" if on else "", quests != null and not quests.visited().is_empty())
 
 
 ## How high the bottom of the rocket is above the ground, in metres.
@@ -287,7 +297,10 @@ func fly(delta: float) -> void:
 	if mode == Mode.LANDING:
 		# Further down, to see the ring she is landing on, and level again at the end.
 		slope = -lerpf(deg_to_rad(16.0), deg_to_rad(38.0), smoothstep(1.0, 9.0, height))
-	space.rig.fly(delta, global_position + global_basis.y * MIDDLE, up, level, slope,
+	# Out in space the camera rises above it, so that she sees the whole rocket and
+	# its trail, and not only its engines from behind.
+	var over: Vector3 = space.rig.global_basis.y * ABOVE * smoothstep(0.2, 1.0, space.spaceness)
+	space.rig.fly(delta, global_position + global_basis.y * MIDDLE + over, up, level, slope,
 			mode == Mode.LANDING or mode == Mode.COUNTDOWN, velocity.length() / SPACE_SPEED)
 	Game.set_prompt("" if Game.ui_open else prompt())
 	if not blocked and Input.is_action_just_pressed("interact") and mode == Mode.FLYING:
@@ -513,33 +526,32 @@ func _show_power(delta: float, height: float) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_mark.position.y = 5.4 + sin(_time * 3.0) * 0.08
+	_mark.position.y = 5.9 + sin(_time * 3.0) * 0.08
+	# Out in space the magic stone colours the fire and leaves a trail of glitter.
+	var magic: float = space.spaceness if in_flight() else 0.0
+	Model.fire().set_shader_parameter(&"magic", smoothstep(0.35, 1.0, magic))
+	dust.fly(delta, global_transform, smoothstep(0.25, 0.9, magic) * lerpf(0.12, 1.0, clampf(velocity.length() / SPACE_SPEED, 0.0, 1.0)))
 
 
 # ------------------------------------------------------------ building
 
 func _build() -> void:
 	_model = Build.pivot(self)
-	_model.add_child(Decor.rocket())
+	_model.add_child(Model.shell())
 	_seat = Build.pivot(self, Vector3(0.0, 1.6, 0.0))
-	var dark := Mat.pair(Pal.DARK)
-	# The holes, shown while the parts are missing.
-	_holes.append(Build.cylinder(_model, 0.5, 0.5, 0.05, dark, Vector3(0.0, 0.32, 0.0), Vector3.ZERO, 12))
-	_holes.append(Build.cylinder(_model, 0.3, 0.3, 0.14, dark, Vector3(0.0, 2.3, -0.79), Vector3(90.0, 0.0, 0.0), 14))
-	_holes.append(Build.cylinder(_model, 0.18, 0.18, 0.12, dark, Vector3(0.0, 1.65, -0.8), Vector3(90.0, 0.0, 0.0), 10))
-	# The parts, shown once fitted.
-	_engine = Build.pivot(_model)
-	Build.cylinder(_engine, 0.55, 0.42, 0.45, Mat.pair(Pal.RED), Vector3(0.0, 0.25, 0.0), Vector3.ZERO, 12)
-	Build.cylinder(_engine, 0.3, 0.3, 0.1, Mat.glow(Color("ffb050")), Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 10)
-	_window = Build.pivot(_model)
-	Build.cylinder(_window, 0.29, 0.29, 0.16, Mat.cel(Color("8fd8f0"), Color("5aa8c0")), Vector3(0.0, 2.3, -0.8),
-			Vector3(90.0, 0.0, 0.0), 14)
-	_stone = Build.pivot(_model)
-	Build.cylinder(_stone, 0.0, 0.14, 0.3, Mat.glow(Color("8ff0ff")), Vector3(0.0, 1.72, -0.86), Vector3(90.0, 0.0, 0.0), 6)
+	# What shows while the parts are missing, and the parts, shown once fitted.
+	_holes = Model.holes()
+	_wear = Model.wear_and_tear()
+	_engine = Model.engine()
+	_window = Model.window()
+	_stone = Model.stone()
+	_star = [Model.star(false), Model.star(true)]
+	for piece: Node3D in _holes + [_wear, _engine, _window, _stone] + _star:
+		_model.add_child(piece)
 
 	_leak = _smoke(0.15, Pal.GREY, 6, 2.5, 0.3, 0.5)
 	_leak.direction = Vector3.UP
-	_leak.position = Vector3(0.2, 3.2, -0.5)
+	_leak.position = Vector3(-0.45, 2.75, -0.75)
 	_puffs = _smoke(0.5, Pal.WHITE, 36, 1.8, 2.0, 4.0)
 	_puffs.local_coords = false
 	_puffs.direction = Vector3.DOWN
@@ -548,10 +560,11 @@ func _build() -> void:
 	_puffs.emitting = false
 
 	# The flame hangs from the engine, so scaling it makes it longer downward.
-	_flame = Build.pivot(self, Vector3(0.0, 0.1, 0.0))
-	Build.cylinder(_flame, 0.42, 0.0, 2.4, Mat.glow(Color("ff9a3c")), Vector3(0.0, -1.2, 0.0), Vector3.ZERO, 10)
-	Build.cylinder(_flame, 0.25, 0.0, 1.5, Mat.glow(Color("fff0a8")), Vector3(0.0, -0.72, 0.0), Vector3.ZERO, 10)
-	Build.no_shadows(_flame)
+	_flame = Model.flames()
+	_flame.position = Vector3(0.0, 0.1, 0.0)
+	add_child(_flame)
+	dust = MagicDust.new()
+	add_child(dust)
 	_flame.visible = false
 
 	_ring = Node3D.new()
@@ -574,7 +587,7 @@ func _build() -> void:
 	_mark.outline_size = 30
 	_mark.outline_modulate = Pal.LEMON
 	_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_mark.position = Vector3(0.0, 5.4, 0.0)
+	_mark.position = Vector3(0.0, 5.9, 0.0)
 	_mark.visible = false
 	add_child(_mark)
 

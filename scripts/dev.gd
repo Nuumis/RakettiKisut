@@ -22,6 +22,8 @@ extends Node
 ##                   also start Godot itself with: --position 4000,3000
 ##   --shop=NAME     open a shop window: kiosk, goods or clothes; --tab=N: its rack number N
 ##   --pause         open the pause menu; --lures: the lures; --graphics: the graphics menu
+##   --ui=WHAT       something on the screen to look at: talk, long (words), toast, big, race, hurry,
+##                   counters, bar, keys (=keys:2: that page of them) or a row of buttons such as boat
 ##   --style=NAME    draw in this look (LOOKS in looks.gd); --pixels=big, middle, small or none
 ##   --clean         hide the texts and menus
 ##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5),
@@ -30,19 +32,21 @@ extends Node
 ##   --height=M      start flying the rocket, this high above --at (or above its
 ##                   parking place); --aim=N looks at that planet, --aim=far at
 ##                   the mushroom planet, --aim=here at this one; --push holds
-##                   "forward", --land lands
+##                   "forward", --land lands; --first: her first flight, with the buttons shown
 ##   --sled=SECONDS  with --planet=3: sledding on the ring, after this long
 ##   --bike=SECONDS  with --planet=7: riding the dirt bike, after this long; --from=M:
 ##                   from M metres along the track; --race: in a race
 ##   --boat=N        with --planet=4: sitting in her boat 0, 1 or 2 (--at: where)
 ##   --surf          with --planet=4 --give=surfboard: on her surfboard (--at: where)
-##   --title         the start screen (--title=slots: the save slots,
-##                   --title=play: test going through it into a new game)
+##   --title         the start screen (--title=slots: the save slots, --title=demo: the same with
+##                   made-up saves, =name, =rename, =delete: what comes after pressing those buttons,
+##                   --title=play: test going through it into a new game); --press=S presses a button
+##                   after S seconds, and --wait=A,B,C takes a picture at each of those times
 ##   --flighttest    fly the rocket between the planets and land it in many places;
 ##                   =fly only the flying, =1 to =4 the landings on a quarter of the planets
 ##   --twintest      two copies of the game for two players (twin.gd); run it without --fixed-fps
 ##   --questtest     only the stories of the other planets and the hidden things; --questtest=NAME only one
-##                   of them: berries, race, bubbles, fawn, mars, jungle, maze, winter, cube, climb, train, meteor, secrets...
+##                   of them: aiming, berries, race, bubbles, fawn, mars, jungle, maze, winter, cube, climb, train, meteor, secrets, music...
 ##   --movetest      only her movements, her own bike and the jetpack
 ##   --landtest      only the coat rack, the houses, the sled and the boats
 ##   --story=N       jump to step N of the story (see STEP in quests.gd)
@@ -53,6 +57,8 @@ extends Node
 ##   --parade=WHAT   a row of girls in front of her, to look at: clothes, more or moves;
 ##                   --back=1: seen from behind
 ##   --hold=A:S      hold the button A (e.g. jump) down for S seconds
+##   --holding=ID    have this thing from the action bar in her hand (e.g. blaster)
+##   --aiming        take aim with it; --fire=S: shoot S seconds before the picture
 ##   --inside        start inside her home
 ##   --meteor        wake the meteor; --crater: show its crater with the stone
 ##   --rover=M       her rover, M metres up under its parachute (0: she sits in it)
@@ -60,6 +66,8 @@ extends Node
 ##   --times=N       ...this many times (e.g. to build a sandcastle)
 ##   --fish          start fishing straight away (use with --at=pond --give=rod)
 ##   --bite          ...and skip ahead to the moment a fish bites
+##   --cats=FROM     a sheet of pictures (--shot) of every cat on this planet, where they live: front, side,
+##                   back, far, talk or copies; cat_studio.gd has others, without the game round them
 ##   --perf          print the frame rate and how much is being drawn
 ##   --save=FILE     keep progress in FILE instead of the normal save file
 ##   --wait=SECONDS  how long to wait before taking the picture (default 1.5)
@@ -84,6 +92,8 @@ func _ready() -> void:
 	_args.erase("save")
 	for word in ["second", "full"]:
 		_args.erase(word)  # (the second player's copy of the game, twin.gd: a real play session)
+	if _args.get("title", "") in DEMOS:
+		_make_demo_saves()
 	if not _args.is_empty():
 		# Any developer flag means this is not a real play session, so never write
 		# over the real save (unless a separate save file was asked for).
@@ -92,6 +102,35 @@ func _ready() -> void:
 		if Game.slot < 0 and not _args.has("title"):
 			Game.slot = 0  # tests skip the start screen (unless asked to show it)
 		_run.call_deferred()
+
+
+## Made-up saves for pictures of the start screen, in files of their own.
+const DEMOS := ["demo", "name", "rename", "delete"]
+
+
+func _make_demo_saves() -> void:
+	Game.slot_prefix = "user://demo_slot_%d_" % OS.get_process_id()
+	var demos := [
+		{"name": "Tähti", "coins": 128, "wearing": {"head": "bow", "dress": "dress_yellow", "feet": "boots_red", "neck": "scarf_green"},
+				"owned": ["bow", "dress_yellow", "boots_red", "scarf_green", "rod_good", "blaster"], "held": "blaster"},
+		{"coins": 12, "wearing": {}, "owned": ["rod"]},
+		{"name": "Ninja", "coins": 1540, "wearing": {"head": "ninja_band", "dress": "dress_ninja"},
+				"owned": ["ninja_band", "dress_ninja", "grapple", "rod_best"], "held": "grapple"},
+		{"name": "Lumihiutale", "coins": 342, "wearing": {"head": "hat_santa", "jacket": "jacket_winter", "feet": "boots_red"},
+				"owned": ["hat_santa", "jacket_winter", "boots_red", "snow_cannon"], "held": "snow_cannon"},
+		{"name": "Perhonen", "coins": 77, "wearing": {"pack": "butterfly_wings", "head": "hat_flowers", "dress": "dress_cream", "necklace": "necklace_heart"},
+				"owned": ["butterfly_wings", "hat_flowers", "dress_cream", "necklace_heart"], "counts": {"lollipop": 2}, "held": "lollipop"},
+	]
+	for i in demos.size():
+		demos[i]["saved_at"] = "%d.12.2026 klo 16.%d" % [8 + i * 2, 12 + i * 7]
+		var file := FileAccess.open(Game.slot_path(i), FileAccess.WRITE)
+		file.store_string(JSON.stringify(demos[i]))
+		file.close()
+
+
+func _drop_slots() -> void:
+	for i in Game.SLOTS:
+		Game.delete_slot(i)
 
 
 func _run() -> void:
@@ -110,9 +149,29 @@ func _run() -> void:
 		if _args.has("twininvite") and Twin.role == Twin.Role.ALONE:
 			Twin.invite()
 			await _until(Twin.with_friend, 30.0)
-		await get_tree().create_timer(float(_args.get("wait", "1.0" if Twin.role != Twin.Role.SECOND else "3.0"))).timeout
+		if _args.has("press"):
+			get_tree().create_timer(float(_args["press"])).timeout.connect(func() -> void: _pad(JOY_BUTTON_A))
+		var waits: PackedStringArray = String(_args.get("wait", "1.0" if Twin.role != Twin.Role.SECOND else "3.0")).split(",")
+		for i in waits.size():
+			await get_tree().create_timer(float(waits[i]) - (float(waits[i - 1]) if i > 0 else 0.0)).timeout
+			if i < waits.size() - 1:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(String(_args.get("shot", "user://title.png")).replace(".png", "_%d.png" % i))
+		if _args["title"] in ["name", "rename", "delete"]:
+			var title: Control = get_tree().root.find_child("Title", true, false)
+			match _args["title"]:
+				"name":
+					title._choose(5)
+				"rename":
+					title._on_left(1)
+				"delete":
+					title.cards[0]["right"].grab_focus()
+					title._on_right(0)
+			await get_tree().create_timer(1.0).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_args.get("shot", "user://title.png"))
+		if _args["title"] in DEMOS:
+			_drop_slots()
 		get_tree().quit()
 		return
 
@@ -337,6 +396,8 @@ func _run() -> void:
 		Game.note_catch("trout")
 		Game.note_catch("glowfish")
 		get_tree().root.find_child("Hud", true, false).open_book()
+	if _args.has("ui"):
+		_show_ui(get_tree().root.find_child("Hud", true, false), _args["ui"])
 	if _args.has("use"):
 		# Use something in the park (or anything else with a prompt containing this word).
 		await get_tree().create_timer(0.3).timeout
@@ -372,8 +433,27 @@ func _run() -> void:
 			Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		if not _args.has("shot"):
 			get_tree().quit()
-	if _args.has("shot"):
+	if _args.has("holding"):
+		if not Game.has(_args["holding"]):
+			Game.add(_args["holding"])
+		Game.bar_index = Game.bar_items().find(_args["holding"])
+		Game.changed.emit()
+	if _args.has("aiming"):
+		Input.action_press("aim")
+	if _args.has("raised"):  # (how she looks then, seen from outside)
+		world.space.aiming._up_for = 100.0
+	if _args.has("cats"):
 		await get_tree().create_timer(float(_args.get("wait", "1.5")), true).timeout
+		await load("res://scripts/cat_studio.gd").visit(world, _args["cats"], _args["shot"])
+		get_tree().quit()
+		return
+	if _args.has("shot"):
+		var wait := float(_args.get("wait", "1.5"))
+		if _args.has("fire"):
+			await get_tree().create_timer(maxf(0.1, wait - float(_args["fire"])), true).timeout
+			get_tree().call_group("hook" if Game.bar_selected() == "grapple" else "blaster", "fire")
+			wait = minf(wait, float(_args["fire"]))
+		await get_tree().create_timer(wait, true).timeout
 		await RenderingServer.frame_post_draw
 		var image := get_viewport().get_texture().get_image()
 		var result := image.save_png(_args["shot"])
@@ -921,6 +1001,105 @@ func _check(ok: bool, what: String) -> void:
 		_fails.append(what)
 
 
+## The music: which piece comes when, the silences, and the volume in the pause menu.
+func _quest_music(_space: Node) -> void:
+	var music: Node = Sfx.music
+	var player: AudioStreamPlayer = music._player
+	# In the long test many pieces may have been played by now, or it may be quiet.
+	music.turn(true)
+	await _until(music.is_playing, 5.0)
+	_check(music.AT_FIRST == 5 and music.volume == 5, "the volume of the music is 5 of 10 at first")
+	var now: String = music.piece
+	music.piece = ""
+	var firsts := {}
+	for i in 50:
+		firsts[music.next_piece()] = true
+	music.piece = now
+	_check(firsts.keys() == ["home"] and music.is_playing(), "the first piece of music is always the same one (%s)" % [firsts.keys()])
+	for which in music.NAMES:
+		var stream: AudioStreamMP3 = music.pieces[which]
+		_check(absf(stream.get_length() - 127.0) < 1.0 and not stream.loop, "the piece %s is whole and ends by itself (%.1f s)" % [which, stream.get_length()])
+	var came := {}
+	for i in 600:
+		var next: String = music.next_piece()
+		came[next] = came.get(next, 0) + 1
+	_check(came.size() == 3 and came.values().min() > 120, "after that any of the three may come (%s)" % came)
+
+	# When a piece ends there is a real silence, and then the next one.
+	player.stop()
+	for i in 19:
+		music._process(1.0)
+	_check(not music.is_playing(), "after a piece it is quiet for at least twenty seconds")
+	for i in 12:
+		music._process(1.0)
+	_check(music.is_playing(), "and before long the next one begins (%s)" % music.piece)
+
+	# Softer under somebody's words.
+	music.words = false
+	music._process(1.0)
+	var loud := player.volume_db
+	music.words = true
+	music._process(1.0)
+	_check(is_equal_approx(player.volume_db, loud - 8.0) and loud < -12.0, "the music is quiet (%.0f dB) and quieter still while somebody speaks" % loud)
+
+	# The button in the pause menu: press it for on and off, arrows for the volume.
+	var hud: Node = get_tree().root.find_child("Hud", true, false)
+	hud.open_pause()
+	await _ticks(3)
+	var button: Button = null
+	for one in hud._list.get_children():
+		if one.get_script() == hud.MusicButton:
+			button = one
+	button.grab_focus()
+	var before: int = music.volume
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check(music.volume == before + 1 and button.has_focus(), "the right arrow makes the music louder (%d)" % music.volume)
+	music._process(1.0)
+	for i in music.LOUDEST + 2:
+		await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check(music.volume == music.LOUDEST, "up to the loudest")
+	for i in music.LOUDEST - 1:
+		await _pad(JOY_BUTTON_DPAD_LEFT)
+	_check(music.volume == 1 and Sfx.music_on, "the left arrow makes it softer")
+	var playing: String = music.piece
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	_check(not Sfx.music_on and not music.is_playing() and button.text == "Musiikki: pois", "and below the softest it goes off")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _ticks(3)
+	_check(Sfx.music_on and music.volume == 1 and button.text == "Musiikki: päällä", "the right arrow brings it back")
+	await _until(music.is_playing, 2.0)
+	_check(music.is_playing() and music.piece == playing, "and it goes on with the same piece")
+	await _pad(JOY_BUTTON_A)
+	_check(not Sfx.music_on, "pressing the button turns it off")
+	await _pad(JOY_BUTTON_A)
+	_check(Sfx.music_on and hud._window_kind == "pause", "and on")
+	# With the mouse: the seventh bar, then the words.
+	for at in [button._left_edge() + 6.5 * (button.BAR + button.GAP), 60.0]:
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = button.get_global_transform_with_canvas() * Vector2(at, 24.0)
+			click.global_position = click.position
+			button.get_viewport().push_input(click, true)
+			await _ticks(2)
+		if at > 60.0:
+			_check(music.volume == 7 and Sfx.music_on, "a click on a bar is that volume (%d)" % music.volume)
+	_check(not Sfx.music_on and music.volume == 7, "and a click on the words turns it off")
+	Sfx.toggle_music()
+
+	# Turned on in a silence, the music does not make her wait.
+	player.stop()
+	Sfx.set_music(false)
+	_check(music.chosen_on, "the second player's copy is silent without changing what was chosen")
+	Sfx.set_music(true)
+	music._process(0.5)
+	_check(music.is_playing(), "turned on in a silence, it begins at once")
+	music.volume = music.AT_FIRST
+	hud.close_window()
+	await _ticks(3)
+
+
 ## Mushrooms, the action bar and its effects, the magic banana, and the park.
 func _selftest_round_three(world: Node) -> void:
 	var player: CharacterBody3D = world.player
@@ -1034,6 +1213,7 @@ func _selftest_round_three(world: Node) -> void:
 	_check(not Game.save_game() and int(Game.slot_summary(1).get("coins", 0)) == 78, "an older window does not save over a newer one")
 	Game.choose_slot(1)
 	_check(Game.coins == 78 and Game.save_game(), "choosing the slot again here takes it back")
+	_selftest_names()
 	Game.delete_slot(1)
 	_check(Game.slot_summary(1).is_empty(), "a slot can be emptied")
 	for i in Game.SLOTS:
@@ -1053,9 +1233,9 @@ func _selftest_round_three(world: Node) -> void:
 	_check(Game.count("candy") == 1, "□ buys in a shop window")
 	await _pad(JOY_BUTTON_A)
 	_check(Game.count("candy") == 2, "✕ buys in a shop window")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_X)
-	_check(Game.count("soda") == 1, "the D-pad moves down to the next thing")
+	_check(Game.count("soda") == 1, "the D-pad moves to the next thing on the shelf")
 	await _pad(JOY_BUTTON_B)
 	_check(not Game.ui_open, "○ closes the window")
 	await _ticks(20)
@@ -1290,14 +1470,18 @@ func _selftest_story(world: Node) -> void:
 	Game.toast.emit("Hohtokivi!  3/5")
 	await _ticks(3)
 	_check(Sfx.speaking() and voices.silent.is_empty(), "the narrator reads a message, without the count at its end")
+	var narrator: float = Sfx._speaker.volume_db
+	hud._narrate("Jippii!", true)
+	var at_once: float = Sfx._speaker.volume_db
+	Sfx.speak(voices.find(voices.NARRATOR, "Jippii!"))
+	_check(narrator == Sfx.NARRATOR_DB and at_once == narrator and Sfx._speaker.volume_db == 0.0, "more softly than the characters speak (%.0f dB)" % narrator)
 	Sfx.hush()
 	Game.toast.emit("Sait kalan: ahven! Myy se kioskille.")
 	Game.toast.emit("Lähtö!")
 	_check(not Sfx.speaking(), "some messages are not read aloud")
 	var signs := 0
 	for sign in "△□○✕✔↑":
-		for font: Font in ThemeDB.fallback_font.fallbacks:
-			signs += 1 if font.has_char(sign.unicode_at(0)) else 0
+		signs += 1 if ThemeDB.fallback_font.has_char(sign.unicode_at(0)) else 0
 	_check(signs == 6, "the signs of the buttons are in the game's own fonts (%d of 6)" % signs)
 	_check(voices.find("Lumi", "Paras aikasi on 47 sekuntia.") != null, "one recording for any number")
 	voices.silent.clear()
@@ -1394,7 +1578,7 @@ func _selftest_meteor(world: Node, meteor: Node) -> void:
 					if absf(entry["way"].y) > 0.1:
 						wrong_way += 1
 	_check(behind > 3 and wrong_way == 0, "with the meteor behind her the sign says to turn round")
-	_check(meteor._rumble.volume_db > -8.0, "it is loud there (%.0f dB)" % meteor._rumble.volume_db)
+	_check(meteor._rumble.volume_db > -45.0 and meteor._rumble.volume_db <= -24.0, "it only murmurs there (%.0f dB)" % meteor._rumble.volume_db)
 	Game.bar_index = Game.bar_items().find("blaster")
 	# Look roughly at it, fifteen degrees off, and shoot once: that must be enough.
 	var tries := 0
@@ -1484,10 +1668,38 @@ func _room_above(world: Node, dir: Vector3) -> float:
 
 # ---------------------------------------------------------------- flying
 
+## The point to fly at to get to another planet. If the planet she is at is in
+## the way, that is up and along the ground first, round the edge of it.
+func _way_to(space: Node, land: Node) -> Vector3:
+	var from: Vector3 = space.player.global_position
+	var to: Vector3 = land.position
+	var line := (to - from).normalized()
+	var nearest := from + line * maxf(0.0, (-from).dot(line))
+	if nearest.length() > space.here.planet.ground_radius + 18.0 or from.dot(line) > 0.0:
+		return to
+	var up := from.normalized()
+	var along := line - up * line.dot(up)
+	along = space.rig.forward(up) if along.length() < 0.05 else along.normalized()
+	return from + (along + up * 0.75).normalized() * 120.0
+
+
+## What is written on the screen about the planets and the tasks.
+func _signs_shown(space: Node) -> int:
+	for node in space.get_children():
+		if node.get_script() == load("res://scripts/pointer.gd"):
+			var signs: Node = node.get_child(0).get_child(0)
+			signs._process(0.0)
+			return signs._shown.size()
+	return -1
+
+
 ## Puts her in the rocket already in the air, for pictures.
 func _start_flying(space: Node, height: float) -> void:
 	Game.extra["story"] = 10
 	Game.extra["rocket_fixed"] = true
+	Game.extra["rocket_parts"] = {"engine": true, "window": true, "stone": true}
+	if not _args.has("first"):
+		Game.extra["visited"] = [2]
 	space.home.get_node("Quests")._refresh()
 	var rocket: Node3D = space.rocket
 	rocket.show_parts(true, true, true)
@@ -1501,9 +1713,9 @@ func _start_flying(space: Node, height: float) -> void:
 	space.rig._arm.spring_length = space.rig.rocket_distance
 	match String(_args.get("aim", "")):
 		"far":
-			_aim_camera(space, space.way_to(space.lands[1]))
+			_aim_camera(space, _way_to(space, space.lands[1]))
 		"2", "3", "4", "5", "6", "7":
-			_aim_camera(space, space.way_to(space.lands[int(_args["aim"]) - 1]))
+			_aim_camera(space, _way_to(space, space.lands[int(_args["aim"]) - 1]))
 		"here":
 			_aim_camera(space, Vector3.ZERO)
 	if _args.has("land"):
@@ -1656,7 +1868,9 @@ func _selftest_flight(world: Node) -> void:
 	var rocket: Node3D = space.rocket
 	var home: Node = space.home
 	var far: Node = space.lands[1]
+	var hud: Node = get_tree().root.find_child("Hud", true, false)
 	Game.effects.clear()
+	Game.extra.erase("visited")
 	player.place(rocket.beside(), rocket.global_position.normalized())
 	await _ticks(20)
 	_check(Game._prompt == "[E]  Lennä!", "beside the fixed rocket she is offered to fly")
@@ -1673,6 +1887,8 @@ func _selftest_flight(world: Node) -> void:
 	_check(rocket.mode == rocket.Mode.FLYING and rocket._height() > 16.0, "it counts down and takes off by itself")
 	await _ticks(60 * 4)
 	_check(rocket.velocity.length() < 0.2 and rocket.mode == rocket.Mode.FLYING, "left alone it stops and floats")
+	Game.changed.emit()
+	_check(hud._guides["rocket"].visible and not hud._task_box.visible, "the first time the buttons for flying are shown, but no tasks")
 
 	# Low flying: pushing forward with the camera as it is must not land her.
 	Input.action_press("move_forward")
@@ -1690,6 +1906,7 @@ func _selftest_flight(world: Node) -> void:
 	var nose_first := false
 	var flipped_at := 0.0
 	var most_space := 0.0
+	var names := 0
 	var slow_frame := 0.0
 	for i in 60 * 60:
 		_aim_camera(space, far.global_position)
@@ -1702,6 +1919,8 @@ func _selftest_flight(world: Node) -> void:
 		biggest_step = maxf(biggest_step, seen.distance_to(last_seen))
 		last_seen = seen
 		most_space = maxf(most_space, space.spaceness)
+		if i % 20 == 0:
+			names = maxi(names, absi(_signs_shown(space)))
 		var up: Vector3 = rocket.global_position.normalized()
 		if space.here == far and rocket._height() > 70.0 and rocket.global_basis.y.dot(up) < -0.8:
 			nose_first = true
@@ -1711,6 +1930,7 @@ func _selftest_flight(world: Node) -> void:
 			break
 	Input.action_release("run")
 	Input.action_release("move_forward")
+	_check(names == 0, "there are no names or arrows in the sky")
 	_check(space.here == far and far.global_position.is_zero_approx(), "flying at the mushroom planet gets her there (%.0f s)" % seconds)
 	_check(home.global_position.length() > 300.0 and not home.can_process(), "home is now the planet in the sky, standing still")
 	_check(biggest_step < 2.0, "nothing jumps when the planets change places (biggest step %.2f m)" % biggest_step)
@@ -1726,6 +1946,7 @@ func _selftest_flight(world: Node) -> void:
 	_check(player.planet == far.planet, "and walks on the mushroom planet")
 	_check(int(Game.extra.get("planet", 0)) == 2 and Game.extra.has("rocket_at"), "the game remembers that she is here")
 	_check(world.get_node("Quests").step() == world.get_node("Quests").STEP.LANDED, "the story knows she has arrived")
+	_check(hud._task_box.visible and not hud._guides["rocket"].visible, "and the tasks are in the corner again")
 	var from: Vector3 = player.global_position
 	Input.action_press("move_forward")
 	await _ticks(60)
@@ -1780,6 +2001,7 @@ func _selftest_flight(world: Node) -> void:
 			break
 	Input.action_release("move_forward")
 	_check(space.here == home and home.can_process() and not far.can_process(), "she flies home again")
+	_check(not hud._guides["rocket"].visible and not hud._task_box.visible and _signs_shown(space) == 0, "and this time there is nothing to read on the way")
 	await _ticks(60)
 	_check(Game._prompt == "[E]  Laskeudu" and rocket._ring.visible, "near the ground she is offered to land, and sees where")
 	var spot: Vector3 = rocket._spot
@@ -1808,7 +2030,7 @@ func _selftest_flight(world: Node) -> void:
 	_check(not rocket.in_flight() and not player.riding, "tapping □ all the way down does not start the rocket again")
 	await _ticks(60)
 
-	# The sign for the other planet leads there from everywhere, also from behind the planet.
+	# She gets to the other planet from everywhere, also from behind this one.
 	var led := 0
 	var from_places := [-far.position.normalized()]
 	for k in 5:
@@ -1821,7 +2043,7 @@ func _selftest_flight(world: Node) -> void:
 		rocket.global_position = dir * 57.5
 		Input.action_press("move_forward")
 		for i in 60 * 40:
-			_aim_camera(space, space.way_to(far) if space.here == home else Vector3.ZERO)
+			_aim_camera(space, _way_to(space, far) if space.here == home else Vector3.ZERO)
 			await get_tree().physics_frame
 			if space.here == far or rocket.mode == rocket.Mode.LANDING:
 				break
@@ -1831,7 +2053,7 @@ func _selftest_flight(world: Node) -> void:
 		rocket.mode = rocket.Mode.FLYING
 		rocket._touch_down()
 		await _ticks(5)
-	_check(led == from_places.size(), "the sign in the sky leads to the other planet from everywhere (%d of %d)" % [led, from_places.size()])
+	_check(led == from_places.size(), "she gets to the other planet from everywhere (%d of %d)" % [led, from_places.size()])
 	var dressed := true
 	for land in space.lands:
 		for part in land.sky:
@@ -1881,50 +2103,220 @@ func _selftest_flight(world: Node) -> void:
 ## The start screen with a controller: from the intro to the slots, emptying
 ## one, and into a new game. It uses slot files of its own, never the real ones.
 func _selftest_title() -> void:
-	Game.slot_prefix = "user://titletest"
-	for i in Game.SLOTS:
-		Game.delete_slot(i)
-	var made := FileAccess.open(Game.slot_path(1), FileAccess.WRITE)
-	made.store_string(JSON.stringify({"coins": 77, "saved_at": "tänään"}))
-	made.close()
+	Game.slot_prefix = "user://titletest%d_" % OS.get_process_id()
+	Game.save_enabled = true  # (in files of its own)
+	_drop_slots()
+	var old := {"coins": 77, "saved_at": "tänään", "owned": ["rod_good", "hat_beanie", "blaster"], "wearing": {"head": "hat_beanie"},
+			"extra": {"story": 4.0, "something_new": [1.5, {"a": "ä"}]}}
+	_write_json(Game.slot_path(1), old)
 	var title: Control = get_tree().root.find_child("Title", true, false)
 	await _ticks(60)
 	_check(not title._choosing and not title._slots_box.visible, "the intro plays first")
 	for i in 8:
 		await _pad(JOY_BUTTON_A)
 		await _ticks(6)
-	_check(title._choosing and title._slots_box.visible and Game.slot < 0 and not title._loading.visible,
+	_check(title._choosing and title._slots_box.visible and Game.slot < 0 and title._board == null and not title._loading.visible,
 			"tapping a button again and again leads to the save slots, and chooses none yet")
 	await _ticks(60)
-	_check(get_viewport().gui_get_focus_owner() == title._slots.get_child(0).get_child(0), "the first slot is marked")
-	var rows: Node = title._slots
-	_check(rows.get_child(0).get_child_count() == 1 and rows.get_child(1).get_child_count() == 2, "only a slot with a game in it can be emptied")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	var cards: Array = title.cards
+	var marked := func() -> Control: return get_viewport().gui_get_focus_owner()
+	_check(marked.call() == cards[0]["play"], "the first slot is marked")
+	_check(cards[0]["right"].disabled and not cards[1]["right"].disabled, "only a slot with a game in it can be emptied or get another name")
+	_check(cards[1]["name"].text == "Tallennus 2" and cards[0]["name"].text == "Uusi peli", "a save from before there were names has a name too")
+	var picture: Node = cards[1]["portrait"]
+	_check(cards[0]["portrait"] == null and picture != null and picture.girl._dressed == {"head": "hat_beanie"} and picture.girl._rod_kind == "rod_good"
+			and picture.girl._held_id == "blaster", "its picture has her hat, her rod and her blaster")
+	_check(picture.girl.process_mode == Node.PROCESS_MODE_DISABLED, "the pictures that are not marked stand still")
+
+	# Emptying a slot.
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
-	_check(get_viewport().gui_get_focus_owner() == rows.get_child(1).get_child(1), "the controller gets to the delete button")
+	_check(marked.call() == cards[1]["play"] and picture._alive and cards[1]["under"].modulate.a == 1.0 and cards[0]["under"].modulate.a == 0.0,
+			"the controller goes on to the next slot, where she moves and the buttons come out")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	if marked.call() == cards[1]["left"]:
+		await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check(marked.call() == cards[1]["right"], "the controller gets to the delete button")
 	for i in 7:
 		await _pad(JOY_BUTTON_A)
 	_check(not Game.slot_summary(1).is_empty() and title._sure == 1 and Game.slot < 0, "tapping it many times only asks, and deletes nothing")
+	await _pad(JOY_BUTTON_B)
+	_check(title._sure < 0 and not Game.slot_summary(1).is_empty(), "○ means no")
+
+	# Another name, with nothing but the controller.
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	_check(marked.call() == cards[1]["left"], "the controller gets to the button for the name")
+	await _pad(JOY_BUTTON_A)
+	var board: Node = title._board
+	_check(board != null and marked.call() == board.keys["Valmis"] and board.written == "", "it opens the board of letters")
+	for i in 3:
+		await _pad(JOY_BUTTON_A)
+	_check(title._board == board, "tapping on does not close it at once")
+	await _ticks(60)
+	for wanted in "KÄÅ":
+		await _steer_to(board, wanted)
+		await _pad(JOY_BUTTON_A)
+	_check(board.written == "Käå", "with the arrows and ✕ she writes a name, the first letter a capital (%s)" % board.written)
+	await _pad(JOY_BUTTON_Y)
+	_check(board.written == "Kä", "△ takes the last letter away")
+	await _pad(JOY_BUTTON_B)
+	_check(title._board == null and marked.call() == cards[1]["play"] and Game.slot_name(1, Game.slot_summary(1)) == "Tallennus 2", "○ goes back and leaves the name as it was")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	if marked.call() == cards[1]["right"]:
+		await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _pad(JOY_BUTTON_A)
+	await _ticks(60)
+	board = title._board
+	await _steer_to(board, "Keiju")
+	await _pad(JOY_BUTTON_A)
+	_check(board.written == "Keiju" and marked.call() == board.keys["Valmis"], "one press on a ready-made name is enough")
+	await _pad(JOY_BUTTON_A)
+	var now := Game.slot_summary(1)
+	_check(title._board == null and now.get("name") == "Keiju" and cards[1]["name"].text == "Keiju", "and the card has the new name")
+	now.erase("name")
+	_check(now == JSON.parse_string(JSON.stringify(old)), "nothing else in the save has changed")
+
+	# The same with the keyboard.
+	var playing: bool = Sfx.music_on
+	title._name_it(1)
+	await _ticks(60)
+	board = title._board
+	_check(board.written == "Keiju", "the name it has is there to be changed")
+	for i in 6:
+		await _type_key(KEY_BACKSPACE, 0)
+	for letter in "ömmi  möm!":
+		await _type_key(KEY_M if letter == "m" else (KEY_SPACE if letter == " " else KEY_NONE), letter.unicode_at(0))
+	_check(board.written == "Ömmi Möm", "she can type the name too (%s)" % board.written)
+	_check(Sfx.music_on == playing, "and M does not turn the music off there")
+	for i in 9:
+		await _type_key(KEY_NONE, "i".unicode_at(0))
+	_check(board.written.length() == Game.LONGEST_NAME, "it does not get too long for the card")
+	await _type_key(KEY_ENTER, 0)
+	_check(title._board == null and cards[1]["name"].text == "Ömmi Mömiiii", "Enter means ready (%s)" % cards[1]["name"].text)
+
+	# Nearly emptying it, and thinking better of it.
+	var dark: Color = cards[1]["left"].get_theme_color("font_color")
+	title._on_right(1)
+	var light: Color = cards[1]["left"].get_theme_color("font_color")
+	title._on_right(1)
+	_check(light != dark and cards[1]["left"].get_theme_color("font_color") == dark and not Game.slot_summary(1).is_empty(),
+			"after 'Ei' the button can be read again")
+
+	# Emptying it at last.
+	title._on_right(1)
+	cards[1]["right"].grab_focus()
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	await _pad(JOY_BUTTON_A)
-	_check(Game.slot_summary(1).is_empty() and rows.get_child(1).get_child_count() == 1, "only going to the other button and pressing that empties the slot")
-	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(get_viewport().gui_get_focus_owner() == rows.get_child(2).get_child(0), "the controller moves down to the third slot")
+	_check(Game.slot_summary(1).is_empty() and cards[1]["right"].disabled and cards[1]["portrait"] == null and marked.call() == cards[1]["play"],
+			"only going to the other button and pressing that empties the slot")
+
+	# A new game.
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check(marked.call() == cards[2]["play"], "the controller goes on to the third slot")
 	for i in 3:
-		_pad(JOY_BUTTON_A)  # pressed again and again, as children do
+		await _pad(JOY_BUTTON_A)  # pressed again and again, as children do
+	board = title._board
+	_check(board != null and Game.slot < 0, "a new game gets a name first")
+	var offered: String = board.offered
+	await _ticks(60)
+	for i in 3:
+		_pad(JOY_BUTTON_A)
 	var world: Node = null
 	for i in 120:
 		await get_tree().process_frame
 		world = get_tree().root.find_child("World", true, false)
 		if world != null:
 			break
-	_check(world != null and Game.slot == 2, "the third slot starts a new game there")
+	_check(world != null and Game.slot == 2, "one press and the third slot starts a new game there")
+	_check(offered != "" and Game.save_name == offered and Game.slot_summary(2).get("name") == offered, "called what was offered, and saved at once (%s)" % offered)
 	await _ticks(60)
 	_check(get_tree().root.find_child("Title", true, false) == null, "the start screen is gone")
 	_check(get_tree().root.find_children("Space", "", true, false).size() == 1, "and there is one world, not two")
 	_check(world.space.player.is_on_floor() and Game.coins == Game.START_COINS, "she stands on the ground with a new player's coins")
-	for i in Game.SLOTS:
-		Game.delete_slot(i)
+	_check_first_view(world)
+	_drop_slots()
+	Game.save_enabled = false
+
+
+## The names of the saves, on files of their own (slot 1 has a game in it).
+func _selftest_names() -> void:
+	_check(Game.clean_name("  Åke--\n ö\t7 ") == "Åke-- ö7", "a name keeps its letters and numbers (%s)" % Game.clean_name("  Åke--\n ö\t7 "))
+	_check(Game.clean_name("♥♥♥") == "" and Game.clean_name(5.0) == "" and Game.clean_name("A".repeat(50)).length() == Game.LONGEST_NAME, "and nothing else gets in")
+	Game.add("rod")
+	Game.add("blaster")
+	Game.add("snow_cannon")
+	Game.bar_index = Game.bar_items().find("snow_cannon")
+	Game.save_game()
+	_check(Game.rename_slot(1, "Pilvi") and Game.slot_name(1, Game.slot_summary(1)) == "Pilvi", "a save can get another name")
+	Game.choose_slot(1)
+	_check(Game.save_name == "Pilvi" and Game.coins == 78 and Game.bar_selected() == "snow_cannon", "and what she had in her hand is there again")
+	Game.coins = 79
+	_check(Game.save_game() and Game.slot_summary(1).get("name") == "Pilvi", "the name stays when the game is saved again")
+	# A damaged file: the backup gets the name, and nothing good is written over.
+	var broken := FileAccess.open(Game.slot_path(1), FileAccess.WRITE)
+	broken.store_string("{\"coins\": 7")
+	broken.close()
+	_check(Game.rename_slot(1, "Muru") and int(Game.slot_summary(1).get("coins", 0)) == 78 and FileAccess.file_exists(Game.slot_path(1) + ".bak")
+			and FileAccess.file_exists(Game.slot_path(1) + ".broken"), "a damaged save gets its name from the backup, which stays")
+	_check(not Game.rename_slot(4, "Muru") and Game.slot_summary(4).is_empty(), "an empty slot gets no name on its own")
+	_check(Game.slot_look({"owned": 5, "wearing": ["a"], "counts": "x", "held": {}}) == {"wearing": {}, "rod": "", "held": ""}, "a strange save does no harm to its picture")
+	_check(Game.slot_look({"owned": ["jetpack", "bow"], "wearing": {"head": "bow", "feet": "boots_red"}, "held": "jetpack"}) == {"wearing": {"head": "bow"}, "rod": "", "held": ""},
+			"in the picture she has only what is hers, and a jetpack is not in her hand")
+	Game.choose_slot(3, "Taika")
+	_check(Game.slot_summary(3).get("name") == "Taika" and Game.coins == Game.START_COINS, "a new game is saved with its name at once")
+	Game.choose_slot(1)
+
+
+## Presses the arrows of the controller until the button that says `wanted` is marked.
+func _steer_to(board: Node, wanted: String) -> void:
+	var goal: Button = board.keys[wanted]
+	for i in 24:
+		var at := get_viewport().gui_get_focus_owner()
+		if at == goal:
+			return
+		var way := goal.global_position + goal.size * 0.5 - at.global_position - at.size * 0.5
+		if absf(way.y) > 8.0:
+			await _pad(JOY_BUTTON_DPAD_DOWN if way.y > 0.0 else JOY_BUTTON_DPAD_UP)
+		else:
+			await _pad(JOY_BUTTON_DPAD_RIGHT if way.x > 0.0 else JOY_BUTTON_DPAD_LEFT)
+
+
+func _type_key(key: Key, unicode: int) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.unicode = unicode if down else 0
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _ticks(1)
+
+
+func _write_json(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+
+## The first moment of a new game: the old rocket is what she sees, all of it.
+func _check_first_view(world: Node) -> void:
+	var camera: Camera3D = world.rig.camera
+	var rocket: Node3D = world.space.rocket
+	var up := rocket.global_position.normalized()
+	var screen := camera.get_viewport().get_visible_rect().size
+	var seen := true
+	var space_state := camera.get_world_3d().direct_space_state
+	for high: float in [0.4, 1.5, 3.0, 4.0]:
+		var at := rocket.global_position + up * high
+		var on_screen := camera.unproject_position(at) / screen
+		seen = seen and not camera.is_position_behind(at) and on_screen.x > 0.35 and on_screen.x < 0.75 and on_screen.y > 0.1 and on_screen.y < 0.75
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, at)
+		ray.exclude = [world.player.get_rid()]
+		var hit := space_state.intersect_ray(ray)
+		seen = seen and (hit.is_empty() or rocket.is_ancestor_of(hit["collider"]) or at.distance_to(hit["position"]) < 2.0)
+	_check(seen, "a new game begins with the whole old rocket in sight, nothing in front of it")
+	var to: Vector3 = (rocket.global_position - world.player.global_position)
+	_check(to.length() > 5.0 and to.length() < 10.0 and (-world.player.girl.global_basis.z).angle_to(to) < 0.4, "she stands near it and looks at it (%.1f m)" % to.length())
+	_check(world.hello() == "Tervetuloa! Mennään katsomaan vanhaa rakettia.", "and the first words are about the rocket")
 
 
 ## Moves her to another planet as if she had flown there, rocket and all.
@@ -1952,6 +2344,7 @@ func _aim_near(space: Node, target: Node3D) -> void:
 ## Just the first story, with its spoken lines (--questtest=story).
 func _quest_story(space: Node) -> void:
 	await _selftest_story(space.home)
+	await _selftest_guide(space)
 
 
 ## Many single shots at the meteor, wherever in its circle it happens to be.
@@ -1977,6 +2370,210 @@ func _quest_meteor(space: Node) -> void:
 			hits += 1
 	_check(hits == 24, "one shot brings the meteor down, wherever it is in its circle (%d of 24)" % hits)
 	meteor.state = meteor.State.HIDDEN
+
+
+## The first story shows the way all the time. The other planets let her look
+## around, and help only when she has searched for a good while.
+func _selftest_guide(space: Node) -> void:
+	var world: Node = space.home
+	var quests: Node = space.rocket.quests
+	var steps = quests.STEP
+	var kept := [Game.extra.duplicate(true), Game.owned.duplicate(), Game.counts.duplicate()]
+	var plaza: Vector3 = world.village(Vector2(0.0, 3.0))
+	var night: Vector3 = world.night(Vector2(3.0, 3.0))
+	space.rocket.stand_at(world.rocket_home())
+	var wrong := []
+	for row in [[steps.START, {}, 0, plaza, "Raketti"], [steps.MEET_MIRRI, {}, 0, plaza, "Mirri"], [steps.FISH, {}, 0, plaza, "Tavarakauppa"],
+			[steps.FISH, {"rod": true}, 0, plaza, "Lampi"], [steps.FISH, {"rod": true}, 2, plaza, "Mirri"],
+			[steps.ENGINE, {"rocket_engine": true}, 0, plaza, "Raketti"], [steps.MEET_UNIKKI, {}, 0, plaza, "Juna"],
+			[steps.MEET_UNIKKI, {}, 0, world.village(world.STATION_AT + Vector2(3.0, 0.0)), ""], [steps.MEET_UNIKKI, {}, 0, world.night(Vector2(8.0, 6.0)), "Unikki"],
+			[steps.METEOR, {"blaster": true, "magic_stone": true}, 0, night, "Juna"], [steps.METEOR, {"blaster": true, "magic_stone": true}, 0, plaza, "Raketti"],
+			[steps.FLY, {}, 0, plaza, "Raketti"], [steps.LANDED, {}, 0, plaza, ""]]:
+		Game.extra["story"] = row[0]
+		Game.extra["rocket_fixed"] = row[0] >= steps.FLY
+		Game.extra["rocket_parts"] = {}
+		Game.owned = (row[1] as Dictionary).duplicate()
+		Game.counts = {"fish": row[2]}
+		world.player.place(row[3], world.village(Vector2.ZERO))
+		await _ticks(3)
+		var said: String = quests.pointer_info().get("text", "")
+		if said != row[4]:
+			wrong.append("step %d: '%s', not '%s'" % [row[0], said, row[4]])
+	_check(wrong.is_empty(), "on the first planet a sign shows every step of the story %s" % str(wrong))
+	Game.extra = kept[0]
+	Game.owned = kept[1]
+	Game.counts = kept[2]
+	var hasty := []
+	var helped := 0
+	for number in range(2, space.lands.size() + 1):
+		await _visit(space, number)
+		var quest: Node = space.here.quest
+		quest._searched = 0.0
+		for k in 8:
+			if not quest.pointer_info().is_empty():
+				hasty.append(space.here.title)
+				break
+		if not quest.way().is_empty():
+			quest._searched = quest.PATIENCE
+			helped += 1 if not quest.pointer_info().is_empty() else 0
+			quest._searched = 0.0
+			quest.show_way()
+			helped -= 1 if quest.pointer_info().is_empty() else 0
+			Game.extra[quest.key] = int(Game.extra.get(quest.key, 0)) + 1
+			quest._notice()
+			helped -= 1 if quest._searched > 0.0 else 0
+			Game.extra[quest.key] = int(Game.extra.get(quest.key, 0)) - 1
+	_check(hasty.is_empty(), "on the other planets no sign comes at once %s" % str(hasty))
+	_check(helped >= 4, "but one comes to help after a long search, and goes when she gets on (%d planets)" % helped)
+
+
+## The guns: shooting from the hip and taking aim with L2 (--questtest=aiming).
+func _quest_aiming(space: Node) -> void:
+	var world: Node = space.home
+	var player: CharacterBody3D = space.player
+	var rig: Node3D = space.rig
+	var blaster: Node = space.blaster
+	var aiming: Node = space.aiming
+	for id in ["blaster", "snow_cannon", "grapple"]:
+		var gun: Node3D = load("res://scripts/guns.gd").model(id)
+		_check(["Muzzle", "Sight", "Fore", "Drum", "Slide"].all(func(part: String) -> bool: return gun.has_node(part)), "the %s has all its parts" % id)
+		gun.free()
+	# Without a gun L2 does nothing.
+	Game.bar_index = 0
+	Input.action_press("aim")
+	await _ticks(20)
+	_check(not aiming.is_on() and rig.aim == 0.0, "with nothing to shoot with L2 does nothing")
+	Input.action_release("aim")
+	Game.add("blaster")
+	Game.bar_index = Game.bar_items().find("blaster")
+	Game.changed.emit()
+	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	await _ticks(60)
+	_check(player.girl.gun != null, "the blaster is in her hand")
+
+	# From the hip a dart goes to what the dot is on.
+	var worst := 0.0
+	for look: Vector2 in [Vector2(0.0, -0.1), Vector2(0.5, -0.35), Vector2(-0.9, -0.2), Vector2(2.2, -0.5)]:
+		worst = maxf(worst, await _shoot_at_dot(space, look))
+	_check(worst < 2.0, "from the hip a dart lands where the dot is (%.1f degrees off at most)" % worst)
+
+	# L2: the camera comes to her eye, and looks at the same place.
+	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	rig.pitch = -0.12
+	await _ticks(60)
+	var up: Vector3 = player.global_position.normalized()
+	var before: Vector3 = aiming._seen()
+	Input.action_press("aim")
+	await _ticks(25)
+	var camera: Camera3D = rig.camera
+	var eye: Vector3 = player.global_position + up * rig.EYE
+	_check(aiming.is_on() and aiming.sure() and camera.global_position.distance_to(eye) < 0.15, "with L2 the camera is at her eye (%.2f m off)" % camera.global_position.distance_to(eye))
+	var apart := (-camera.global_basis.z).angle_to(before - camera.global_position)
+	_check(apart < 0.04, "and looks at what she pointed at before (%.1f degrees off)" % rad_to_deg(apart))
+	_check(not player.girl.visible and aiming._gun != null and camera.fov < rig.AIM_FOV + 1.0, "she looks over the gun, and a little closer")
+	var sight: Vector3 = (aiming._gun.get_node("Sight") as Node3D).global_position
+	_check((-camera.global_basis.z).angle_to(sight - camera.global_position) < 0.02, "the ring of the gun is in the middle")
+	worst = 0.0
+	for look: Vector2 in [Vector2(0.1, -0.15), Vector2(0.5, -0.4), Vector2(-0.8, -0.25)]:
+		worst = maxf(worst, await _shoot_at_dot(space, look))
+	_check(worst < 1.2, "a dart goes just where the dot is (%.1f degrees off at most)" % worst)
+
+	# She walks slowly, also when she would run, and faces what she aims at.
+	Input.action_press("move_right")
+	Input.action_press("run")
+	await _ticks(40)
+	var pace: float = player.velocity.length()
+	_check(pace > 1.0 and pace < player.WALK_SPEED * 0.7, "she walks slowly while she takes aim (%.1f m/s)" % pace)
+	up = player.global_position.normalized()
+	_check(player.facing.angle_to(rig.forward(up)) < 0.15, "and faces what she aims at, also when she walks sideways")
+	Input.action_release("move_right")
+	Input.action_release("run")
+
+	# The view turns more slowly, and aiming high works.
+	var turned := []
+	for on in [true, false]:
+		if not on:
+			Input.action_release("aim")
+		await _ticks(40)
+		var was: Vector3 = rig.forward(up)
+		Controls._look = Vector2(0.3, 0.0)
+		await _ticks(3)
+		turned.append(was.angle_to(rig.forward(up)))
+	_check(turned[0] < turned[1] * 0.7, "the view turns more slowly while she takes aim")
+	_check(player.girl.visible and aiming._gun == null and absf(rig.reach() - rig.distance) < 0.6 and absf(camera.fov - rig.FOV) < 2.0, "when L2 is let go of, the camera is behind her again")
+	_check(rig.aim == 0.0 and absf(rig._tilt.position.x - rig.SHOULDER) < 0.01, "and over her shoulder")
+
+	# Help: a target near the dot is hit; from her eye one further off is not.
+	var target := TestTarget.new()
+	add_child(target)
+	for case: Array in [[true, 3.0, 1, "taking aim, a dart near the dot still hits"], [true, 14.0, 0, "but nothing far from the dot"], [false, 14.0, 1, "from the hip pointing roughly at it is enough"]]:
+		if case[0]:
+			Input.action_press("aim")
+		rig.pitch = 0.15
+		await _ticks(30)
+		target.hits = 0
+		up = player.global_position.normalized()
+		target.global_position = camera.global_position + (-camera.global_basis.z).rotated(up, deg_to_rad(case[1])) * 14.0
+		await _ticks(2)
+		_check(aiming.on_target == (case[2] == 1), "the dot %s" % ("is golden" if case[2] == 1 else "is not golden"))
+		blaster.fire()
+		await _ticks(60)
+		_check(target.hits == case[2], case[3])
+		Input.action_release("aim")
+		await _ticks(30)
+	target.queue_free()
+	_check(player.girl.visible and rig.pitch <= rig.AIM_PITCH, "and she can be seen again")
+
+	# The hook too; while it pulls her the camera is behind her.
+	Game.add("grapple")
+	Game.bar_index = Game.bar_items().find("grapple")
+	Game.changed.emit()
+	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	await _ticks(30)
+	Input.action_press("aim")
+	rig.pitch = 0.1
+	await _ticks(25)
+	_check(aiming.sure() and space.hook.held(), "she takes aim with the hook too")
+	_check(not space.hook._found.is_empty(), "and it finds something to hold (%s)" % space.hook._found.get("kind", "nothing"))
+	space.hook.fire()
+	var seen_flying := false
+	for i in 40:
+		await _ticks(1)
+		if space.hook.pulling:
+			seen_flying = seen_flying or not aiming.is_on()
+	_check(seen_flying, "while it pulls her she is not taking aim")
+	await _ticks(60)
+	# Off to another planet in the middle of it all.
+	space._change_planet(space.lands[1])
+	_check(rig.aim == 0.0 and aiming._gun == null, "on the way to another planet it ends")
+	space._change_planet(world)
+	Input.action_release("aim")
+	await _ticks(30)
+	for id in ["blaster", "snow_cannon", "grapple"]:
+		Game.owned.erase(id)
+	Game.changed.emit()
+	await _ticks(5)
+
+
+## Looks this far to the side and up from the way to the shops, shoots, and tells
+## how many degrees from the dot the dart has stuck, as she sees it.
+func _shoot_at_dot(space: Node, look: Vector2) -> float:
+	var up: Vector3 = space.player.global_position.normalized()
+	space.rig.look_toward(space.home.village(Vector2(0.0, -7.0)) * space.player.global_position.length())
+	space.rig.global_basis = space.rig.global_basis.rotated(up, look.x)
+	space.rig.pitch = look.y
+	await _ticks(25)
+	space.blaster.clear()
+	var at: Vector3 = space.blaster.pointed_at()
+	var eye: Vector3 = space.rig.camera.global_position
+	space.blaster.fire()
+	for i in 70:
+		await _ticks(1)
+		for dart in space.blaster._darts:
+			if dart["stuck"] >= 0.0:
+				# (Its nose is what sticks.)
+				return rad_to_deg((at - eye).angle_to((dart["node"] as Node3D).global_transform * Vector3(0.0, 0.0, -0.11) - eye))
+	return 99.0
 
 
 func _selftest_quests(space: Node) -> void:
@@ -3343,6 +3940,40 @@ func _hook_to(space: Node, from: Vector3, to: Vector3, ring: Node3D = null) -> b
 	return false
 
 
+## On the climbing planet the jetpack does nothing, and nobody says a word about it.
+func _no_jetpack(space: Node) -> void:
+	var player: CharacterBody3D = space.player
+	var had := Game.has("jetpack")
+	var said := []
+	var listen := func(text: String) -> void: said.append(text)
+	Game.add("jetpack")
+	Game.take_off("jetpack")
+	player.place(space.here.village(space.here.LANDING_AT), Vector3.UP)
+	await _ticks(60)
+	Game.toast.connect(listen)
+	player.jetpack.call_here()
+	await _ticks(60)
+	_check(not Game.is_wearing("jetpack"), "the jetpack does not come to her here")
+	Game.wear("jetpack")
+	var floor_at: float = player.jetpack.above_ground()
+	var highest := 0.0
+	var burned := false
+	Input.action_press("jump")
+	for i in 150:
+		await get_tree().physics_frame
+		burned = burned or player.jetpack.burning
+		highest = maxf(highest, player.jetpack.above_ground() - floor_at)
+	Input.action_release("jump")
+	Game.toast.disconnect(listen)
+	_check(not burned and highest > 0.5 and highest < 5.0, "and on her back it does not lift her (%.1f m)" % highest)
+	_check(said.is_empty(), "and no message comes of it%s" % ("" if said.is_empty() else ": " + str(said)))
+	player.jetpack.call_here()
+	await _ticks(60)
+	_check(not Game.is_wearing("jetpack"), "but she can take it off")
+	if not had:
+		Game.owned.erase("jetpack")
+
+
 func _quest_climb(space: Node) -> void:
 	var player: CharacterBody3D = space.player
 	for word in ["climb", "climb_bells", "climb_coins", "climb_best"]:
@@ -3357,7 +3988,8 @@ func _quest_climb(space: Node) -> void:
 	var quest: Node = land.quest
 	var place := func(tree: Node3D, at: Vector3) -> Vector3:
 		return tree.global_transform * at
-	_check(not land.may_fly(), "she may not fly before the bells have rung")
+	_check(player.wings.flaps() == 1, "her wings flap only once before the bells have rung")
+	await _no_jetpack(space)
 
 	# Up the easy tree, from one platform to the next, with jumps only.
 	var from: Vector3 = place.call(land.lesson, Vector3(0.0, 0.3, 5.6))
@@ -3454,7 +4086,8 @@ func _quest_climb(space: Node) -> void:
 	await _skip_talk()
 	await _ticks(20)
 	_check(quest.step() == quest.STEP.DONE and Game.has("ninja_band") and Game.has("dress_ninja") and Game.coins >= coins + quest.THANKS, "she is a ninja now, with clothes and coins")
-	_check(land.may_fly(), "and may fly here too")
+	_check(player.wings.flaps() > 1, "and her wings work here as everywhere")
+	await _no_jetpack(space)
 	_check(planet.arc(quest._tassu.global_position.normalized(), land.village(land.TASSU_HOME)) < 1.0, "Tassu comes down")
 
 	# Against the clock.
@@ -3728,12 +4361,12 @@ func _quest_winter(space: Node) -> void:
 	_check(land.level < 0.02 and land.night_tint.x < 0.06 and land._lantern.visible, "the winter planet is dark, and she has a little light")
 	player.place(land.round_dir(Vector2(40.0, 0.0)), land.round_dir(Vector2(50.0, 0.0)))
 	await _ticks(10)
-	_check(quest.is_in_group("pointed_at") and quest.pointer_info().get("text", "") == "Tiuku", "a sign shows the way to Tiuku in the dark")
+	_check(quest.pointer_info().is_empty() and quest.way().get("text", "") == "Tiuku", "she may look for Tiuku herself, but the way is known")
 	await _hear(space, quest._tiuku)
 	_check(quest.step() == quest.STEP.LIGHTS, "Tiuku asks her to put the lights on")
 	player.place(land.round_dir(Vector2(40.0, 0.0)), land.round_dir(Vector2(50.0, 0.0)))
 	await _ticks(10)
-	_check(quest.pointer_info().get("text", "") == "Iso nappi", "and then to the next button")
+	_check(quest.way().get("text", "") == "Iso nappi", "and then to the next button")
 	quest.press(7)
 	_check(quest.lit().is_empty() and not land.finished, "the last button does not work before the others")
 	player.place(land.round_dir(land.WAY[0]), land.round_dir(land.WAY[1]))
@@ -3902,6 +4535,91 @@ func _quest_train(space: Node) -> void:
 	_check(blocked == 0, "nothing stands on the first railway (%d)" % blocked)
 
 
+## Every window with only the controller: from the pause menu to each of them and
+## back to the same picture, and the arrows reach everything there is to press.
+func _test_windows(hud: Node) -> void:
+	var view := hud.get_viewport()
+	for thing in ["rod", "lure_fly", "lure_spoon", "jacket_rain", "scarf_red"]:
+		Game.add(thing)
+	Game.add("fish", 3)
+	Game.add("trout")
+	Game.coins = 40
+	await _pad(JOY_BUTTON_START)
+	_check(hud._window_kind == "pause" and view.gui_get_focus_owner() != null, "Options opens the pause menu, with something chosen")
+	_check(_out_of_reach(hud) == "", "the arrows reach every button of the pause menu%s" % _out_of_reach(hud))
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	for kind: String in ["book", "lures", "graphics", "keys"]:
+		var picture: Button = view.gui_get_focus_owner()
+		var named := picture.text
+		await _pad(JOY_BUTTON_A)
+		_check(hud._window_kind == kind and view.gui_get_focus_owner() != null, "%s opens from the pause menu, with something chosen" % named)
+		_check(_out_of_reach(hud) == "", "the arrows reach everything in it%s" % _out_of_reach(hud))
+		if kind == "keys":
+			var page: int = hud._tab
+			await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+			await _pad(JOY_BUTTON_DPAD_RIGHT)
+			_check(hud._tab == page + 2, "R1 and the arrow turn the pages of the buttons")
+			page = hud._tab
+			for far: float in [0.3, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.0]:
+				var push := InputEventJoypadMotion.new()
+				push.axis = JOY_AXIS_LEFT_X
+				push.axis_value = far
+				Input.parse_input_event(push)
+				await _ticks(1)
+			_check(hud._tab == (page + 1) % hud._menu.PAGES.size(), "one push of the stick turns one page")
+		await _pad(JOY_BUTTON_B)
+		var back: Button = view.gui_get_focus_owner()
+		_check(hud._window_kind == "pause" and back != null and back.text == named, "○ comes back to the same picture")
+		await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_B)
+	_check(hud._window == null and not get_tree().paused, "and ○ once more to the game")
+	for kind: String in ["kiosk", "goods", "clothes", "wardrobe"]:
+		Game.shop_requested.emit(kind)
+		await _ticks(5)
+		_check(hud._window_kind == "shop" and _out_of_reach(hud) == "", "the arrows reach everything: %s%s" % [kind, _out_of_reach(hud)])
+		await _pad(JOY_BUTTON_B)
+		_check(hud._window == null, "and ○ closes it")
+	Game.counts.clear()
+	Game.add("candy", 2)
+	Game.add("fish", 3)
+	while Game.bar_selected() != "candy":
+		Game.bar_step(1)
+	Game.coins = 40
+	Game.shop_requested.emit("kiosk")
+	await _ticks(5)
+	await _type_key(KEY_E, 101)
+	await _ticks(2)
+	_check(Game.count("candy") == 3 and Game.coins < 40, "E buys the chosen thing, as the button with □ says")
+	for tile: Button in hud._shelves.tiles:
+		if tile.also_do.is_valid():
+			tile.grab_focus()
+	await _pad(JOY_BUTTON_Y)
+	_check(Game.count("fish") == 0 and Game.count("candy") == 3, "△ sells all the fish, and eats nothing from her bag")
+	await _pad(JOY_BUTTON_B)
+	Game.owned.clear()
+	Game.counts.clear()
+	Game.coins = 0
+
+
+## What in the open window cannot be reached with the arrows from the thing that is chosen now.
+func _out_of_reach(hud: Node) -> String:
+	var found: Array[Control] = [hud.get_viewport().gui_get_focus_owner()]
+	if found[0] == null:
+		return ": nothing is chosen"
+	var at := 0
+	while at < found.size():
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var next := found[at].find_valid_focus_neighbor(side)
+			if next != null and not found.has(next):
+				found.append(next)
+		at += 1
+	var missed := ""
+	for button: Button in hud._window.find_children("*", "Button", true, false):
+		if button.focus_mode == Control.FOCUS_ALL and button.is_visible_in_tree() and not button.disabled and not found.has(button):
+			missed += ", " + (button.text if button.text != "" else str(button.get("does")))
+	return missed
+
+
 ## Every hidden thing on every planet can be reached on foot.
 func _test_secrets(space: Node) -> void:
 	var player: CharacterBody3D = space.player
@@ -3980,7 +4698,7 @@ func _selftest_lands(world: Node) -> void:
 	Game.shop_requested.emit("kiosk")
 	await _ticks(5)
 	for button in hud._buttons:
-		if button.text == "Myy":
+		if button.does == "Myy":
 			button.grab_focus()
 			break
 	for i in 3:
@@ -4007,11 +4725,11 @@ func _selftest_lands(world: Node) -> void:
 	Game.add("lure_spoon")
 	await _pad(JOY_BUTTON_DPAD_UP)
 	_check(hud._window_kind == "lures" and get_tree().paused, "the up arrow opens the lures, and the game waits")
-	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_DPAD_LEFT)
 	await _pad(JOY_BUTTON_A)
 	_check(Game.lure() != "", "the last lure of the list goes on her line (%s)" % Game.lure())
 	var none: Button = hud._buttons[0]
-	_check(none.text == "Ota pois" and not none.disabled and hud._window_kind == "lures", "then there is a button to take it off")
+	_check(none.does == "Ota pois" and not none.disabled and hud._window_kind == "lures", "then there is a button to take it off")
 	none.grab_focus()
 	await _pad(JOY_BUTTON_A)
 	_check(Game.lure() == "", "and that takes every lure off")
@@ -4041,6 +4759,9 @@ func _selftest_lands(world: Node) -> void:
 	hud.close_window()
 	await _ticks(5)
 	_check(hud._window == null and not get_tree().paused, "closing it lets the game go on")
+
+	await _test_windows(hud)
+	await _quest_music(space)
 
 	# The same home behind the door of every planet.
 	var room: Node3D = space.room
@@ -4389,6 +5110,31 @@ class TestTarget extends Node3D:
 		hits += 1
 
 
+## Puts one of the things on the screen there, to take a picture of it.
+func _show_ui(hud: Node, what: String) -> void:
+	match what.get_slice(":", 0):
+		"talk":
+			hud.say("Mirri", ["Hei! Olen Mirri. Osaatko kalastaa?"])
+		"long":
+			hud.say("Professori Viiksi", ["Tämä on oikein pitkä juttu raketista, kuusta ja kaikista niistä kaloista, joita sinä olet pyytänyt lammesta tänään."])
+		"toast":
+			hud.show_toast("Kolikot eivät riitä. Myy kaloja kioskille!")
+		"big":
+			hud.show_big("NYT!")
+		"race", "hurry":
+			hud.show_race("Aika 8   ·   Renkaat 5/12", what == "hurry")
+		"counters":
+			Game.coins += 5
+			Game.add("fish", 1)
+		"bar":
+			Game.bar_step(1)
+		"keys":
+			hud.open_keys()
+			hud._menu.show_keys(int(what.get_slice(":", 1)) if ":" in what else 0)
+		_:
+			hud.show_guide(what)
+
+
 ## Something usable whose prompt contains `words`, wherever it is (ignores reach).
 func _find_offer(words: String) -> Node:
 	for thing in get_tree().get_nodes_in_group("interactable"):
@@ -4420,6 +5166,17 @@ func _selftest(world: Node) -> void:
 	_check(player.is_on_floor(), "she stands on the ground at the start")
 	_check(absf(player.global_position.length() - radius) < 0.4, "she is at ground height at the start")
 	_check(world.day > 0.95, "it is day in the village (day = %.2f)" % world.day)
+	_check_first_view(world)
+	Input.action_press("move_forward")
+	await _ticks(100)
+	Input.action_release("move_forward")
+	_check(Game._prompt.to_lower().contains("raket"), "holding forward from there leads to the rocket (%s)" % Game._prompt.to_lower())
+	Game.add("rod")
+	_check(world.hello() == "Tervetuloa takaisin!", "with a rod she is welcomed back")
+	Game.owned.clear()
+	# From the middle of the town to the shops.
+	player.place(world.village(world.SPAWN), world.village(world.GOODS_AT))
+	await _ticks(20)
 	var from := player.global_position
 	Input.action_press("move_forward")
 	await _ticks(60)
@@ -4429,7 +5186,7 @@ func _selftest(world: Node) -> void:
 	Input.action_release("move_forward")
 	var to_counter: float = world.shops["goods"].reach_distance(player.global_position)
 	_check(to_counter < player.REACH,
-			"holding forward from the start leads to the goods shop counter (%.2f m)" % to_counter)
+			"holding forward from the middle of the town leads to the goods shop counter (%.2f m)" % to_counter)
 	await _ticks(30)
 	_check(player.velocity.length() < 0.1, "she stops when the key is let go")
 

@@ -37,7 +37,7 @@ var _clear: Array = []  # [place, how far round it nothing else may stand]
 
 func _init() -> void:
 	title = "Kiipeilyplaneetta"
-	sign_color = Color("b9a5e6")
+	jetpack_works = false  # climbing is the whole point
 	house_at = Vector2(-14.5, 4.0)
 	house_faces = Vector2(0.0, 3.0)
 	var horizon := Color("fff2d6")
@@ -95,13 +95,9 @@ func nearest_land(dir: Vector3) -> Vector3:
 	return dir if may_land(dir) else rocket_home()
 
 
-## Climbing is the whole point: she may not fly before the story is over.
+## Until the story is over her wings flap only once. (The jetpack never works here.)
 func may_fly() -> bool:
 	return quest == null or quest.solved()
-
-
-func why_no_flying() -> String:
-	return "Täällä kiivetään! Lentää saa vasta, kun olet ninja."
 
 
 ## The rocket goes round the tall trees.

@@ -9,6 +9,7 @@ extends Node3D
 const Pal := preload("res://scripts/pal.gd")
 const Planet := preload("res://scripts/planet.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
+const Cast := preload("res://scripts/cat_cast.gd")
 var cat_name := ""
 var coat := {}
 var talk: Callable
@@ -21,6 +22,9 @@ var listening := true
 var _model: Node3D
 var _mark: Label3D
 var _time := 0.0
+## How a cat sits when she is near, and when it next finds another way to rest.
+var _rest := ""
+var _next_rest := 8.0
 
 func _ready() -> void:
 	add_to_group("interactable")
@@ -29,8 +33,10 @@ func _ready() -> void:
 		add_child(_model)
 	else:
 		_model = WalkingCat.new()
-		for part in coat:
-			_model.set(part, coat[part])
+		Cast.dress(_model, coat)
+		Cast.dress(_model, Cast.named(cat_name))
+		_rest = _model.get("rest")
+		_next_rest = randf_range(4.0, 14.0)
 		add_child(_model)
 		_model.set("sitting", true)
 	var label := Label3D.new()
@@ -62,8 +68,20 @@ func _process(delta: float) -> void:
 	_mark.position.y = name_height + 0.5 + sin(_time * 3.0) * 0.06
 	if player != null:
 		var near := global_position.distance_to(player.global_position) < 6.0
+		if _rest != "":
+			_settle(near, delta)
 		_model.set("watching", near)
 		_model.set("watch_point", player.global_position + Planet.up(player.global_position) * 0.8)
+
+## While nobody is near, the cat washes itself, makes itself a loaf or has a nap.
+func _settle(near: bool, delta: float) -> void:
+	_next_rest -= delta
+	if near:
+		_model.set("rest", _rest)
+		_next_rest = maxf(_next_rest, 3.0)
+	elif _next_rest <= 0.0:
+		_next_rest = randf_range(9.0, 22.0)
+		_model.set("rest", "sleep" if cat_name in Cast.DOZERS else Cast.RESTS.pick_random())
 
 func reach_distance(from: Vector3) -> float:
 	return from.distance_to(global_position) - 0.3 if listening else INF
