@@ -180,6 +180,9 @@ var _paint: ShaderMaterial
 ## Things that sit on the head hang from this: its middle is the middle of the head.
 var _head: Node3D
 var _seen: VisibleOnScreenNotifier3D
+var _close := true               # on the screen and near the camera
+var _waited := 0.0               # seconds since _live() was last called
+var _turn_of := randi() % 3      # so that not all of them have their turn in the same picture
 var _feelers: Array[Node3D] = []
 var _bubble: Label3D
 var _pop: Tween
@@ -382,7 +385,12 @@ func _process(delta: float) -> void:
 	if stroked > 0.0 or _bliss > 0.0:
 		_bliss = move_toward(_bliss, stroke_press * stroked, delta * 3.2)
 	_time += delta
-	_live(delta)
+	# In a browser a cat that is far away or out of sight does its things every third picture only.
+	_waited += delta
+	_turn_of += 1
+	if not Controls.light or _close or always or stroked > 0.0 or _turn_of % 3 == 0:
+		_live(_waited)
+		_waited = 0.0
 	if _say_left > 0.0:
 		_say_left -= delta
 		if _say_left <= 0.0:
@@ -390,10 +398,12 @@ func _process(delta: float) -> void:
 	# Nobody sees how a cat behind the camera holds itself, and far away every
 	# second or fourth picture is enough.
 	if not _seen.is_on_screen() and not always and stroked <= 0.0:
+		_close = false
 		return
 	_skipped += 1
 	var camera := get_viewport().get_camera_3d()
 	var far := camera.global_position.distance_squared_to(global_position) if camera != null else 0.0
+	_close = far < NEAR * NEAR
 	if _skipped > (0 if far < NEAR * NEAR else (1 if far < NEAR * NEAR * 5.0 else 3)):
 		_skipped = 0
 		_bend()

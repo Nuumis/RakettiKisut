@@ -277,7 +277,7 @@ func live(delta: float) -> void:
 	if _count % 16 == 0:
 		var camera := get_viewport().get_camera_3d()
 		var away := camera.global_position.distance_to(global_position) / maxf(size, 0.3) if camera != null else 0.0
-		_far = 1 if away < 14.0 else (2 if away < 26.0 else 4)
+		_far = (1 if away < 14.0 else (2 if away < 26.0 else 4)) * (2 if Controls.light and away > 7.0 else 1)
 	_due += delta
 	if _count % _far != 0:
 		return

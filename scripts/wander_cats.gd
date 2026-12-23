@@ -333,7 +333,12 @@ func _physics_process(delta: float) -> void:
 		var s := cats[i]
 		if s == _stroked:
 			continue
-		var spin := _think(s, i, delta, girl)
+		var step := delta
+		if Controls.light and s.cat.global_position.distance_squared_to(girl) > 200.0:
+			if (i + _tick) % 3 != 0:
+				continue  # (in a browser the cats far from her think every third time)
+			step = delta * 3.0
+		var spin := _think(s, i, step, girl)
 		s.cat.pace = maxf(s.speed, s.stepping_back)
 		s.cat.spin = spin
 		s.cat.sitting = s.mood == Mood.SIT

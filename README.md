@@ -6,8 +6,12 @@ All in-game text is in Finnish.
 
 ## Pelaa / Play
 
-Download **RakettiKisut.exe** for Windows from [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/) or from the
-[latest release](../../releases/latest), and double-click it. Windows may warn about an unknown app: choose *More info → Run anyway*.
+**In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
+keyboard and mouse or a controller. Nothing to install; about 95 MB is downloaded the first time.
+Saved games stay in that browser.
+
+**On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
+Windows may warn about an unknown app: choose *More info → Run anyway*.
 
 | | Ohjain (PlayStation) | Näppäimistö |
 |---|---|---|
@@ -235,9 +239,19 @@ The fonts are [Bubblegum Sans](https://fonts.google.com/specimen/Bubblegum+Sans)
 License, which is beside them in `fonts/`.
 
 The signs of the buttons (△ □ ○ ✕) and the tick are in a small font of their own, `fonts/symbols.ttf`, drawn by
-`fonts/make_symbols.py`.
+`fonts/make_symbols.py`: a browser has no other fonts to borrow them from.
 
 The logo and the icon are drawn by `logo/make_logo.py`, letters and all; no font is used in them. `web/make_page.py` puts the
-logo on the download page, `web/page.html`, which is `index.html` on the branch `gh-pages`.
+logo on the page of the browser version.
 
 Other developer flags are described at the top of `scripts/dev.gd`.
+
+The browser version is the export preset "Web", with `web/page.html` as its start page:
+
+```
+godot --headless --path . --export-release "Web" build/web/index.html
+```
+
+Its files are on the branch `gh-pages`. A browser draws with Godot's simpler renderer, so every shader
+hands its colours through `shaders/colors.gdshaderinc` to look the same there, and `Controls.light`
+leaves out small things that are far away.

@@ -838,7 +838,7 @@ func _physics_process(delta: float) -> void:
 				else:
 					var away := b.body.global_position.distance_to(girl)
 					# Far away every third step is enough.
-					if away < 25.0:
+					if away < (14.0 if Controls.light else 25.0):
 						_live(b, delta, away)
 					elif (i + _tick) % 3 == 0:
 						_live(b, delta * 3.0, away)
@@ -851,7 +851,8 @@ func _count_the_near(girl: Vector3) -> void:
 		if b.how == "ground":
 			far.append(b.body.global_position.distance_to(girl))
 	far.sort()
-	_awake = clampf(far[MOST_AWAKE], 13.0, AWAKE) if far.size() > MOST_AWAKE else AWAKE
+	var most := MOST_AWAKE if not Controls.light else 9
+	_awake = clampf(far[most], 13.0, AWAKE) if far.size() > most else AWAKE
 
 
 ## How close two of them may come to each other.
