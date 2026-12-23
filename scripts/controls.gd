@@ -46,6 +46,14 @@ var _pad_events: Array = []  # every controller button and stick in the game's a
 var _held := false  # in a browser: the game has the mouse, and nobody has asked it to let go
 
 
+## The game closes. This script came first, so it leaves last: everything is saved and a friend has been told by now. The
+## finished game then ends at once, because the engine crashed while it was clearing away the ready-made trees,
+## furniture and houses that the scripts keep (`static var`) after the world itself was gone.
+func _exit_tree() -> void:
+	if not OS.is_debug_build() and OS.has_feature("windows"):
+		OS.kill(OS.get_process_id())
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for arg in OS.get_cmdline_user_args():

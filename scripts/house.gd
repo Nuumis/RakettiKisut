@@ -36,6 +36,16 @@ const WHITE := [Color("fffaea"), Color("ddd2b2")]
 static var _built: Node3D
 static var _gardens := {}
 
+
+## The ready-made house and gardens are not in the world, so nobody else lets go of them when the game closes (game.gd).
+static func forget() -> void:
+	for it: Variant in [_built] + _gardens.values():
+		if is_instance_valid(it):
+			it.free()
+	_built = null
+	_gardens.clear()
+
+
 ## Set by world.gd.
 var space
 ## How round the ground under it is, in metres. The planet sets it.

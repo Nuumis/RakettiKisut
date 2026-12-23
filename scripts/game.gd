@@ -706,6 +706,11 @@ func _touch() -> void:
 	save_game()
 
 
+## The game closes.
+func _exit_tree() -> void:
+	load("res://scripts/house.gd").forget()
+
+
 ## Saves. If that does not work it says why on the screen, and gives false.
 func save_game() -> bool:
 	if not save_enabled:
