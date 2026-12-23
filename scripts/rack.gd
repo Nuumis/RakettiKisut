@@ -51,8 +51,8 @@ func interact(_player: Node) -> void:
 ## The ids of everything hanging on the rack now.
 func hanging() -> Array:
 	var ids := []
-	for rack in Items.WARDROBE:
-		for id in Items.clothes_for(rack[1]):
+	for i in Items.WARDROBE.size():
+		for id in Items.on_rack(i, Game.look()["kind"]):
 			if Game.has(id) and not Game.is_wearing(id):
 				ids.append(id)
 	return ids
@@ -62,8 +62,8 @@ func hanging() -> Array:
 
 func _refresh() -> void:
 	var now := ""
-	for rack in Items.WARDROBE:
-		for id in Items.clothes_for(rack[1]):
+	for i in Items.WARDROBE.size():
+		for id in Items.on_rack(i, Game.look()["kind"]):
 			if Game.has(id):
 				now += id + ("- " if Game.is_wearing(id) else "+ ")
 	if now == _shown:
@@ -72,14 +72,36 @@ func _refresh() -> void:
 	for child in _clothes.get_children():
 		_clothes.remove_child(child)
 		child.queue_free()
-	# Every piece has its own place, so nothing moves about when one is taken.
-	_fill("jacket", UPPER_RAIL, -1.06, 1.06, true)
-	_fill("dress", LOWER_RAIL, -1.0, 0.2, true)
-	_fill("neck", LOWER_RAIL, 0.55, 1.08, true)
+	# (area sankari) There are more clothes than room now: of each kind the newest ones hang here, each in its
+	# own place, so nothing moves about when one is taken. The window shows them all.
+	_fill_many(["jacket", "shirt"], UPPER_RAIL, -1.08, 1.08, 9, true)
+	_fill_many(["dress", "legs"], LOWER_RAIL, -1.0, 0.5, 6, true)
+	_fill_many(["neck"], LOWER_RAIL, 0.62, 1.1, 3, true)
 	_fill("necklace", SHELF_HEIGHT - 0.01, -1.12, 1.12, false, -0.235)
-	_fill("head", SHELF_HEIGHT + 0.02, -1.0, 1.0, false)
-	_fill("feet", BOARD_HEIGHT + 0.02, -1.1, 0.1, false)
-	_fill("back", BOARD_HEIGHT + 0.02, 0.3, 0.75, false)
+	_fill_many(["head", "glasses"], SHELF_HEIGHT + 0.02, -1.0, 1.0, 5, false)
+	_fill_many(["feet", "socks"], BOARD_HEIGHT + 0.02, -1.1, 0.2, 4, false)
+	_fill_many(["back", "pack"], BOARD_HEIGHT + 0.02, 0.4, 1.0, 2, false)
+
+
+## The newest `room` things she has for these parts of the body, side by side from `left` to `right`.
+func _fill_many(parts: Array, height: float, left: float, right: float, room: int, hangs: bool) -> void:
+	var kind: String = Game.look()["kind"]
+	var ids: Array = Game.owned.keys().filter(func(id: String) -> bool:
+		var item: Dictionary = Items.ITEMS.get(id, {})
+		return item.get("wear", "") in parts and not item.get("gadget", false) and item.get("for", kind) == kind)
+	ids = ids.slice(-room)
+	var places := maxi(ids.size(), mini(room, 4))
+	for i in ids.size():
+		var x := lerpf(left, right, (i + 0.5) / places)
+		if hangs:
+			_hanger(Vector3(x, height, 0.0))
+		if Game.is_wearing(ids[i]):
+			continue
+		var piece := Outfit.piece(ids[i])
+		piece.position = Vector3(x, height - (0.08 if hangs else 0.0), 0.0)
+		# Turned a little, as clothes on a rail are, so that many fit.
+		piece.rotation_degrees.y = 38.0 if hangs else 0.0
+		_clothes.add_child(piece)
 
 
 ## Puts her clothes for one part of the body side by side from `left` to `right`,

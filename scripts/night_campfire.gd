@@ -11,6 +11,8 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
+const Building := preload("res://scripts/building.gd")
+const Painted := preload("res://scripts/painted.gd")
 
 ## How long one fish takes to cook, in seconds.
 const COOK_TIME := 2.5
@@ -159,33 +161,38 @@ func _build() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
 
-	# A patch of dark ash, sunk a little so the curved ground never shows under it.
-	Build.cylinder(self, 0.95, 1.0, 0.16, Mat.pair(Pal.DARK), Vector3(0.0, -0.03, 0.0), Vector3.ZERO, 14)
-
-	# A ring of stones round it, each lying with its long side along the ring.
-	var rock := Mat.pair(Pal.ROCK)
+	# Dark ash and embers that glow, a ring of round stones each a little different, and split logs that lean together.
+	var wood := Painted.new()
+	wood.add(Painted.lathe([Vector2(1.02, -0.12), Vector2(0.98, 0.035), Vector2(0.55, 0.07), Vector2(0.0, 0.09)], 18), Transform3D.IDENTITY, [Color("5a4640"), Color("3a2c2c")])
 	for i in 9:
-		var a := TAU * i / 9.0 + rng.randf_range(-0.08, 0.08)
-		var r := rng.randf_range(0.16, 0.22)
-		var stone := Build.sphere(self, r, rock, Vector3(cos(a) * 0.86, r * 0.3, sin(a) * 0.86),
-				Vector3(1.25, 0.8, 1.0), 7)
-		stone.rotation.y = -a - PI * 0.5 + rng.randf_range(-0.3, 0.3)
+		var a := i * 2.4
+		var r := 0.12 + 0.045 * i
+		wood.add(Painted.ball(0.055 + 0.012 * (i % 3), 6, 4), Transform3D(Basis.from_scale(Vector3(1.2, 0.6, 1.0)), Vector3(cos(a) * r, 0.085, sin(a) * r)), [[Color("f0683c")], [Color("fba94c")], [Color("c8452f")]][i % 3])
+	var tones := [Building.STONE, Building.STONE_WARM, Building.STONE_DARK]
+	for i in 11:
+		var a := TAU * i / 11.0 + rng.randf_range(-0.05, 0.05)
+		var r := rng.randf_range(0.17, 0.22)
+		var at := Basis(Vector3.UP, -a - PI * 0.5 + rng.randf_range(-0.2, 0.2)) * Basis.from_scale(Vector3(1.32, rng.randf_range(0.85, 1.1), 0.95))
+		wood.add(Painted.ball(r, 9, 6), Transform3D(at, Vector3(cos(a) * 0.93, r * 0.34, sin(a) * 0.93)), tones[i % 3], 0.4)
+	for i in 6:
+		var a := TAU * i / 6.0 + 0.25
+		var low := Vector3(cos(a) * 0.52, 0.09, sin(a) * 0.52)
+		var top := Vector3(cos(a + 2.6) * 0.07, 0.56 + 0.05 * (i % 2), sin(a + 2.6) * 0.07)
+		wood.add(Painted.tube([low, low.lerp(top, 0.5), top], [0.088, 0.080, 0.066], 7, 1), Transform3D.IDENTITY, [Building.LOG, Building.TIMBER][i % 2], 0.9)
+		var way := (low - top).normalized()
+		wood.add(Painted.lathe([Vector2(0.080, -0.004), Vector2(0.0, 0.006)], 7), Transform3D(Basis(Quaternion(Vector3.UP, way)), low + way * 0.002), Building.LOG_END)
+	add_child(wood.shown(false))
 
-	# Three logs laid across each other, one end of each resting on the ground.
-	var bark := [Mat.pair(Pal.WOOD), Mat.pair(Pal.DARK), Mat.pair(Pal.WOOD)]
-	for i in 3:
-		var arm := Build.pivot(self, Vector3(0.0, 0.11 + i * 0.07, 0.0), Vector3(0.0, i * 60.0 + 20.0, 0.0))
-		Build.cylinder(arm, 0.085, 0.1, 1.3, bark[i], Vector3.ZERO, Vector3(0.0, 0.0, 84.0), 7)
-
-	# The flames: a big orange one, a golden one inside it and a pale heart, with
-	# two smaller tongues beside them.
-	var orange := Pal.GINGER[0]
-	var ember := Pal.SCARLET.lerp(Pal.GINGER[0], 0.45)
-	_flame(0.4, 1.1, orange, true, Vector3(0.0, 0.1, 0.0))
-	_flame(0.27, 0.76, Pal.GOLD, true, Vector3(0.0, 0.12, 0.0))
-	_flame(0.14, 0.44, Pal.LEMON, false, Vector3(0.0, 0.14, 0.0))
-	_flame(0.2, 0.62, ember, true, Vector3(0.27, 0.1, 0.1))
-	_flame(0.18, 0.52, ember, true, Vector3(-0.2, 0.1, -0.22))
+	# The flames: four painted tongues that look out to all sides, so that from anywhere one sees two or three of them lick
+	# over each other; each has its own size and its own unrest.
+	for i in 4:
+		var turn := Vector3(0.0, 45.0 + 90.0 * i, 0.0)
+		var pivot := Build.pivot(self, Basis(Vector3.UP, deg_to_rad(turn.y)) * Vector3(0.0, 0.10, -0.12), turn)
+		var it := Building.flames([1.18, 0.98, 1.10, 0.92][i])
+		it.visibility_range_end = 0.0
+		it.scale.x = 0.78 if i % 2 == 0 else -0.78
+		pivot.add_child(it)
+		_flames.append(pivot)
 
 	# The firelight. No shadows: they would cost a lot and add little here.
 	_light = OmniLight3D.new()
@@ -204,21 +211,6 @@ func _build() -> void:
 	_build_solid()
 	# A fire gives light, not shadow.
 	Build.no_shadows(self)
-
-
-## One tongue of flame: a cone standing on `at`. A `hollow` one is drawn inside
-## out, so that the smaller flames inside it show through its near side.
-func _flame(radius: float, height: float, color: Color, hollow: bool, at: Vector3) -> void:
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = radius
-	cone.height = height
-	cone.radial_segments = 8
-	cone.rings = 1
-	cone.flip_faces = hollow
-	var base := Build.pivot(self, at)
-	Build.add(base, cone, Mat.glow(color), Vector3(0.0, height * 0.5, 0.0))
-	_flames.append(base)
 
 
 ## A few sparks that drift up from the fire and fade, and a bigger puff of them
@@ -277,28 +269,12 @@ func _build_spit() -> void:
 			Vector3(0.0, STICK_LENGTH * 0.5, 0.0), Vector3.ZERO, 6)
 	_turner = Build.pivot(stick, Vector3(0.0, FISH_ALONG, 0.0))
 	_raw = Decor.fish()
-	_browned = _browned_fish()
+	_browned = Decor.fish("cooked_fish")
 	for fish: Node3D in [_raw, _browned]:
 		# Nose up along the stick, and a little bigger than life so it is easy to see.
 		fish.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		fish.scale = Vector3.ONE * 1.5
 		_turner.add_child(fish)
-
-
-## A fish that has been over the fire: the same shape as a raw one, in golden browns.
-func _browned_fish() -> Node3D:
-	var fish := Decor.fish()
-	var swaps := {
-		Mat.pair(Pal.LEAF): Mat.pair(Pal.GINGER),
-		Mat.pair(Pal.GRASS): Mat.pair(Pal.SAND),
-		Mat.pair(Pal.PINE): Mat.pair(Pal.WOOD),
-		Mat.pair(Pal.RED): Mat.pair(Pal.DARK),
-	}
-	for part in fish.get_children():
-		var shape := part as MeshInstance3D
-		if shape != null and swaps.has(shape.material_override):
-			shape.material_override = swaps[shape.material_override]
-	return fish
 
 
 ## A log lying on its side to sit on, `bearing` radians round the fire, turned
@@ -307,11 +283,26 @@ func _build_seat(bearing: float) -> void:
 	# The ground has curved a few centimetres down by here, so the log sits a little low.
 	var seat := Build.pivot(self, Vector3(sin(bearing), 0.0, -cos(bearing)) * SEAT_DISTANCE + Vector3(0.0, -0.06, 0.0))
 	seat.rotation.y = -bearing
-	Build.cylinder(seat, 0.24, 0.24, 1.3, Mat.pair(Pal.WOOD), Vector3(0.0, 0.22, 0.0), Vector3(0.0, 0.0, 90.0), 9)
-	# Pale rings where the log was sawn through.
+	var wood := Painted.new()
+	wood.add(Painted.tube([Vector3(-0.66, 0.21, 0.0), Vector3(-0.2, 0.225, 0.012), Vector3(0.25, 0.215, -0.010), Vector3(0.66, 0.225, 0.0)], [0.225, 0.238, 0.228, 0.240], 13, 2), Transform3D.IDENTITY, Building.LOG, 1.0)
 	for end: float in [-1.0, 1.0]:
-		Build.cylinder(seat, 0.19, 0.19, 0.04, Mat.pair(Pal.SAND), Vector3(0.64 * end, 0.22, 0.0),
-				Vector3(0.0, 0.0, 90.0), 9)
+		# Rings where it was sawn through, and the stones that keep it from rolling.
+		var face := Transform3D(Basis(Vector3.BACK, -end * PI * 0.5), Vector3(0.661 * end, 0.22, 0.0))
+		for ring: Array in [[0.205, 0.0, Building.TIMBER], [0.190, 0.004, Building.LOG_END], [0.115, 0.008, Building.TIMBER_PALE], [0.100, 0.011, Building.LOG_END]]:
+			wood.add(Painted.lathe([Vector2(ring[0], ring[1]), Vector2(0.0, float(ring[1]) + 0.004)], 13), face, ring[2])
+		for side: float in [-1.0, 1.0]:
+			wood.add(Painted.ball(0.09, 7, 5), Transform3D(Basis.from_scale(Vector3(1.2, 0.8, 1.0)), Vector3(0.42 * end, 0.03, 0.23 * side)), Building.STONE)
+	# Moss on one end, and a folded blanket on the other for whoever stays long.
+	for k in 3:
+		wood.add(Painted.ball(0.10 - 0.018 * k, 8, 5), Transform3D(Basis.from_scale(Vector3(1.4, 0.35, 1.2)), Vector3(-0.44 + 0.15 * k, 0.435, 0.02 * k)), [Color("6fa57a"), Color("497a63")])
+	var red := [Pal.RED, Building.CORNER, Pal.DENIM, Building.CORNER, Pal.RED]
+	for k in 5:
+		var strip := []
+		for i in 9:
+			var a := lerpf(-1.25, 1.25, i / 8.0)
+			strip.append(Vector3(0.22 + 0.066 * k, 0.22 + cos(a) * 0.250, sin(a) * 0.250))
+		wood.add(Painted.bar(strip, 0.066, 0.016, Vector3.RIGHT.cross(Vector3.UP), 0.004), Transform3D.IDENTITY, red[k])
+	seat.add_child(wood.shown(false))
 	Decor.solid_box(seat, Vector3(1.3, 0.56, 0.44), Vector3(0.0, 0.18, 0.0))
 
 

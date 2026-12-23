@@ -69,6 +69,12 @@ func _build() -> void:
 		"clothes":
 			roof_colors = Pal.ROSE
 			board_text = "VAATE-\nKAUPPA"
+		"fishing":
+			roof_colors = Pal.DENIM
+			board_text = "KALA-\nKAUPPA"
+		"furniture":
+			roof_colors = Pal.PLUM
+			board_text = "HUONEKALU-\nKAUPPA"
 		"night":
 			roof_colors = Pal.PLUM
 			wall_colors = Pal.SAND

@@ -1,17 +1,13 @@
 <h1 align="center"><img src="web/logo.webp" width="440" alt="RakettiKisut"></h1>
 
-A small, warm and calm 3D game about a girl with cat ears on a tiny round planet.
+A small, warm and calm 3D game about a child with cat ears on a small round planet.
 Designed by a young Finnish game designer; built with [Godot 4.7](https://godotengine.org).
 All in-game text is in Finnish.
 
 ## Pelaa / Play
 
-**In the browser: [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/)**, on a computer with a
-keyboard and mouse or a controller. Nothing to install; about 35 MB is downloaded the first time.
-Saved games stay in that browser.
-
-**On Windows:** download **RakettiKisut.exe** from the [latest release](../../releases/latest) and double-click it.
-Windows may warn about an unknown app: choose *More info → Run anyway*.
+Download **RakettiKisut.exe** for Windows from [nuumis.github.io/RakettiKisut](https://nuumis.github.io/RakettiKisut/) or from the
+[latest release](../../releases/latest), and double-click it. Windows may warn about an unknown app: choose *More info → Run anyway*.
 
 | | Ohjain (PlayStation) | Näppäimistö |
 |---|---|---|
@@ -31,9 +27,10 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Uistimet (vaihda tai ota pois) | ristiohjain ylös | U |
 | Tauko | Options | Esc |
 
-Each of the six save slots has a name and a picture of the girl as she is in that game, with her clothes and what
-she carries. A new game asks for a name: there are ready-made ones, a board of letters for the controller, and the
-keyboard works too. *Nimeä* on the start screen gives a game another name.
+Each of the six save slots has a name and a picture of the player as they are in that game, with their clothes and what
+they carry. A new game begins by making the hero: a girl or a boy, the colours of the skin, eyes, hair and cat ears, the hair
+itself and the first clothes. Then it asks for a name: there are ready-made ones, a board of letters for the controller, and
+the keyboard works too. *Nimeä* on the start screen gives a game another name.
 
 The toy blaster, the snow cannon and the grappling hook can be shot straight away, and then it is enough to point
 roughly at something. Taking aim first brings the eye to the sight of the gun, and the shot goes just where the dot is.
@@ -167,29 +164,47 @@ On every planet there are wild animals to pet and five small hidden things to fi
 
 Her house stands on every planet, and it is the same home behind every door.
 
-Fishing in any water (ponds, a lake, rivers, night waters, the sea) with fifteen kinds of fish, a fish book,
-rods, and lures that can be changed at any time; a river to swim in and lily leaves to bounce on; mushrooms to pick (careful,
-one kind gives a tummy ache); campfires for cooking; a kiosk, a goods shop and a clothes shop
-with lots of jackets and necklaces; her own home with a bed, a coat rack and furniture; a park with a swing,
-trampoline, sandpit and play rocket; wandering cats that meow; a magic banana; a little steam
-train to the night town on the far side of the planet, and a second railway on a long wooden bridge
-high above it; and six save slots with names.
+### The home planet
+
+- **The village**: a square with a fountain and five shops to walk into (kiosk, goods, clothes, fish and furniture), a
+  clock tower to climb, a café, cottages to knock at, and cats who paint, sweep, carry bread and play chess.
+- **Her home**: a living room, a bedroom, a **dressing room** where she can also change how she looks, a bathroom, a
+  playroom, a tower and a room for collections: her fish in an aquarium, her treasures in cases, and photographs of her picnics.
+- **Clothes**: almost three hundred, for girls, for boys and for everybody, and whole costumes to put together.
+- **The playground**: a rocket with a slide, swings, a seesaw, a carousel, trampolines and a sandpit.
+- **Picnics**: spread a blanket anywhere, lay out the food, and see who comes. Bread brings the ducks, honey the bear cub.
+- **Games**: football, mölkky, skipping stones, hopscotch, hide-and-seek, tag, soap bubbles and an obstacle course.
+- **Treasure maps**: Kapteeni Kajuutta, an old sea cat whose ship stands on the lawn, gives a map; the map is read by
+  looking round, and the treasure is dug up. There are several kinds of maps and one great treasure.
+- **Fishing**: almost eighty kinds of fish in ponds, rivers, the lake, night waters and on the other planets, with golden
+  ones, legends to meet, lures and floats, orders from the cats, a contest and a fish book. The two fish that the rocket's story
+  asks for are still easy to catch.
+- **Three forests**: spruces with a tree house and a zip line, birches with a library of tales, and a magic forest
+  with an owl who asks riddles.
+- **The park** with its maze of hedges and bandstand, and **the meadow** with a great oak, kites and clouds to watch.
+- **The farm and the mill**: ponies to ride over fences, a cow to milk, eggs to find, vegetables to grow, flour to grind,
+  pies to bake, and a balloon.
+- **The lake**: a beach, a diving tower, a rowing boat and a canoe, a sauna, and a camp with a fire for sausages.
+- **The night side**: a steam train rolls into the dark through a gate of paper stars, to a town of lanterns with an
+  observatory where stars are joined into pictures.
 
 ## For developers
 
-Everything in the world is built from code at start-up: there are no models or textures. The only ready-made files are
-the voices, the music, the logo, two fonts and the small pictures of the screen, which are painted from code too (see below).
+Everything in the world is made by code. Much of it is built at start-up; the plants, animals, cats, props and clothes are
+modelled by Python scripts in `models/` (clay-like shapes, melted together and coloured) and kept ready in `models/*.res`, so that
+the game starts quickly: `models/make_models.py` makes them again. No textures and no bought models are used.
 Open the folder in Godot 4.7.2. `scripts/space.gd` holds all the
 planets: the one she is on is always at the origin, and halfway through a flight everything is
-moved so that the next one is. `scripts/world.gd` builds the home planet, and
-`mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd`, `maze_planet.gd`, `winter_planet.gd` and
+moved so that the next one is. `scripts/world.gd` is what all planets share, `scripts/home_planet.gd` is the
+home planet with its parts in folders of their own (`village/`, `park/`, `lake/`, `farm/`, `woods/`, `night/`, `home/`, `games/`,
+`treasure/`, `picnic/`), and `mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd`, `maze_planet.gd`, `winter_planet.gd` and
 `jungle_planet.gd` the others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
 `fawn_quest.gd`, `mars_quest.gd`, `jungle_quest.gd`, `maze_quest.gd` and `winter_quest.gd`. The plan of the maze is `maze.gd` and its hedges `hedges.gd`; the strings of lights are `fairy_lights.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
 `dirt_bike.gd` (her bike) and `monkey_riders.gd` (the monkeys and the race); animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. The rocket is
 `rocket_model.gd`, with its trail of stars in `magic_dust.gd`; the models of the guns are `guns.gd`, taking aim is `aiming.gd`, and
 the shots are `blaster.gd` and `hook.gd`. The start screen is `title.gd`, with the moving picture in `intro.gd`, the logo in `logo.gd`, the pictures of the saves in `portrait.gd` and the board
-of letters in `name_board.gd`. Run the self-test with:
+of letters in `name_board.gd`. Run the self-test with (`--test=NAME` runs one of `scripts/tests/`):
 
 ```
 godot --headless --path . --fixed-fps 60 -- --nosave --selftest
@@ -220,19 +235,9 @@ The fonts are [Bubblegum Sans](https://fonts.google.com/specimen/Bubblegum+Sans)
 License, which is beside them in `fonts/`.
 
 The signs of the buttons (△ □ ○ ✕) and the tick are in a small font of their own, `fonts/symbols.ttf`, drawn by
-`fonts/make_symbols.py`: a browser has no other fonts to borrow them from.
+`fonts/make_symbols.py`.
 
 The logo and the icon are drawn by `logo/make_logo.py`, letters and all; no font is used in them. `web/make_page.py` puts the
-logo on the page of the browser version.
+logo on the download page, `web/page.html`, which is `index.html` on the branch `gh-pages`.
 
 Other developer flags are described at the top of `scripts/dev.gd`.
-
-The browser version is the export preset "Web", with `web/page.html` as its start page:
-
-```
-godot --headless --path . --export-release "Web" build/web/index.html
-```
-
-Its files are on the branch `gh-pages`. A browser draws with Godot's simpler renderer, so every shader
-hands its colours through `shaders/colors.gdshaderinc` to look the same there, and `Controls.light`
-leaves out small things that are far away.

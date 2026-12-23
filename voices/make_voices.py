@@ -74,13 +74,61 @@ VOICES = {
     "Pikku-Piip": ["Jessica"],
     "Pikku-Uu": ["Jessica"],
     "Apina": ["Liam"],
+    # The cats and animals of the big home planet.
+    "Kapteeni Kajuutta": ["Bill"],
+    "Majakka": ["Eric"],
+    "Naava": ["Matilda"],
+    "Riuku": ["Harry"],
+    "Kattila": ["Roger"],
+    "Tuomari Tassula": ["Daniel"],
+    "Humppa": ["Callum"],
+    "Sivellin": ["Chris"],
+    "Luuta": ["George"],
+    "Pitsi": ["Lily"],
+    "Kumu": ["Adam"],
+    "Shakki": ["Bill"],
+    "Matti": ["Eric"],
+    "Vanttu": ["Liam"],
+    "Pisara": ["Alice"],
+    "Kuppi": ["Charlie"],
+    "Taimi": ["Matilda"],
+    "Vaahto": ["Bella"],
+    "Surina": ["Sarah"],
+    "Omppu": ["Will"],
+    "Sammal": ["River"],
+    "Ruusunen": ["Jessica"],
+    "Tähti": ["Laura"],
+    "Kampela": ["George"],
+    "Villa-mummi": ["Alice"],
+    "Hilla": ["Bella"],
+    "Kaura": ["Roger"],
+    "Jauho": ["Eric"],
+    "Kuiske": ["Laura"],
+    "Kirjastokissa": ["Daniel"],
+    "Huhu": ["Callum"],
+    "Keila": ["Lily"],
+    "Harppu": ["Charlie"],
+    "Vekkuli": ["Jessica"],
+    "Hippu": ["Laura"],
+    "Mummo Ruusu": ["Lily"],
+    "Pauke": ["Chris"],
+    "Töttö": ["Roger"],
+    "Kilinä": ["Bella"],
+    "Nuppu": ["Sarah"],
+    "Tuisku": ["Daniel"],
+    "Vaapukka": ["Jessica"],
+    "Leija": ["Will"],
+    "Huonekalukauppa": ["Matilda"],
+    "Kalakauppa": ["Callum"],
+    "Villa": ["Alice"],
 }
 
 # How they are asked to speak. Those who are not here speak as the words make them.
 # The narrator was much too keen at first: the game is calm, and so is its storyteller.
 # (Keep this short: a longer direction is sometimes read aloud. Listen for that in one-word lines.)
 CALM = "[calm] "
-MOODS = {"Kertoja": CALM, "Raketti": CALM}
+MOODS = {"Kertoja": CALM, "Raketti": CALM,
+         "Naava": CALM, "Kirjastokissa": CALM, "Kuiske": CALM, "Huhu": CALM}  # (they tell stories, or whisper)
 
 
 def stop(message):

@@ -21,6 +21,7 @@ extends Node
 ##   --offscreen     keep the window off the screen (for taking pictures quietly);
 ##                   also start Godot itself with: --position 4000,3000
 ##   --shop=NAME     open a shop window: kiosk, goods or clothes; --tab=N: its rack number N
+##   --page=FILE     open a window that has a script of its own, e.g. ui_map.gd; --info={"map":3} is given to it
 ##   --pause         open the pause menu; --lures: the lures; --graphics: the graphics menu
 ##   --ui=WHAT       something on the screen to look at: talk, long (words), toast, big, race, hurry,
 ##                   counters, bar, keys (=keys:2: that page of them) or a row of buttons such as boat
@@ -40,7 +41,8 @@ extends Node
 ##   --surf          with --planet=4 --give=surfboard: on her surfboard (--at: where)
 ##   --title         the start screen (--title=slots: the save slots, --title=demo: the same with
 ##                   made-up saves, =name, =rename, =delete: what comes after pressing those buttons,
-##                   --title=play: test going through it into a new game); --press=S presses a button
+##                   --title=play: test going through it into a new game; --title=make --steps=...: where the
+##                   hero is made, see title_steps() in tests/sankari.gd); --press=S presses a button
 ##                   after S seconds, and --wait=A,B,C takes a picture at each of those times
 ##   --flighttest    fly the rocket between the planets and land it in many places;
 ##                   =fly only the flying, =1 to =4 the landings on a quarter of the planets
@@ -73,6 +75,22 @@ extends Node
 ##   --wait=SECONDS  how long to wait before taking the picture (default 1.5)
 ##   --shot=FILE     save a picture of the screen to FILE and quit
 ##   --mybike=M      her own dirt bike, like --rover
+##   --only          build only the home planet: starts twice as fast (for pictures and tests of that planet)
+##   --check         load every script and say which do not
+##   --sums          a sum of everything on each planet (with --slowly: built piece by piece, as in a real game)
+##   --lazy          the planets are built as in the real game: when the rocket takes off
+##   --grounds       work out the shape of the ground of every planet and keep it in models/ground/ (after changing a planet)
+##   --fars          make the shapes in which the planets are seen from other planets (models/far/, far_maker.gd), after
+##                   changing anything big on one of them; =RingPlanet,World only these. It needs a window: gd.sh pic AREA fars --fars
+##   --map=M         look straight down from M metres above --at, north up
+##   --album=LIST    many pictures in one go: LIST is a text file, one picture on each line, first its name and
+##                   then flags without dashes: "pond at=8,3 look=14,5 pitch=-20 zoom=6" (at, look, pitch, turn, zoom,
+##                   map, wait); they go to the folder --into=FOLDER. Everything else on the command line holds for all.
+##                   stage=NAME:WORD first calls stage(dev, space, "WORD") in scripts/tests/NAME.gd, to set up anything.
+##                   use=WORD uses the nearest thing whose prompt has that word (_ for a space), press=jump,move_forward:1.5
+##                   presses buttons, after=S waits after that, and frames=8 every=0.15 takes a row of pictures
+##   --test=NAME     run the test in scripts/tests/NAME.gd (several: --test=A,B)
+##   --stage=NAME:WORD  before a picture: call stage(dev, space, "WORD") in scripts/tests/NAME.gd
 ##   --selftest      play through the game in code, print PASS or FAIL, and quit (--selftest=first: only the
 ##                   first part of it; with --questtest=more, =story and the others above the rest can run beside it)
 
@@ -105,7 +123,7 @@ func _ready() -> void:
 
 
 ## Made-up saves for pictures of the start screen, in files of their own.
-const DEMOS := ["demo", "name", "rename", "delete"]
+const DEMOS := ["demo", "name", "rename", "delete", "make"]
 
 
 func _make_demo_saves() -> void:
@@ -121,7 +139,12 @@ func _make_demo_saves() -> void:
 		{"name": "Perhonen", "coins": 77, "wearing": {"pack": "butterfly_wings", "head": "hat_flowers", "dress": "dress_cream", "necklace": "necklace_heart"},
 				"owned": ["butterfly_wings", "hat_flowers", "dress_cream", "necklace_heart"], "counts": {"lollipop": 2}, "held": "lollipop"},
 	]
+	# (area sankari) Each has a child of its own.
+	var children := [{}, {"kind": "boy"}, {"kind": "boy", "hair": "afro_short", "hair_color": "black", "skin": "oak", "eyes": "gold", "tail": "slim"},
+			{"hair": "braids", "hair_color": "honey", "skin": "dawn", "eyes": "lake", "ears": "lynx", "extra": "freckles"},
+			{"hair": "long", "hair_color": "black", "skin": "copper", "eyes": "forest", "ears": "tipped", "tail": "striped"}]
 	for i in demos.size():
+		demos[i]["extra"] = {"look": children[i]}
 		demos[i]["saved_at"] = "%d.12.2026 klo 16.%d" % [8 + i * 2, 12 + i * 7]
 		var file := FileAccess.open(Game.slot_path(i), FileAccess.WRITE)
 		file.store_string(JSON.stringify(demos[i]))
@@ -149,6 +172,13 @@ func _run() -> void:
 		if _args.has("twininvite") and Twin.role == Twin.Role.ALONE:
 			Twin.invite()
 			await _until(Twin.with_friend, 30.0)
+		if _args["title"] == "make":
+			# (area sankari) The page where the hero is made, step by step: see title_steps() in tests/sankari.gd.
+			await get_tree().create_timer(0.8).timeout
+			await load("res://scripts/tests/sankari.gd").new().title_steps(self, get_tree().root.find_child("Title", true, false), _args.get("steps", "shot"), _args.get("shot", "user://make.png"))
+			_drop_slots()
+			get_tree().quit()
+			return
 		if _args.has("press"):
 			get_tree().create_timer(float(_args["press"])).timeout.connect(func() -> void: _pad(JOY_BUTTON_A))
 		var waits: PackedStringArray = String(_args.get("wait", "1.0" if Twin.role != Twin.Role.SECOND else "3.0")).split(",")
@@ -175,12 +205,39 @@ func _run() -> void:
 		get_tree().quit()
 		return
 
+	if _args.has("check"):
+		_check_scripts("res://scripts")
+		get_tree().quit()
+		return
+
 	# Wait until the main scene has built the world.
 	var world: Node = null
 	while world == null:
 		await get_tree().process_frame
 		world = get_tree().root.find_child("World", true, false)
 	await get_tree().process_frame
+
+	if _args.has("sums"):
+		for land in world.space.lands:
+			while not land.built and land != world.space.home:
+				await get_tree().process_frame
+		for i in 90:
+			await get_tree().process_frame  # (some things come out a little later)
+		for land in world.space.lands:
+			print("SUM ", load("res://scripts/tests/alku.gd").sum(land))
+		get_tree().quit()
+		return
+
+	if _args.has("grounds"):
+		for land in world.space.lands:
+			print(land.planet.keep_ground(), "" if not land.planet.ground_was_kept else "  (it had not changed)")
+		get_tree().quit()
+		return
+
+	if _args.has("fars"):
+		await _make_fars(world.space, _args["fars"].split(",", false))
+		get_tree().quit()
+		return
 
 	if _args.has("bounce-test"):
 		var player: CharacterBody3D = world.player
@@ -259,7 +316,7 @@ func _run() -> void:
 			var dir: Vector3 = pool[0]
 			print("water %-6s r=%.1f  track %.1f  day plaza %.1f  night plaza %.1f  park %.1f" % [
 				pool[4], pool[1], planet.track_distance(dir) - pool[1], planet.arc(dir, planet.plaza_dir) - pool[1],
-				planet.arc(dir, -planet.plaza_dir) - pool[1], planet.arc(dir, world.village(world.PARK_AT)) - pool[1]])
+				planet.arc(dir, -planet.plaza_dir) - pool[1], planet.arc(dir, world.village(world.PLAYGROUND_AT)) - pool[1]])
 		var worst := 1000.0
 		for piece in planet._river:
 			for k in 11:
@@ -267,6 +324,16 @@ func _run() -> void:
 				worst = minf(worst, planet.arc(dir, -planet.plaza_dir))
 		print("closest river point to the night plaza: %.1f m" % worst)
 		get_tree().quit()
+		return
+	if _args.has("test"):
+		for word in String(_args["test"]).split(",", false):
+			var file := "res://scripts/tests/%s.gd" % word
+			var script: GDScript = load(file) if ResourceLoader.exists(file) else null
+			if script == null or not script.can_instantiate():
+				_check(false, "the test %s cannot be run" % word)
+				continue
+			await script.new().run(self, world.space)
+		_report()
 		return
 	if _args.has("selftest"):
 		await _selftest(world)
@@ -379,6 +446,10 @@ func _run() -> void:
 		meteor._angle = 0.0
 	if _args.has("crater"):
 		world.get_node("Meteor").restore_crater()
+	if _args.has("page"):
+		# --page=ui_map.gd --info={"map":3}
+		var info: Variant = JSON.parse_string(_args.get("info", "{}"))
+		Game.page_requested.emit("res://scripts/" + String(_args["page"]), info if info is Dictionary else {})
 	if _args.has("shop"):
 		Game.shop_requested.emit(_args["shop"])
 		if _args.has("tab"):
@@ -398,6 +469,9 @@ func _run() -> void:
 		get_tree().root.find_child("Hud", true, false).open_book()
 	if _args.has("ui"):
 		_show_ui(get_tree().root.find_child("Hud", true, false), _args["ui"])
+	if _args.has("stage"):
+		await get_tree().create_timer(0.3).timeout
+		await _stage(world.space, _args["stage"])
 	if _args.has("use"):
 		# Use something in the park (or anything else with a prompt containing this word).
 		await get_tree().create_timer(0.3).timeout
@@ -447,6 +521,12 @@ func _run() -> void:
 		await load("res://scripts/cat_studio.gd").visit(world, _args["cats"], _args["shot"])
 		get_tree().quit()
 		return
+	if _args.has("album"):
+		await _album(world, _args["album"], _args.get("into", "user://album"))
+		get_tree().quit()
+		return
+	if _args.has("map"):
+		_look_down(world, _place(world.space.here, _args.get("at", "0,0")), float(_args["map"]))
 	if _args.has("shot"):
 		var wait := float(_args.get("wait", "1.5"))
 		if _args.has("fire"):
@@ -460,6 +540,144 @@ func _run() -> void:
 		print("shot: ", _args["shot"], " -> ", error_string(result), "  (window at ",
 				DisplayServer.window_get_position(), ")")
 		get_tree().quit()
+
+
+## Loads every script in `folder` and those below it, and says which cannot be loaded.
+func _check_scripts(folder: String) -> void:
+	var bad := 0
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			var script := load(folder + "/" + file) as GDScript
+			if script == null or not script.can_instantiate():
+				bad += 1
+				print(folder + "/" + file, " does not load")
+	for inner in DirAccess.get_directories_at(folder):
+		_check_scripts(folder + "/" + inner)
+	if folder == "res://scripts" and bad == 0:
+		print("all scripts load")
+
+
+## The far shapes of the planets (--fars).
+func _make_fars(space: Node, names: PackedStringArray) -> void:
+	await get_tree().create_timer(1.0).timeout
+	for land in space.lands:
+		space.finish(land)
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().root.find_child("Looks", true, false).process_mode = Node.PROCESS_MODE_DISABLED
+	space.process_mode = Node.PROCESS_MODE_DISABLED
+	space.show_whole(space.home)
+	space.visible = false
+	var maker: Node = load("res://scripts/far_maker.gd").new()
+	add_child(maker)
+	for land: Node3D in space.lands:
+		if names.is_empty() or String(land.name) in names:
+			print("shot: ", await maker.make(land))
+
+
+## Many pictures of the planet she is on, one after the other (--album).
+func _album(world: Node, list: String, into: String) -> void:
+	DirAccess.make_dir_recursive_absolute(into)
+	var rig: Node3D = world.rig
+	var usual := [rig.pitch, rig.distance]
+	await get_tree().create_timer(0.8).timeout
+	for line in FileAccess.get_file_as_string(list).split("\n", false):
+		var words := line.strip_edges().split(" ", false)
+		if words.is_empty() or words[0].begins_with("#"):
+			continue
+		var flags := {}
+		for word in words.slice(1):
+			var pair := word.split("=", true, 1)
+			flags[pair[0]] = pair[1] if pair.size() > 1 else ""
+		_args["look"] = flags.get("look", "0,0")
+		var hud: Node = get_tree().root.find_child("Hud", true, false)
+		if hud != null and hud._window != null:
+			hud.close_window()
+		world.space.player.girl.pose_as(Callable(), 0.01)
+		world.space.player.girl.hold_thing(null)
+		world.space.player.set_physics_process(true)
+		rig.process_mode = Node.PROCESS_MODE_INHERIT
+		world.space.player.visible = true
+		rig.camera.top_level = false
+		rig.camera.transform = Transform3D.IDENTITY
+		_go(world.space.here, flags.get("at", "0,9"))
+		rig.pitch = deg_to_rad(float(flags["pitch"])) if flags.has("pitch") else usual[0]
+		rig.set_distance(float(flags["zoom"]) if flags.has("zoom") else usual[1])
+		if flags.has("turn"):
+			rig.global_basis = rig.global_basis.rotated(world.space.player.global_position.normalized(), deg_to_rad(float(flags["turn"])))
+		if flags.has("map"):
+			_look_down(world, _place(world.space.here, flags.get("at", "0,0")), float(flags["map"]))
+		await get_tree().create_timer(float(flags.get("wait", "0.5")), true).timeout
+		if flags.has("stage"):
+			await _stage(world.space, flags["stage"])
+		if flags.has("use"):
+			_use_word(world.space, String(flags["use"]).replace("_", " "))
+		for push: String in String(flags.get("press", "")).split(",", false):
+			_push_for(push)
+		if flags.has("after"):
+			await get_tree().create_timer(float(flags["after"]), true).timeout
+		var many := int(flags.get("frames", "1"))
+		for k in many:
+			await RenderingServer.frame_post_draw
+			var file := into + "/" + words[0] + ("_%02d" % k if many > 1 else "") + ".png"
+			var result := get_viewport().get_texture().get_image().save_png(file)
+			if k == 0 or result != OK:
+				print("shot: ", file, " -> ", error_string(result), "   %d draws, %d thousand triangles" % [
+						Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+						Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+			if k < many - 1:
+				await get_tree().create_timer(float(flags.get("every", "0.15")), true).timeout
+
+
+## Something set up just for a picture: "fishing:fight" calls stage(dev, space, "fight") in
+## scripts/tests/fishing.gd, and waits for it.
+func _stage(space: Node, what: String) -> void:
+	var parts := what.split(":", true, 1)
+	var file := "res://scripts/tests/%s.gd" % parts[0]
+	if not ResourceLoader.exists(file):
+		print("SCRIPT ERROR: there is no ", file)
+		return
+	await load(file).new().stage(self, space, parts[1] if parts.size() > 1 else "")
+
+
+## Uses the nearest thing whose prompt has `word` in it, wherever it is.
+func _use_word(space: Node, word: String) -> void:
+	var best: Node = null
+	var nearest := INF
+	for thing in get_tree().get_nodes_in_group("interactable"):
+		var away: float = thing.reach_distance(space.player.global_position)
+		if String(thing.prompt()).contains(word) and away < nearest:
+			best = thing
+			nearest = away
+	if best == null:
+		print("nothing to use here says '%s'" % word)
+	else:
+		best.interact(space.player)
+
+
+## "jump" is a tap, "move_forward:1.5" holds it for that many seconds, and "jump:0.1:2" does so after 2 seconds.
+func _push_for(push: String) -> void:
+	var parts := push.split(":")
+	var hold := float(parts[1]) if parts.size() > 1 else 0.08
+	if parts.size() > 2:
+		await get_tree().create_timer(float(parts[2])).timeout
+	Input.action_press(parts[0])
+	await get_tree().create_timer(hold).timeout
+	Input.action_release(parts[0])
+
+
+## The camera looks straight down at `dir` from `high` metres above the ground, with north up.
+func _look_down(world: Node, dir: Vector3, high: float) -> void:
+	var planet: Node3D = world.space.here.planet
+	var camera: Camera3D = world.rig.camera
+	world.space.player.set_physics_process(false)
+	world.space.player.visible = false
+	world.rig.process_mode = Node.PROCESS_MODE_DISABLED
+	camera.top_level = true
+	camera.fov = 52.0
+	var north: Vector3 = (planet.plaza_south * -1.0 + planet.plaza_dir * 0.0)
+	north = (north - dir * north.dot(dir)).normalized()
+	camera.global_transform = Transform3D(Basis.looking_at(-dir, north), dir * (planet.ground_radius + high))
 
 
 func _give(list: String) -> void:
@@ -496,14 +714,14 @@ func _go(world: Node, place: String) -> void:
 			stand = world.village(at - at.normalized() * 7.0)
 			look = world.village(at)
 		"dusk":
-			stand = world.village(Vector2(0.0, -32.0))
-			look = world.village(Vector2(0.0, -60.0))
+			stand = world.village(Vector2(-34.0, -30.0))
+			look = world.village(Vector2(-60.0, -58.0))
 		"night":
 			stand = -world.sun_dir
 			look = world.village(Vector2.ZERO)
 		"hills":
-			stand = world.village(Vector2(32.0, -26.0))
-			look = world.village(Vector2(60.0, -50.0))
+			stand = world.village(Vector2(62.0, 22.0))
+			look = world.village(Vector2(90.0, 40.0))
 		"station":
 			stand = world.village(Vector2(4.0, 9.5))
 			look = world.village(world.STATION_AT)
@@ -519,14 +737,16 @@ func _go(world: Node, place: String) -> void:
 		"mushroom":
 			var patch: Dictionary = world.get_node("Mushrooms")._patches[int(_args.get("which", "0"))]
 			var spot: Vector3 = patch["dir"]
-			stand = (spot + spot.cross(Vector3.RIGHT).normalized() * (1.3 / 40.0)).normalized()
+			stand = (spot + spot.cross(Vector3.RIGHT).normalized() * (1.3 / world.planet.ground_radius)).normalized()
 			look = spot
-		"park":
-			stand = world.village(world.PARK_AT + Vector2(6.5, 0.0))
-			look = world.village(world.PARK_AT)
 		_:
 			stand = _place(world, place)
 			look = _place(world, _args.get("look", "0,0"))
+			if world.get("AREAS") != null and world.AREAS.has(place) and not _args.has("look"):
+				# At the edge of that place, on the side of the village.
+				var at: Vector2 = world.AREAS[place][0]
+				look = world.village(at)
+				stand = world.village(at - at.normalized() * float(world.AREAS[place][1]) * 0.85)
 	world.player.place(stand, look)
 
 
@@ -536,6 +756,9 @@ func _place(world: Node, text: String) -> Vector3:
 		return world.round_dir(_spot(text.substr(2)))  # (the winter planet: metres along its path, and aside)
 	if text.begins_with("n:"):
 		return world.night(_spot(text.substr(2)))
+	var name := text.get_slice(":", 0)
+	if world.get("AREAS") != null and world.AREAS.has(name):  # "farm" or "farm:3,-4"
+		return world.around(world.AREAS[name][0], _spot(text.substr(name.length() + 1)) if text.contains(":") else Vector2.ZERO)
 	return world.village(_spot(text))
 
 
@@ -594,7 +817,7 @@ func _test_calls(space: Node) -> void:
 	var world: Node = space.here
 	var bike = space.my_bike
 	var planet: Node3D = world.planet
-	player.place(_place(world, "30,0"), _place(world, "30,8"))
+	player.place(_place(world, "meadow"), _place(world, "meadow:0,8"))
 	await _ticks(20)
 	Game.extra["bike_rides"] = 1
 	space.give_bike()
@@ -606,7 +829,7 @@ func _test_calls(space: Node) -> void:
 	bike.interact(player)
 	await _ticks(50)
 	_check(bike.is_ridden() and player.girl.on_bike and space.vehicle() == bike, "she gets on")
-	var goal := _place(world, "30,-60")
+	var goal := _place(world, "meadow:-60,8")
 	space.rig.look_toward(goal)
 	Input.action_press("run")
 	var fastest := 0.0
@@ -667,6 +890,7 @@ func _test_calls(space: Node) -> void:
 	var red: Material = dress.get_meta("plain")
 	Game.add("dress_green")
 	await _ticks(2)
+	dress = player.girl.parts["dress"][0]  # (area sankari: a new dress is a new piece now)
 	_check(dress.has_meta("plain") and dress.get_meta("plain") != red, "a new dress shows at once, also while she shines")
 	player.girl.set_glow(0.0)
 	Game.take_off("dress_green")
@@ -682,10 +906,10 @@ func _press(action: String) -> void:
 func _walktest(world: Node) -> void:
 	var player: CharacterBody3D = world.player
 	var routes := [
-		["village, walking", "3,4.5", "-20,-6", false],
-		["village, running", "3,4.5", "-20,-6", true],
-		["hills, walking", "30,0", "30,-60", false],
-		["hills, running", "30,0", "30,-60", true],
+		["village, walking", "3,4.5", "-20,-5", false],
+		["village, running", "3,4.5", "-20,-5", true],
+		["hills, walking", "-34,16", "-60,30", false],
+		["hills, running", "-34,16", "-60,30", true],
 	]
 	for route in routes:
 		_args["look"] = route[2]
@@ -721,9 +945,9 @@ func _walktest(world: Node) -> void:
 func _test_moves(world: Node) -> void:
 	var player: CharacterBody3D = world.player
 	var planet: Node3D = world.planet
-	var start := _place(world, "30,0")
+	var start := _place(world, "meadow")
 	var up := start.normalized()
-	var to := _place(world, "30,8")
+	var to := _place(world, "meadow:0,8")
 	var stand := func() -> void:
 		_let_go()
 		player.place(start, to)
@@ -975,8 +1199,8 @@ func _test_hook(world: Node, block: Callable, stand: Callable) -> void:
 	for k in 400:
 		# (Straight down at the ground and the rivers, from high above.)
 		var under: Vector3 = Vector3(sin(k * 2.4), cos(k * 0.7), cos(k * 2.4)).normalized()
-		var from_up: Vector3 = under * 52.0
-		var hit: Dictionary = hook._cast(from_up, under * 30.0)
+		var from_up: Vector3 = under * (world.planet.ground_radius + 12.0)
+		var hit: Dictionary = hook._cast(from_up, under * (world.planet.ground_radius - 10.0))
 		if hit.is_empty() or hit["collider"] != world.planet:
 			continue
 		if world.planet.water_depth(world.planet.beneath(hit["position"])) > 0.5:
@@ -1274,7 +1498,7 @@ func _selftest_round_three(world: Node) -> void:
 	# The trampoline bounces her up again and again.
 	var tramp: Node3D = null
 	for node in get_tree().get_nodes_in_group("trampoline"):
-		if not node.has_meta("bounce"):  # the park trampoline, not a lily leaf
+		if node.get_meta("bounce", 1.0) == 0.0:  # the one of the playground, not a lily leaf
 			tramp = node
 	_check(tramp != null, "there is a trampoline")
 	if tramp != null:
@@ -1312,27 +1536,35 @@ func _selftest_round_three(world: Node) -> void:
 			rising_now = rising
 		_check(hops >= 2, "a lily leaf bounces her (%d bounces)" % hops)
 
-	# The sandpit: three presses build a whole castle.
+	# The sandpit and the play rocket. (All that can be done with them: scripts/tests/leikkipuisto.gd.)
 	var pit := _find_offer("hiekkalinna")
 	_check(pit != null, "there is a sandpit")
 	if pit != null:
-		for i in 3:
-			pit.interact(player)
-		_check(pit._castles.size() == 1 and pit._stage == 0, "three presses build a whole sandcastle")
-
-	# The play rocket: in at the door, out down the slide.
-	var rocket := _find_offer("raketin")
-	_check(rocket != null, "there is a play rocket")
-	if rocket != null:
-		player.place(rocket.to_global(rocket.DOOR).normalized(), rocket.global_position.normalized())
+		pit.interact(player)
+		await _ticks(60 * 5)
+		_check(player.riding and pit.left[1] == 1, "she begins a sandcastle")
+		pit.interact(player)
+		await _ticks(60 * 3)
+		_check(pit.left[1] == 2, "and with every press it grows")
+		player.place((pit as Node3D).global_position.normalized(), Vector3.UP)
 		await _ticks(5)
-		rocket.interact(player)
+		pit.set_script_state(0, 0)
+	var playground: Node3D = get_tree().root.find_child("Playground", true, false)
+	_check(playground != null, "there is a playground with a rocket")
+	if playground != null:
+		var rocket: Node3D = playground.tower
+		player.place(rocket.to_global(rocket.ladder.foot() + rocket.way(rocket.LADDER) * 0.7).normalized(), rocket.global_position.normalized())
+		await _ticks(5)
+		rocket.ladder.interact(player)
 		await _ticks(10)
-		_check(player.riding, "she climbs into the rocket")
-		await _ticks(int(60 * (rocket.CLIMB_TIME + rocket.SLIDE_TIME)) + 60)
-		var end: Vector3 = rocket.to_global(rocket.SLIDE_END)
-		_check(not player.riding and player.is_on_floor() and player.global_position.distance_to(end) < 4.0,
-				"and comes out down the slide (%.1f m from its end)" % player.global_position.distance_to(end))
+		_check(player.riding, "she climbs up the rocket")
+		await _ticks(60 * 6)
+		_check(rocket.is_up(player.global_position), "and stands on its platform")
+		rocket.slide.interact(player)
+		await _ticks(60 * 8)
+		var end: Vector3 = rocket.to_global(rocket.slide.chute.place(rocket.slide.chute.length))
+		_check(not player.riding and player.is_on_floor() and player.global_position.distance_to(end) < 5.5,
+				"and out down the slide (%.1f m from its end)" % player.global_position.distance_to(end))
 
 
 ## Presses and lets go of one controller button, the way a real controller would.
@@ -1354,8 +1586,8 @@ func _count_copies(world: Node) -> int:
 
 
 ## Holds □ to reel in a hooked fish, letting go whenever it thrashes, until it
-## is out of the water. Returns how many seconds that took. With `stop_at_reel`
-## it returns as soon as the fish starts flying out, instead of after it lands.
+## is out of the water, and then puts it in her bag. Returns how many seconds the
+## reeling took. With `stop_at_reel` it returns as soon as the fish starts flying out.
 func _land_fish(fishing: Node, stop_at_reel := false) -> float:
 	var ticks := 0
 	while fishing.state == fishing.State.FIGHT and ticks < 60 * 40:
@@ -1367,8 +1599,19 @@ func _land_fish(fishing: Node, stop_at_reel := false) -> float:
 		ticks += 1
 	Input.action_release("interact")
 	if not stop_at_reel:
-		await _ticks(60)
+		await _put_fish_away(fishing)
 	return ticks / 60.0
+
+
+## The fish flies into her arms and she shows it; then □ puts it in her bag.
+func _put_fish_away(fishing: Node) -> void:
+	for i in 60 * 6:
+		if fishing.state == fishing.State.IDLE:
+			break
+		if fishing.state == fishing.State.SHOW and i % 12 == 0:
+			fishing.press()
+		await get_tree().physics_frame
+	await _ticks(10)
 
 
 ## The home, the toy blaster, and the whole story from the broken rocket to
@@ -1409,7 +1652,7 @@ func _selftest_story(world: Node) -> void:
 	_check(player.indoors and player.global_position.length() > home.ROOM_HEIGHT - 1.0, "she cannot walk out through the walls")
 	home.go(false)
 	await _ticks(60)
-	_check(not player.indoors and player.is_on_floor() and player.global_position.length() < 45.0,
+	_check(not player.indoors and player.is_on_floor() and player.global_position.length() < world.planet.ground_radius + 5.0,
 			"the door inside takes her back out")
 	Game.counts.clear()
 
@@ -2040,7 +2283,7 @@ func _selftest_flight(world: Node) -> void:
 		rocket.stand_at(dir)
 		rocket.climb_in(player)
 		rocket.mode = rocket.Mode.FLYING
-		rocket.global_position = dir * 57.5
+		rocket.global_position = dir * (home.planet.ground_radius + 17.5)
 		Input.action_press("move_forward")
 		for i in 60 * 40:
 			_aim_camera(space, _way_to(space, far) if space.here == home else Vector3.ZERO)
@@ -2214,8 +2457,33 @@ func _selftest_title() -> void:
 	_check(marked.call() == cards[2]["play"], "the controller goes on to the third slot")
 	for i in 3:
 		await _pad(JOY_BUTTON_A)  # pressed again and again, as children do
+	# (area sankari) First the child is made, then it gets a name.
+	var maker: Control = title._maker
+	_check(maker != null and maker.page == "kind" and Game.slot < 0 and not title._slots_box.visible, "a new game begins with making a child")
+	await _ticks(60)
+	_check(maker.page == "kind", "and tapping on chooses nothing yet")
+	await _pad(JOY_BUTTON_B)
+	_check(title._maker == null and title._slots_box.visible and marked.call() == cards[2]["play"], "○ goes back to the cards")
+	await _pad(JOY_BUTTON_A)
+	await _ticks(60)
+	maker = title._maker
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check(maker.look["kind"] == "boy", "→ comes to the boy")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	var chosen: Dictionary = maker.look.duplicate()
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_A)
+	_check(maker._over and chosen["kind"] == "boy", "a ready-made child: one press takes it, the next one means ready")
+	await _ticks(60)
 	board = title._board
-	_check(board != null and Game.slot < 0, "a new game gets a name first")
+	_check(board != null and Game.slot < 0 and board.child == maker.stage.hero(), "then it gets a name")
+	await _pad(JOY_BUTTON_B)
+	await _ticks(10)
+	_check(title._board == null and title._maker == maker and not maker._over and maker.look == chosen, "○ goes back to the child")
+	await _pad(JOY_BUTTON_X)
+	await _ticks(60)
+	board = title._board
 	var offered: String = board.offered
 	await _ticks(60)
 	for i in 3:
@@ -2228,6 +2496,7 @@ func _selftest_title() -> void:
 			break
 	_check(world != null and Game.slot == 2, "one press and the third slot starts a new game there")
 	_check(offered != "" and Game.save_name == offered and Game.slot_summary(2).get("name") == offered, "called what was offered, and saved at once (%s)" % offered)
+	_check(Game.look() == chosen and Game.slot_look(Game.slot_summary(2))["look"] == chosen, "with the child that was made, and that is saved too")
 	await _ticks(60)
 	_check(get_tree().root.find_child("Title", true, false) == null, "the start screen is gone")
 	_check(get_tree().root.find_children("Space", "", true, false).size() == 1, "and there is one world, not two")
@@ -2258,8 +2527,8 @@ func _selftest_names() -> void:
 	_check(Game.rename_slot(1, "Muru") and int(Game.slot_summary(1).get("coins", 0)) == 78 and FileAccess.file_exists(Game.slot_path(1) + ".bak")
 			and FileAccess.file_exists(Game.slot_path(1) + ".broken"), "a damaged save gets its name from the backup, which stays")
 	_check(not Game.rename_slot(4, "Muru") and Game.slot_summary(4).is_empty(), "an empty slot gets no name on its own")
-	_check(Game.slot_look({"owned": 5, "wearing": ["a"], "counts": "x", "held": {}}) == {"wearing": {}, "rod": "", "held": ""}, "a strange save does no harm to its picture")
-	_check(Game.slot_look({"owned": ["jetpack", "bow"], "wearing": {"head": "bow", "feet": "boots_red"}, "held": "jetpack"}) == {"wearing": {"head": "bow"}, "rod": "", "held": ""},
+	_check(Game.slot_look({"owned": 5, "wearing": ["a"], "counts": "x", "held": {}}) == {"look": Game.Look.of(), "wearing": {}, "rod": "", "held": ""}, "a strange save does no harm to its picture")
+	_check(Game.slot_look({"owned": ["jetpack", "bow"], "wearing": {"head": "bow", "feet": "boots_red"}, "held": "jetpack"}) == {"look": Game.Look.of(), "wearing": {"head": "bow"}, "rod": "", "held": ""},
 			"in the picture she has only what is hers, and a jetpack is not in her hand")
 	Game.choose_slot(3, "Taika")
 	_check(Game.slot_summary(3).get("name") == "Taika" and Game.coins == Game.START_COINS, "a new game is saved with its name at once")
@@ -2447,7 +2716,7 @@ func _quest_aiming(space: Node) -> void:
 	Game.add("blaster")
 	Game.bar_index = Game.bar_items().find("blaster")
 	Game.changed.emit()
-	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	player.place(world.village(Vector2(0.0, -5.5)), world.village(Vector2(0.0, -13.0)))  # (kyla: the fountain is in the middle now)
 	await _ticks(60)
 	_check(player.girl.gun != null, "the blaster is in her hand")
 
@@ -2458,7 +2727,7 @@ func _quest_aiming(space: Node) -> void:
 	_check(worst < 2.0, "from the hip a dart lands where the dot is (%.1f degrees off at most)" % worst)
 
 	# L2: the camera comes to her eye, and looks at the same place.
-	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	player.place(world.village(Vector2(0.0, -5.5)), world.village(Vector2(0.0, -13.0)))  # (kyla: the fountain is in the middle now)
 	rig.pitch = -0.12
 	await _ticks(60)
 	var up: Vector3 = player.global_position.normalized()
@@ -2528,7 +2797,7 @@ func _quest_aiming(space: Node) -> void:
 	Game.add("grapple")
 	Game.bar_index = Game.bar_items().find("grapple")
 	Game.changed.emit()
-	player.place(world.village(Vector2(0.0, 1.0)), world.village(Vector2(0.0, -7.0)))
+	player.place(world.village(Vector2(0.0, -5.5)), world.village(Vector2(0.0, -13.0)))  # (kyla: the fountain is in the middle now)
 	await _ticks(30)
 	Input.action_press("aim")
 	rig.pitch = 0.1
@@ -3586,6 +3855,17 @@ func _twin_do(what: String, data: Variant, space: Node) -> void:
 			space.here.bike.interact(player)
 		"off":
 			space.here.bike.stop()
+		"slide", "swing":  # (leikkipuisto)
+			var place: Node3D = get_tree().root.find_child("Playground", true, false)
+			if data == "slide":
+				var tower: Node3D = place.tower
+				player.step_out(tower.to_global(Vector3(0.0, 3.62, 0.0)), tower.global_basis * tower.way(100.0))
+				await _ticks(20)
+				tower.slide.interact(player)
+			else:
+				player.step_out(place.swing.to_global(Vector3(-0.3, 0.05, -1.7)), place.swing.global_basis.z)
+				await _ticks(20)
+				place.swing.seat.interact(player)
 		"quit":
 			get_tree().quit()
 
@@ -4482,7 +4762,7 @@ func _quest_train(space: Node) -> void:
 	var train: Node3D = land.get_node("BridgeTrain")
 	var first: Node3D = land.get_node("Train")
 	for which in 2:
-		var foot: Vector3 = train.stairs_foot(planet.high_axis, planet.high_start, which)
+		var foot: Vector3 = train.stairs_foot(planet, which)
 		var middle: Vector3 = train._station_spot(which, 1.0, -2.35)
 		player.place((foot * 1.02 - middle * 0.02).normalized(), middle)
 		await _ticks(40)
@@ -4494,8 +4774,8 @@ func _quest_train(space: Node) -> void:
 				break
 		_lean(0.0, 0.0)
 		await _ticks(20)
-		var high: float = player.global_position.length() - 40.0
-		_check(high > 4.1 and high < 4.7 and player.is_on_floor(), "station %d: the stairs take her up to the platform (%.1f m)" % [which + 1, high])
+		var high: float = player.global_position.length() - planet.ground_radius
+		_check(high > 4.1 and high < 4.7 and player.is_on_floor(), "station %d: the stairs take her up to the platform (%.1f m, %.1f m from its middle)" % [which + 1, high, planet.arc(player.global_position.normalized(), middle)])
 	train.jump_to(PI * 0.98)
 	train.jump_to(PI)
 	player.global_position = train._wagon.global_transform * Vector3(0.0, 0.8, 0.0)
@@ -4513,7 +4793,7 @@ func _quest_train(space: Node) -> void:
 		if train.at_station and train.station == 0:
 			break
 	_check(train.at_station and train.station == 0 and player.riding, "it takes her round to the other station (%.0f s)" % (ticks / 60.0))
-	_check(lowest > 44.0 and crossed < 0.2, "over the first railway, and never down (%.1f m, %.1f m)" % [lowest, crossed])
+	_check(lowest > planet.ground_radius + 4.0 and crossed < 0.2, "over the first railway, and never down (%.1f m, %.1f m)" % [lowest, crossed])
 	train.interact(player)
 	await _ticks(20)
 	_check(not player.riding, "and she gets up again")
@@ -4653,7 +4933,7 @@ func _test_secrets(space: Node) -> void:
 		_check(got == land.secrets._hidden.size() and got >= 5, "%s: all %d hidden things can be found" % [land.title, got])
 
 
-## The coat rack, the house on every planet, the sledding ring, and the sea
+## The shops' pages, the house on every planet, the sledding ring, and the sea
 ## with its boats.
 func _selftest_lands(world: Node) -> void:
 	var space: Node = world.space
@@ -4661,26 +4941,7 @@ func _selftest_lands(world: Node) -> void:
 	var items: GDScript = Game.Items
 	Game.effects.clear()
 
-	# Every piece of clothing has a picture of its own in the shop, and the rack shows what she is not wearing.
-	var racks := []
-	for node in get_tree().get_nodes_in_group("interactable"):
-		if node.has_method("hanging"):
-			racks.append(node)
-	_check(racks.size() == 2, "there is a coat rack in the clothes shop and one at home (%d)" % racks.size())
-	var coats: Array = items.clothes_for("jacket")
-	Game.owned.clear()
-	Game.wearing.clear()
-	Game.changed.emit()
-	var rack: Node3D = racks[0]
-	_check(rack.hanging().is_empty() and rack._clothes.get_child_count() == 0, "with no clothes the rack is empty")
-	Game.owned[coats[0]] = true
-	Game.owned[coats[1]] = true
-	Game.changed.emit()
-	_check(rack.hanging().size() == 2 and rack._clothes.get_child_count() == 4, "two jackets hang there on two hangers")
-	Game.wear(coats[0])
-	_check(rack.hanging() == [coats[1]] and rack._clothes.get_child_count() == 3, "the one she puts on leaves its hanger empty")
-	Game.take_off(coats[0])
-	_check(rack.hanging().size() == 2, "and taken off it is back on the rack")
+	# (What hangs in the vaatehuone: tests/koti.gd. The fitting booth and the racks of the shop: tests/talot.gd.)
 
 	# In the shops: L1 / R1 keep the focus on the rack they go to, and selling
 	# the last fish of a kind does not move her on to the next kind.
@@ -5182,7 +5443,10 @@ func _selftest(world: Node) -> void:
 	await _ticks(60)
 	var walked := from.distance_to(player.global_position)
 	_check(walked > 3.2 and walked < 4.5, "walking for one second covers about 4 m (%.2f)" % walked)
-	await _ticks(150)
+	for i in 60 * 6:
+		await get_tree().physics_frame
+		if world.shops["goods"].reach_distance(player.global_position) < player.REACH * 0.7:
+			break
 	Input.action_release("move_forward")
 	var to_counter: float = world.shops["goods"].reach_distance(player.global_position)
 	_check(to_counter < player.REACH,
@@ -5201,13 +5465,16 @@ func _selftest(world: Node) -> void:
 	_check(player.is_on_floor(), "she lands again")
 
 	# A whole lap of the planet at a run, through the hills, well away from the shops.
-	_args["look"] = "30,-60"
-	_go(world, "30,0")
+	_args["look"] = "30,-107"  # (puisto: she starts north of the park, which has a hedge now)
+	_go(world, "30,-47")
 	await _ticks(20)
 	var highest := -100.0
 	var lowest := 100.0
 	var travelled := 0.0
 	var lost_footing := 0
+	var rounds := 0
+	var lap := [true]
+	var hopped := -100  # when she last had to hop over something, until she stands again
 	var last := player.global_position
 	Input.action_press("move_forward")
 	Input.action_press("run")
@@ -5216,16 +5483,36 @@ func _selftest(world: Node) -> void:
 		var here := player.global_position
 		var above: float = here.length() - planet.height(here.normalized())
 		# Over water she may swim or bounce on a lily leaf; only dry land counts.
-		if planet.bank_distance(here.normalized()) > 1.5:
+		# (And while she hops over something on purpose, nothing does.)
+		if player.is_on_floor() and i > hopped + 20:
+			hopped = -100
+		if planet.bank_distance(here.normalized()) > 1.5 and hopped < 0:
 			highest = maxf(highest, above)
 		lowest = minf(lowest, above)
 		travelled += here.distance_to(last)
+		# (kyla: a tree of the woods may stand just in her way: she goes round it, as a child would)
+		# (or a house, like the observatory: then she needs a few steps to the side)
+		if here.distance_to(last) < 0.02 and i > 60 and not Input.is_action_pressed("move_left"):
+			rounds += 1
+			Input.action_press("move_left")
+			Input.action_press("jump")  # (it may be a fallen log)
+			hopped = i
+			if rounds % 3 == 0:
+				Input.action_release("move_forward")
+			get_tree().create_timer(0.3 if rounds % 3 != 0 else 1.1).timeout.connect(func() -> void:
+				Input.action_release("move_left")
+				Input.action_release("jump")
+				if lap[0]:
+					Input.action_press("move_forward"))
 		last = here
-		if not player.is_on_floor() and not player.swimming:
+		if not player.is_on_floor() and not player.swimming and hopped < 0:
 			lost_footing += 1
+	lap[0] = false
+	Input.action_release("move_left")
 	Input.action_release("move_forward")
 	Input.action_release("run")
-	_check(travelled > 2.0 * PI * radius * 0.8, "she runs most of the way round the planet (%.0f m)" % travelled)
+	_check(travelled > 2.0 * PI * radius * 0.8, "she runs most of the way round the planet (%.0f m; at last %.1f m east and %.1f m south, %s)" % [travelled,
+			player.global_position.dot(planet.plaza_east), player.global_position.dot(planet.plaza_south), "by day" if player.global_position.dot(planet.plaza_dir) > 0.0 else "on the night side"])
 	# Losing contact with the ground on every little ridge is what once made
 	# walking look and sound janky (a landing thump and squash many times a second).
 	_check(lost_footing < 30, "her feet stay on the ground while she runs (%d ticks off it)" % lost_footing)
@@ -5261,7 +5548,16 @@ func _selftest(world: Node) -> void:
 	_check(not fishing.is_active() and Game.count("fish") == 1, "holding □ reels it in (%.1f s)" % reel_time)
 	_check(int(Game.caught().get("fish", 0)) == 1, "the catch is written in the fish book")
 
-	# A missed bite is not a failure: she simply waits for the next one.
+	# The two fish of the story cannot get away: the bite waits for her.
+	fishing.interact(player)
+	await _ticks(60)
+	fishing._wait = 0.0
+	await _ticks(60 * 3)
+	_check(fishing.state == fishing.State.BITE, "in the story a bite waits until she pulls")
+	fishing.stop()
+	await _ticks(20)
+	# After the story a missed bite is not a failure: she simply waits for the next one.
+	Game.extra["rocket_fixed"] = true
 	fishing.interact(player)
 	await _ticks(60)
 	fishing._wait = 0.0
@@ -5298,6 +5594,7 @@ func _selftest(world: Node) -> void:
 	Input.action_release("move_right")
 	await _ticks(90)
 	_check(Game.fish_total() == fish_before + 1, "moving while the fish flies in keeps the fish")
+	await _put_fish_away(fishing)
 	# A pull just after the bite ended still counts.
 	fishing.interact(player)
 	await _ticks(60)
@@ -5308,22 +5605,27 @@ func _selftest(world: Node) -> void:
 	await _ticks(2)
 	_check(fishing.state == fishing.State.FIGHT, "a pull a moment too late still hooks the fish")
 	await _land_fish(fishing)
-	# A big rare fish wiggles free if she holds on through its thrashing...
-	fishing.interact(player)
-	await _ticks(60)
-	fishing._wait = 0.0
-	await _ticks(10)
-	fishing._species = "pike"
-	fishing.press()
-	await _ticks(2)
-	Input.action_press("interact")
+	# A big rare fish wiggles free if she holds on through its thrashing... (Now and then it is too tired to: three tries.)
 	var escaped := false
-	for i in 60 * 20:
-		await get_tree().physics_frame
-		if fishing.state == fishing.State.WAIT:
-			escaped = true
+	for attempt in 3:
+		fishing.interact(player)
+		await _ticks(60)
+		fishing._wait = 0.0
+		await _ticks(10)
+		fishing._species = "pike"
+		fishing.press()
+		await _ticks(2)
+		Input.action_press("interact")
+		for i in 60 * 20:
+			await get_tree().physics_frame
+			if fishing.state != fishing.State.FIGHT:
+				break
+		escaped = fishing.state == fishing.State.WAIT
+		Input.action_release("interact")
+		if escaped:
 			break
-	Input.action_release("interact")
+		await _ticks(60)
+		await _put_fish_away(fishing)
 	_check(escaped, "a pike can wiggle free if she holds on while it thrashes")
 	# ...but not if she waits while it thrashes.
 	fishing._wait = 0.0
@@ -5335,11 +5637,14 @@ func _selftest(world: Node) -> void:
 	_check(Game.count("pike") == 1, "and is caught by letting go while it thrashes")
 	if fishing.is_active():
 		fishing.stop()
+	Game.extra.erase("rocket_fixed")
+	Game.extra.erase("fisher")
+	Game.extra.erase("bag_cm")  # (a fish without a size, as it was given to her)
 	Game.counts.clear()
 	Game.counts["fish"] = 1
 
 	# Fish depend on the water: taimen in the river, lahna in the lake, hohtokala at night.
-	fishing._target = world.village(Vector2(24.5, -6.5)) * planet.water_level
+	fishing._target = world.village(world.MAIN_RIVER[2]) * planet.water_level
 	_check(planet.water_kind(fishing._target.normalized()) == "river", "the river is river water")
 	var seen := {}
 	for i in 300:
@@ -5434,8 +5739,8 @@ func _selftest(world: Node) -> void:
 	_check(Game.consume("cooked_fish") == "treat" and Game.count("cooked_fish") == 0, "which she can eat")
 	# The campfire by the pond does the cooking when she presses E beside it.
 	Game.counts["fish"] = 2
-	_args["look"] = "8.3,8.6"
-	_go(world, "6.6,7.6")
+	_args["look"] = "%f,%f" % [world.DAY_CAMPFIRE_AT.x, world.DAY_CAMPFIRE_AT.y]
+	_go(world, "%f,%f" % [world.DAY_CAMPFIRE_AT.x - 1.8, world.DAY_CAMPFIRE_AT.y - 0.9])
 	await _ticks(10)
 	var fire: Node = null
 	for thing in get_tree().get_nodes_in_group("interactable"):

@@ -1,0 +1,66 @@
+extends RefCounted
+## (area vaatteet) Clothes that are only for girls. The form is the one of clothes.gd, only shorter: what is not said here
+## ("stack", "bought", "photo") is filled in by all() there.
+
+const CLOTHES := {
+	# ---- Dresses and everything else in one piece ----
+	"dress_sailor": {"name": "Merimiesmekko", "wear": "dress", "style": "sailor", "for": "girl", "color": "NAVY", "trim": "WHITE", "third": "RED", "price": 20},
+	"dress_folk": {"name": "Kansallispuku", "wear": "dress", "style": "folk", "for": "girl", "color": "RED", "trim": "YELLOW", "third": "NAVY", "pattern": "pinstripes", "print": "YELLOW", "price": 28},
+	"dress_midsummer": {"name": "Juhannusmekko", "wear": "dress", "style": "folk", "for": "girl", "color": "LEAF", "trim": "CREAM", "third": "BERRY", "pattern": "pinstripes", "print": "CREAM", "dye": {"apron": "LEMON"}, "price": 26, "gift": true},
+	"dress_ballet": {"name": "Balettipuku", "wear": "dress", "style": "ballet", "for": "girl", "color": "ROSE", "trim": "BLUSH", "third": "YELLOW", "price": 26},
+	"dress_swan": {"name": "Joutsenpuku", "wear": "dress", "style": "ballet", "for": "girl", "color": "WHITE", "trim": "SKY", "third": "SKY", "price": 28},
+	"dress_rainbow": {"name": "Sateenkaarimekko", "wear": "dress", "style": "tiers", "for": "girl", "color": "ROSE", "trim": "WHITE", "price": 24},
+	"dress_unicorn": {"name": "Yksisarvismekko", "wear": "dress", "style": "tiers", "for": "girl", "color": "WHITE", "trim": "YELLOW", "dye": {"one": "BLUSH", "two": "LEMON", "three": "MINT", "four": "LILAC"}, "price": 28},
+	"dress_petal": {"name": "Kukkakeijun mekko", "wear": "dress", "style": "petals", "for": "girl", "color": "PINK", "trim": "WHITE", "third": "LEAF", "price": 24},
+	"dress_bluebell": {"name": "Sinikellomekko", "wear": "dress", "style": "petals", "for": "girl", "color": "LILAC", "trim": "SKY", "third": "PINE", "price": 24},
+	"dress_velvet": {"name": "Samettimekko", "wear": "dress", "style": "party", "for": "girl", "color": "BERRY", "trim": "WHITE", "third": "YELLOW", "price": 26},
+	"dress_starnight": {"name": "Tähtiyön mekko", "wear": "dress", "style": "party", "for": "girl", "color": "NIGHT", "trim": "LILAC", "third": "YELLOW", "pattern": "motifs", "motif": "star", "print": "YELLOW", "price": 34},
+	"dress_snow": {"name": "Lumihiutalemekko", "wear": "dress", "style": "knit", "for": "girl", "color": "DENIM", "trim": "WHITE", "pattern": "norse", "print": "WHITE", "print2": "BLUSH", "price": 22},
+	"dress_cosy": {"name": "Neulemekko", "wear": "dress", "style": "knit", "for": "girl", "color": "BRICK", "trim": "CREAM", "price": 18},
+	"dress_strawberry": {"name": "Mansikkamekko", "wear": "dress", "style": "berry", "for": "girl", "color": "RED", "trim": "WHITE", "third": "LEAF", "pattern": "motifs", "motif": "seed", "print": "LEMON", "size": 0.044, "price": 24},
+	"dress_blueberry": {"name": "Mustikkamekko", "wear": "dress", "style": "berry", "for": "girl", "color": "DENIM", "trim": "WHITE", "third": "PINE", "pattern": "motifs", "motif": "dot", "print": "SKY", "size": 0.050, "price": 24},
+	"dress_cherry": {"name": "Kirsikkamekko", "wear": "dress", "style": "sundress", "for": "girl", "color": "WHITE", "trim": "RED", "third": "YELLOW", "pattern": "motifs", "motif": "cherry", "print": "RED", "print2": "LEAF", "size": 0.056, "price": 18},
+	"dress_checks": {"name": "Piknikmekko", "wear": "dress", "style": "dress", "for": "girl", "color": "WHITE", "trim": "RED", "pattern": "checks", "print": "RED", "price": 16},
+	"dress_princess": {"name": "Prinsessan puku", "wear": "dress", "style": "gown", "for": "girl", "color": "ROSE", "trim": "BLUSH", "third": "YELLOW", "price": 38},
+	"dress_icequeen": {"name": "Jääkuningattaren puku", "wear": "dress", "style": "gown", "for": "girl", "color": "SKY", "trim": "WHITE", "third": "TURQUOISE", "pattern": "motifs", "motif": "snow", "print": "WHITE", "size": 0.070, "price": 40},
+	"dress_catpocket": {"name": "Kissamekko", "wear": "dress", "style": "pinafore", "for": "girl", "color": "LILAC", "trim": "LILAC", "third": "YELLOW", "pattern": "picture", "motif": "cat", "print": "CREAM", "print2": "DARK", "size": 0.074, "under": {"style": "long", "color": "WHITE", "trim": "LILAC", "pattern": "stripes", "print": "LILAC"}, "price": 22},
+	"dress_swimsuit": {"name": "Merenneidon uimapuku", "wear": "dress", "style": "swimsuit", "for": "girl", "color": "TURQUOISE", "trim": "PEACH", "pattern": "scales", "print": "MINT", "price": 14},
+	# ---- Shirts and blouses ----
+	"shirt_butterfly": {"name": "Perhospusero", "wear": "shirt", "style": "blouse", "for": "girl", "color": "LILAC", "trim": "WHITE", "pattern": "motifs", "motif": "butterfly", "print": "WHITE", "print2": "BERRY", "size": 0.062, "price": 14},
+	"shirt_flounce": {"name": "Röyhelöpusero", "wear": "shirt", "style": "flounce", "for": "girl", "color": "ROSE", "trim": "WHITE", "price": 16},
+	"shirt_flamenco": {"name": "Flamencopusero", "wear": "shirt", "style": "flounce", "for": "girl", "color": "RED", "trim": "BLACK", "pattern": "motifs", "motif": "dot", "print": "WHITE", "size": 0.036, "price": 18},
+	"shirt_moon": {"name": "Kuutunika", "wear": "shirt", "style": "tunic", "for": "girl", "color": "NAVY", "trim": "LEMON", "pattern": "motifs", "motif": "moon", "print": "LEMON", "print2": "WHITE", "size": 0.060, "price": 16},
+	# ---- Trousers and skirts ----
+	"legs_rainbow": {"name": "Sateenkaarihame", "wear": "legs", "style": "tiers", "for": "girl", "color": "RED", "trim": "WHITE", "dye": {"one": "GINGER", "two": "YELLOW", "three": "LEAF"}, "price": 18},
+	"legs_pleats": {"name": "Ruutuhame", "wear": "legs", "style": "pleats", "for": "girl", "color": "RED", "trim": "NAVY", "third": "YELLOW", "pattern": "checks", "print": "NAVY", "price": 16},
+	"legs_whirl": {"name": "Pyörähdyshame", "wear": "legs", "style": "long", "for": "girl", "color": "TURQUOISE", "trim": "YELLOW", "pattern": "motifs", "motif": "flower", "print": "CREAM", "print2": "YELLOW", "size": 0.070, "price": 22},
+	"legs_tutu_lilac": {"name": "Tanssijan hame", "wear": "legs", "style": "tutu", "for": "girl", "color": "LILAC", "trim": "WHITE", "price": 20},
+	"legs_flared": {"name": "Kukkahousut", "wear": "legs", "style": "flared", "for": "girl", "color": "DENIM", "trim": "CREAM", "pattern": "motifs", "motif": "flower", "print": "WHITE", "print2": "YELLOW", "size": 0.056, "price": 18},
+	"legs_leopard": {"name": "Leopardilegginsit", "wear": "legs", "style": "leggings", "for": "girl", "color": "GINGER", "trim": "GINGER", "pattern": "spots", "print": "COCOA", "size": 0.040, "price": 12},
+	"legs_circus": {"name": "Sirkuslegginsit", "wear": "legs", "style": "leggings", "for": "girl", "color": "BERRY", "trim": "YELLOW", "pattern": "diamonds", "print": "ROSE", "print2": "YELLOW", "size": 0.060, "price": 12},
+	# ---- Jackets ----
+	"jacket_bolero": {"name": "Pörröbolero", "wear": "jacket", "style": "bolero", "for": "girl", "color": "BLUSH", "trim": "WHITE", "third": "YELLOW", "price": 24},
+	# ---- Hats and things for the hair ----
+	"bow_pink": {"name": "Vaaleanpunainen rusetti", "wear": "head", "style": "side_bow", "for": "girl", "color": "ROSE", "trim": "BLUSH", "price": 8, "photo": [-24, -26]},
+	"bow_dots": {"name": "Pilkkurusetti", "wear": "head", "style": "dot_bow", "for": "girl", "color": "YELLOW", "trim": "WHITE", "price": 8, "photo": [-24, -26]},
+	"bow_stripes": {"name": "Raitarusetti", "wear": "head", "style": "striped_bow", "for": "girl", "color": "WHITE", "trim": "DENIM", "price": 8, "photo": [-24, -26]},
+	"bow_white": {"name": "Valkoinen rusetti", "wear": "head", "style": "side_bow", "for": "girl", "color": "WHITE", "trim": "YELLOW", "price": 8, "photo": [-24, -26]},
+	"bow_velvet": {"name": "Vihreä samettirusetti", "wear": "head", "style": "side_bow", "for": "girl", "color": "PINE", "trim": "YELLOW", "price": 8, "photo": [-24, -26]},
+	"hat_tiara": {"name": "Tiara", "wear": "head", "style": "tiara", "for": "girl", "color": "YELLOW", "trim": "WHITE", "third": "ROSE", "price": 30, "photo": [8, 0]},
+	"hat_cone": {"name": "Linnanneidon hattu", "wear": "head", "style": "cone", "for": "girl", "color": "LILAC", "trim": "WHITE", "third": "YELLOW", "price": 22},
+	"hat_unicorn": {"name": "Yksisarvisen sarvi", "wear": "head", "style": "unicorn", "for": "girl", "color": "ROSE", "trim": "LILAC", "third": "YELLOW", "price": 20},
+	"hat_bluebells": {"name": "Sinikelloseppele", "wear": "head", "style": "flowers", "for": "girl", "color": "LEAF", "trim": "LILAC", "dye": {"second": "WHITE", "third": "SKY"}, "price": 14, "gift": true},
+	"hat_straw_white": {"name": "Kesähattu", "wear": "head", "style": "straw", "for": "girl", "color": "WHITE", "trim": "ROSE", "price": 14},
+	"hat_swim": {"name": "Kukkauimalakki", "wear": "head", "style": "swim", "for": "girl", "color": "ROSE", "trim": "WHITE", "third": "YELLOW", "price": 10, "gift": true},
+	"hat_beret_yellow": {"name": "Keltainen baskeri", "wear": "head", "style": "beret", "for": "girl", "color": "MUSTARD", "trim": "MUSTARD", "price": 12},
+	# ---- Everything else ----
+	"glasses_heart": {"name": "Sydänlasit", "wear": "glasses", "style": "heart", "for": "girl", "color": "RED", "trim": "PINK", "price": 14},
+	"gloves_silk": {"name": "Silkkihansikkaat", "wear": "hands", "style": "long", "for": "girl", "color": "WHITE", "trim": "BLUSH", "price": 12},
+	"shoes_dance": {"name": "Punaiset tanssikengät", "wear": "feet", "style": "dance", "for": "girl", "color": "RED", "trim": "BRICK", "third": "YELLOW", "price": 16, "photo": [60, -14]},
+	"shoes_swan": {"name": "Joutsentossut", "wear": "feet", "style": "ballet", "for": "girl", "color": "WHITE", "trim": "SKY", "price": 14},
+	"shoes_sandals_flower": {"name": "Kukkasandaalit", "wear": "feet", "style": "sandals", "for": "girl", "color": "ROSE", "trim": "WHITE", "price": 10},
+	"boots_unicorn": {"name": "Yksisarvisen saappaat", "wear": "feet", "style": "winter_boots", "for": "girl", "color": "LILAC", "trim": "WHITE", "price": 18},
+	"tights_white": {"name": "Valkoiset sukkahousut", "wear": "socks", "style": "tights", "for": "girl", "color": "WHITE", "trim": "WHITE", "price": 8},
+	"tights_dots": {"name": "Pilkkusukkahousut", "wear": "socks", "style": "tights", "for": "girl", "color": "BERRY", "trim": "BERRY", "pattern": "motifs", "motif": "dot", "print": "BLUSH", "size": 0.038, "price": 8},
+	"wings_fairy": {"name": "Keijunsiivet", "wear": "pack", "style": "fairy_wings", "for": "girl", "color": "SKY", "trim": "LILAC", "price": 30, "photo": [200, -8]},
+}

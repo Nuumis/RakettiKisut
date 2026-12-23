@@ -1,5 +1,6 @@
-"""Puts the logo and the letters of the game inside page.html, the page of the
-browser version, so that it looks right at once and is still one single file.
+"""Puts the logo and the letters of the game inside page.html, the page from which
+the game is downloaded, so that it looks right at once and is still one single file.
+It is published as index.html on the branch gh-pages.
 
 Run it again when the logo, the words on the page or the fonts change:
   python web/make_page.py        (needs fontTools)
@@ -39,13 +40,12 @@ def inside(kind, data):
 
 page = open(PAGE, encoding="utf-8").read()
 plain = re.sub(r'"data:[^"]*"', '""', page)
-words = "".join(sorted(set(plain[plain.index("<body>"):]) | set("0123456789%…"))).replace("\n", "").replace("\t", "")
+words = "".join(sorted(set(plain[plain.index("<body>"):]))).replace("\n", "").replace("\t", "")
 with open(os.path.join(HERE, "logo.webp"), "rb") as file:
     logo = file.read()
 for mark, data in {
     'id="logo" src=': inside("image/webp", logo),
     "/* names */ src: url(": inside("font/woff", letters("BubblegumSans-Regular.ttf", "RakettiNimet", words)),
-    "/* read */ src: url(": inside("font/woff", letters("Andika-Regular.ttf", "RakettiTeksti", words)),
 }.items():
     page, times = re.subn(re.escape(mark) + r'"[^"]*"', lambda _: f'{mark}"{data}"', page)
     assert times == 1, mark

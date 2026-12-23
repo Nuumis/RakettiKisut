@@ -1,18 +1,19 @@
 extends Node3D
-## Builds the home planet: ground, water, the day town and scenery. The sky, the
-## light, the girl, her camera and the rocket belong to space.gd, which holds
-## all the planets and makes this one. The other planets are made with the same
-## tools: mushroom_planet.gd, ring_planet.gd, water_planet.gd,
-## sakura_planet.gd, mars_planet.gd and jungle_planet.gd build on this.
+## What every planet is made with. Each planet has its own script that builds on
+## this one: home_planet.gd (the first, where she lives), mushroom_planet.gd,
+## ring_planet.gd, water_planet.gd, sakura_planet.gd, mars_planet.gd,
+## jungle_planet.gd, maze_planet.gd, winter_planet.gd, cube_planet.gd and
+## climb_planet.gd. The sky, the light, the girl, her camera and the rocket
+## belong to space.gd, which holds all the planets.
 ##
-## While she is on this planet its centre is at (0, 0, 0). While she is on
-## another one, all of this is moved far away and stands still.
+## While she is on a planet its centre is at (0, 0, 0). While she is on
+## another one, all of it is moved far away and stands still.
 ##
-## Bigger additions live in their own scripts, listed in PARTS below. Each part
-## is a Node3D script with a `world` variable; this script creates it, sets
-## `world` to itself and adds it as a child, and the part builds itself in
-## _ready(). A part can use everything here: `planet`, `player`, `rig`, `day`,
-## `sun_dir`, village(), night(), stand(), scatter() and the positions below.
+## Bigger things live in their own scripts, called parts. Each part is a Node3D
+## script with a `world` variable; add_part() sets it to the planet's script and
+## adds the part, which then builds itself in _ready(). A part can use everything
+## here: `planet`, `player`, `rig`, `day`, `sun_dir`, village(), night(), stand(),
+## scatter() and the positions of its planet.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
@@ -31,105 +32,8 @@ const Wildlife := preload("res://scripts/wildlife.gd")
 const Secrets := preload("res://scripts/secrets.gd")
 const BridgeTrain := preload("res://scripts/bridge_train.gd")
 
-## Extra parts of the world. A script that does not exist yet is simply skipped.
-const PARTS := [
-	"res://scripts/night_town.gd",
-	"res://scripts/train.gd",
-	"res://scripts/bridge_train.gd",
-	"res://scripts/wander_cats.gd",
-	"res://scripts/park.gd",
-	"res://scripts/mushrooms.gd",
-	"res://scripts/lily_pads.gd",
-	"res://scripts/meteor.gd",
-	"res://scripts/quests.gd",
-]
-
-## Where things are in the DAY town, in metres from the middle of its plaza:
-## x is east (+) or west (-), y is south (+) or north (-). Use village() to
-## turn one of these into a place on the planet. She starts a little to one
-## side, looking at the goods shop, so that walking straight ahead leads to
-## its counter and not into the flower bed in the middle of the plaza.
-const SPAWN := Vector2(3.0, 4.5)
-## A new game starts here instead: on the path to the old rocket, which stands in
-## full view a little to the right of her (see show_rocket()).
-const FIRST_AT := Vector2(-6.4, 2.9)
-const PLAZA_RADIUS := 3.6
-const KIOSK_AT := Vector2(-6.0, -4.5)
-const GOODS_AT := Vector2(0.0, -7.5)
-const CLOTHES_AT := Vector2(6.0, -4.5)
-const POND_AT := Vector2(14.5, 5.5)
-const ROCKET_AT := Vector2(-13.0, 6.0)
-## The river: from its spring in the hills, through the pond, to a small pool.
-const RIVER_COURSE := [
-	Vector2(34.0, -22.0), Vector2(28.0, -12.0), Vector2(22.0, -3.0), Vector2(14.5, 5.5),
-	Vector2(20.0, 14.0), Vector2(22.0, 21.0), Vector2(21.5, 29.0),
-]
-const SMALL_POOL_AT := Vector2(21.5, 29.0)
-## More water, each [where, radius, depth, kind]. The kind decides which fish
-## live there (see items.gd). Day-town metres for these...
-const DAY_WATERS := [
-	[Vector2(38.0, -16.0), 9.0, 2.2, "lake"],
-	[Vector2(-36.0, 0.0), 4.0, 1.4, "pond"],
-	[Vector2(4.0, -36.0), 4.5, 1.4, "pond"],
-	[Vector2(22.0, 54.0), 6.5, 1.9, "lake"],
-]
-## More rivers, each a chain of places in day-town metres. Together with the
-## main one they go all the way round the town, from lake to pond to pond.
-const NORTH_RIVER := [
-	Vector2(35.0, -20.0), Vector2(27.0, -32.0), Vector2(15.0, -38.0), Vector2(4.0, -36.0), Vector2(-9.0, -37.0),
-	Vector2(-21.0, -31.0), Vector2(-30.0, -20.0), Vector2(-35.0, -9.0), Vector2(-36.0, 0.0),
-]
-const SOUTH_RIVER := [
-	Vector2(-36.0, 0.0), Vector2(-33.0, 18.0), Vector2(-25.0, 25.5), Vector2(-11.0, 30.5), Vector2(5.0, 33.0), Vector2(21.5, 29.0),
-]
-const LAKE_RIVER := [Vector2(21.5, 29.0), Vector2(22.0, 54.0)]
-## Footbridges over them: [river, which piece, how far along it].
-const FOOTBRIDGES := [
-	["north", 1, 0.5], ["north", 4, 0.55], ["north", 6, 0.5], ["south", 1, 0.5], ["south", 3, 0.5], ["lake", 0, 0.36],
-]
-## ...and night-town metres for these.
-const NIGHT_WATERS := [
-	[Vector2(15.0, -13.0), 4.5, 1.6, "night"],
-]
-## A river on the night side, in night-town metres.
-const NIGHT_RIVER := [
-	Vector2(-38.0, -4.0), Vector2(-30.0, -14.0), Vector2(-22.0, -24.0), Vector2(-16.0, -36.0), Vector2(-14.0, -46.0),
-]
-
-## The footbridge crosses the river here, a little upstream of the pond.
-const BRIDGE_AT := Vector2(20.8, -1.6)
-## An open spot outside the night town, in its metres: where the meteor lies if
-## there is no room for it to fall straight down (meteor.gd).
-const METEOR_CRASH_AT := Vector2(-14.0, -15.0)
-## Her house (house.gd), north-west of the plaza.
-const HOME_AT := Vector2(-11.0, -14.5)
-## The playground (park.gd), west of the plaza, and how far round it is kept clear.
-const PARK_AT := Vector2(-19.0, -2.0)
-const PARK_SIZE := 8.5
-## A campfire by the pond, for cooking the catch straight away.
-const DAY_CAMPFIRE_AT := Vector2(8.3, 8.6)
-
-## Where things are in the NIGHT town, on the far side of the planet, in metres
-## from the middle of its plaza. Use night() for these. x is the same world
-## direction as in the day town; y is positive toward its railway station.
-const NIGHT_PLAZA_RADIUS := 4.2
-const NIGHT_KIOSK_AT := Vector2(0.0, -7.5)
-const CAMPFIRE_AT := Vector2(0.0, 0.0)
-## How far around each plaza is kept free of wild trees.
-const DAY_TOWN_SIZE := 26.0
-const NIGHT_TOWN_SIZE := 20.0
-
-## Each town's railway station is here in that town's own metres. That puts the
-## two stations exactly opposite each other on the planet, and the track is the
-## circle that runs through both (east-west past each station).
-const STATION_AT := Vector2(0.0, 14.0)
-
-## The second railway runs on a high bridge at right angles to this arrow. The
-## line keeps well clear of both towns, and crosses the first one twice.
-const HIGH_LINE_AXIS := Vector3(0.21131, 0.86603, -0.45315)
-
 ## Which way the sun is. It never moves, so one side of the planet is always
-## day and the far side is always night.
+## day and the far side is always night. A planet can have another `sun_dir`.
 const SUN_DIR := Vector3(0.4, 0.67, 0.62)
 
 ## The sky's colours here: straight ahead and straight up, by day, at the
@@ -148,6 +52,10 @@ var sky := {
 var day_tint := Vector3(1.0, 1.0, 1.0)
 var dusk_tint := Vector3(1.0, 0.84, 0.72)
 var night_tint := Vector3(0.46, 0.42, 0.6)
+## The great night sky: the Milky Way, northern lights, a full moon and falling stars
+## where it is night. Empty: a plain one. "moon", "lights" (which way they are) and
+## "milky" (the axis the band goes round) are directions from the planet's middle.
+var night_sky := {}
 ## The most daylight there is anywhere on this planet: 1 is full day, 0.5 an
 ## everlasting sunset.
 var most_day := 1.0
@@ -171,7 +79,7 @@ var no_landing_here := "Etsitään hyvä laskeutumispaikka…"
 
 ## Where her house is on this planet, and what its front is turned toward, in
 ## metres from the plaza.
-var house_at := HOME_AT
+var house_at := Vector2.ZERO
 var house_faces := Vector2.ZERO
 
 ## Everything the planets share (space.gd). Set before this is added to it.
@@ -179,6 +87,8 @@ var space
 var sun_dir := SUN_DIR.normalized()
 ## 1 on the sunny side, 0.5 at the sunset line, 0 on the night side (where she is now).
 var day := 1.0
+## Everything on it is there (space.gd builds the far planets piece by piece).
+var built := false
 
 var planet: Planet
 var player: Player
@@ -195,63 +105,15 @@ var wildlife: Node3D
 var secrets: Node3D
 
 var _trees: Array[Vector3] = []
+## Trunks a squirrel can run up, each [dir, the foot, the way it stands, how thick, how high] (planting.gd, wildlife.gd).
+var trunks: Array = []
 ## Every tree, bush and stone, so that animals and hidden things do not stand in them.
 var _things: Array[Vector3] = []
 
 
-func _ready() -> void:
-	_build_planet()
-	_build_house()
-	_build_village()
-	_build_nature()
-	for shop in shops.values():
-		shop.keeper.look_target = player
-	player.planet = planet
-	fishing.planet = planet
-	player.place(village(SPAWN), village(GOODS_AT))
-	_build_parts()
-	_add_life()
-
-
-## Animals in the meadows, by the water and in the woods, and the hidden things.
-func _add_life() -> void:
-	var life := Wildlife.new()
-	for at in [Vector2(-8.0, 21.5), Vector2(25.0, 8.0), Vector2(-24.0, -14.0), Vector2(8.0, -24.0), Vector2(-46.0, 30.0)]:
-		life.add_herd("rabbit", 3, [0, 1, 2], village(at), 4.0)
-	life.add_herd("fox", 2, [0], village(Vector2(-27.0, 33.5)), 5.0)
-	life.add_herd("fox", 2, [0], village(Vector2(48.0, 10.0)), 6.0)
-	life.add_herd("fox", 2, [0], night(Vector2(-25.0, 14.0)), 5.0)
-	life.add_herd("doe", 3, [0, 1], village(Vector2(-18.0, -48.0)), 6.0)
-	life.add_herd("doe", 3, [1, 0], village(Vector2(6.0, 54.0)), 6.0)
-	for at in [Vector2(12.0, -20.0), Vector2(-28.0, 8.0), Vector2(34.0, 40.0)]:
-		life.add_herd("hedgehog", 2, [0], village(at), 4.0)
-	life.add_herd("hedgehog", 3, [0], night(Vector2(17.0, 24.0)), 5.0)
-	life.add_herd("frog", 3, [0, 1], village(Vector2(9.2, 1.6)), 2.0)
-	life.add_herd("frog", 3, [1, 0], village(Vector2(-2.0, -33.0)), 2.5)
-	life.add_herd("frog", 3, [0, 2], village(Vector2(16.0, 25.5)), 2.5)
-	life.add_herd("duck", 3, [0, 1], village(POND_AT), 3.0)
-	life.add_herd("duck", 4, [1, 0, 0], village(DAY_WATERS[0][0]), 5.0)
-	life.add_herd("duck", 3, [0, 1], village(DAY_WATERS[3][0]), 3.5)
-	life.add_herd("bird", 4, [0, 1, 2], village(Vector2(2.0, 4.0)), 6.0)
-	life.add_herd("bird", 4, [2, 0, 1], village(Vector2(-16.0, 14.0)), 6.0)
-	life.add_herd("bird", 4, [1, 2, 0], village(Vector2(-3.0, -20.0)), 6.0)
-	life.add_herd("butterfly", 8, [0, 1, 2, 3], village(Vector2(-4.0, 2.0)), 12.0)
-	life.add_herd("butterfly", 12, [0, 1, 2, 3])
-	life.add_herd("ladybug", 6, [0, 1])
-	wildlife = add_part(life, "Wildlife")
-	var hidden := Secrets.new()
-	hidden.number = 1
-	hidden.hide_thing("gnome", village(Vector2(-17.5, -19.5)))
-	hidden.hide_thing("bottle", village(Vector2(29.8, 55.0)))
-	hidden.hide_thing("chest", night(Vector2(24.0, -22.0)))
-	hidden.hide_thing("music_box", village(Vector2(-27.0, 40.5)))
-	hidden.hide_thing("mouse")
-	secrets = add_part(hidden, "Secrets")
-
-
 ## Where the rocket stands when it has never been flown anywhere.
 func rocket_home() -> Vector3:
-	return village(ROCKET_AT)
+	return planet.plaza_dir
 
 
 ## False where the rocket must not land although the ground is open.
@@ -290,16 +152,18 @@ func is_new_game() -> bool:
 	return int(Game.extra.get("story", 0)) == 0 and Game.best_rod() == "" and not Game.extra.get("rocket_fixed", false)
 
 
-## The first picture of a new game: she stands on the path with the old rocket
-## ahead, all of it in sight between the message and the ground.
-func show_rocket() -> void:
-	player.place(village(FIRST_AT), village(ROCKET_AT))
-	var up := Planet.up(player.global_position)
-	rig.pitch = deg_to_rad(-5.0)
-	rig.global_basis = rig.global_basis.rotated(up, deg_to_rad(13.0)).orthonormalized()
-
-
 # ------------------------------------------------------------ for parts to use
+
+## Between two pieces of work in the _ready() of a planet: `await rest()`. The planets she is not on are built piece by
+## piece while she already plays (space.gd, _build_the_rest()); otherwise this does nothing.
+func rest() -> void:
+	if space.slowly:
+		if not OS.get_cmdline_user_args().is_empty():
+			var from: Array = get_stack()
+			space.rested = "%s:%d" % [from[1].source.get_file(), from[1].line] if from.size() > 1 else ""
+		await space.next_piece
+
+
 
 ## Turns a day-town position (metres east and south of its plaza) into a place on the planet.
 func village(at: Vector2) -> Vector3:
@@ -352,10 +216,51 @@ func left() -> void:
 
 
 func add_part(part: Node3D, part_name: String) -> Node3D:
+	var began := Time.get_ticks_msec()
 	part.set("world", self)
 	part.name = part_name
 	add_child(part)
+	var took := Time.get_ticks_msec() - began
+	if Controls.testing and took >= 60:
+		print("%s took %d ms to build" % [part_name, took])
 	return part
+
+
+## Something stands at `dir` and reaches `size` metres from there: animals and
+## hidden things keep off it, and may_walk() is false there.
+func note_thing(dir: Vector3, size := 1.05) -> void:
+	_put_in_cells(dir, size)
+
+
+## What stands on the ground, sorted into cubes of CELL metres, so that asking
+## what is at one place is quick however many things there are.
+const CELL := 3.0
+var _cells := {}
+var _sorted := 0  # how many of _things are in _cells
+
+
+func _put_in_cells(dir: Vector3, size: float) -> void:
+	var at := dir * planet.ground_radius
+	var from := Vector3i(((at - Vector3.ONE * size) / CELL).floor())
+	var to := Vector3i(((at + Vector3.ONE * size) / CELL).floor())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for z in range(from.z, to.z + 1):
+				var key := Vector3i(x, y, z)
+				if not _cells.has(key):
+					_cells[key] = []
+				_cells[key].append([dir, cos(size / planet.ground_radius)])
+
+
+## True if a tree, a building or anything else stands at `dir`.
+func is_taken(dir: Vector3) -> bool:
+	while _sorted < _things.size():
+		_put_in_cells(_things[_sorted], 1.05)
+		_sorted += 1
+	for thing: Array in _cells.get(Vector3i((dir * planet.ground_radius / CELL).floor()), []):
+		if dir.dot(thing[0]) > thing[1]:
+			return true
+	return false
 
 
 ## True if an animal may walk at `dir`.
@@ -369,42 +274,15 @@ func may_walk(dir: Vector3) -> bool:
 	for shop in shops.values():
 		if planet.arc(dir, shop.position.normalized()) < 2.3:
 			return false
-	for thing in _things:
-		if dir.dot(thing) > 0.99965:  # about a metre
-			return false
-	return true
+	return not is_taken(dir)
 
 
-## True if a big thing (tree, bush, rock) may stand at `dir`: not in a town,
-## not on a path, not in or beside water, not on the track or at a station.
+## True if a big thing (tree, bush, rock) may stand at `dir`: not within
+## `from_day_plaza` metres of the first town, not on a path, not in or beside
+## water, not on the track. Most planets have more to keep clear.
 func is_free(dir: Vector3, from_day_plaza: float, from_path: float) -> bool:
-	if planet.arc(dir, planet.plaza_dir) < from_day_plaza:
-		return false
-	if planet.arc(dir, -planet.plaza_dir) < NIGHT_TOWN_SIZE:
-		return false
-	if planet.bank_distance(dir) < 1.2:
-		return false
-	if planet.track_distance(dir) < 3.4 or planet.high_distance(dir) < 3.3:
-		return false
-	for which in 2:
-		# Nothing in front of the stations of the high line.
-		var station := planet.high_start * (1.0 - 2.0 * which)
-		if planet.arc(dir, station) < 7.5 or planet.arc(dir, BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, which)) < 4.5:
-			return false
-	for entry in FOOTBRIDGES:
-		if planet.arc(dir, _footbridge_frame(entry).origin.normalized()) < 5.0:
-			return false
-	if planet.arc(dir, village(STATION_AT)) < 8.0 or planet.arc(dir, night(STATION_AT)) < 8.0:
-		return false
-	if planet.arc(dir, village(PARK_AT)) < PARK_SIZE:
-		return false
-	if planet.arc(dir, village(HOME_AT)) < House.SIZE + 1.5:
-		return false
-	if planet.arc(dir, night(METEOR_CRASH_AT)) < 5.0:
-		return false
-	if planet.arc(dir, village(DAY_CAMPFIRE_AT)) < 3.0 or planet.arc(dir, village(BRIDGE_AT)) < 5.0:
-		return false
-	return planet.path_distance(dir) > from_path
+	return planet.arc(dir, planet.plaza_dir) > from_day_plaza and planet.bank_distance(dir) > 1.2 \
+			and planet.track_distance(dir) > 3.4 and planet.path_distance(dir) > from_path
 
 
 ## True if a small plant (flower, grass tuft) may grow at `dir`.
@@ -418,181 +296,16 @@ func is_plantable(dir: Vector3, from_path: float) -> bool:
 
 # ------------------------------------------------------------ building
 
-func _build_planet() -> void:
-	planet = Planet.new()
-	planet.name = "Planet"
-	# Smooth ground under both towns; the night town is exactly opposite the day town.
-	planet.flat_spots = [[planet.plaza_dir, DAY_TOWN_SIZE], [-planet.plaza_dir, NIGHT_TOWN_SIZE]]
-	planet.pond_dir = planet.plaza_to_dir(POND_AT)
-	var pools := [[planet.plaza_to_dir(SMALL_POOL_AT), 3.4, 1.3, "pond"]]
-	for water in DAY_WATERS:
-		pools.append([planet.plaza_to_dir(water[0]), water[1], water[2], water[3]])
-	for water in NIGHT_WATERS:
-		pools.append([night(water[0]), water[1], water[2], water[3]])
-	planet.extra_pools = pools
-	var night_course: Array[Vector3] = []
-	for at in NIGHT_RIVER:
-		night_course.append(night(at))
-	planet.more_rivers = [[night_course, "night"]]
-	for river in [NORTH_RIVER, SOUTH_RIVER, LAKE_RIVER]:
-		var flow: Array[Vector3] = []
-		for at in river:
-			flow.append(planet.plaza_to_dir(at))
-		planet.more_rivers.append([flow, "river"])
-	var course: Array[Vector3] = []
-	for at in RIVER_COURSE:
-		course.append(planet.plaza_to_dir(at))
-	planet.river_course = course
-	# The track: the circle through both stations, running east-west past each.
-	planet.track_start = planet.plaza_to_dir(STATION_AT)
-	planet.track_axis = planet.track_start.cross(planet.plaza_east).normalized()
-	# The high line, with one station at its place nearest to the day town and one opposite.
-	planet.high_axis = HIGH_LINE_AXIS.normalized()
-	planet.high_start = (planet.plaza_dir - planet.high_axis * planet.plaza_dir.dot(planet.high_axis)).normalized()
-	add_child(planet)
-
-	# Sandy paths from each plaza to the things around it.
-	var hub := Vector2.ZERO
-	var day_paths := [
-		KIOSK_AT - KIOSK_AT.normalized() * 2.2,
-		GOODS_AT - GOODS_AT.normalized() * 2.2,
-		CLOTHES_AT - CLOTHES_AT.normalized() * 2.2,
-		POND_AT - POND_AT.normalized() * (planet.pond_radius + 0.4),
-		ROCKET_AT - ROCKET_AT.normalized() * 2.6,
-		STATION_AT - STATION_AT.normalized() * 2.2,
-		PARK_AT - PARK_AT.normalized() * 6.0,
-		HOME_AT - HOME_AT.normalized() * 5.0,
-	]
-	var night_paths := [
-		NIGHT_KIOSK_AT - NIGHT_KIOSK_AT.normalized() * 2.2,
-		STATION_AT - STATION_AT.normalized() * 2.2,
-	]
-	var pieces := []
-	for end in day_paths:
-		pieces.append([village(hub), village(end)])
-	for end in night_paths:
-		pieces.append([night(hub), night(end)])
-	# From both old stations to the stairs of the new ones. The one by day goes over a footbridge.
-	var over := _footbridge_frame(FOOTBRIDGES[4])
-	var side := over.basis.z if over.basis.z.dot(planet.plaza_dir) > 0.0 else -over.basis.z
-	var up := over.origin.normalized()
-	pieces.append([village(STATION_AT + Vector2(-0.6, 2.6)), (up + side * 3.9 / Planet.RADIUS).normalized()])
-	pieces.append([(up - side * 3.9 / Planet.RADIUS).normalized(), BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, 0)])
-	pieces.append([night(STATION_AT + Vector2(0.6, 2.6)), BridgeTrain.stairs_foot(planet.high_axis, planet.high_start, 1)])
-	planet.set_paths(pieces, [[village(hub), PLAZA_RADIUS], [night(hub), NIGHT_PLAZA_RADIUS]])
-
-
-## Where one of FOOTBRIDGES stands: in the middle of the river, its Z axis across it.
-func _footbridge_frame(entry: Array) -> Transform3D:
-	var river: Array = {"north": NORTH_RIVER, "south": SOUTH_RIVER, "lake": LAKE_RIVER}[entry[0]]
-	var a := village(river[entry[1]])
-	var b := village(river[entry[1] + 1])
-	var dir := a.slerp(b, entry[2]).normalized()
-	var across := a.cross(b).normalized()
-	return Transform3D(planet.upright_basis(dir, (dir + across * 0.1).normalized()), dir * Planet.RADIUS)
-
-
 func _build_house() -> void:
 	house = House.new()
 	house.name = "House"
 	house.space = space
-	house.planet_radius = planet.ground_radius
+	house.planet_radius = 4000.0 if planet.cube_edge > 0.0 else planet.ground_radius  # (kyla: the cube is flat; its fence was in the ground)
 	stand(house, village(house_at), village(house_faces))
 
 
-func _build_village() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-
-	for entry in [["kiosk", KIOSK_AT], ["goods", GOODS_AT], ["clothes", CLOTHES_AT]]:
-		var shop := Shop.new()
-		shop.kind = entry[0]
-		stand(shop, village(entry[1]), planet.plaza_dir)
-		shops[entry[0]] = shop
-
-	pond = Pond.new()
-	pond.planet = planet
-	add_child(pond)
-
-	stand(Decor.planter(rng), planet.plaza_dir, village(Vector2(0.0, -5.0)))
-	for k in 6:
-		_things.append(village(Vector2.from_angle(k * TAU / 6.0) * 0.5))  # animals go round the planter
-
-	# The footbridge lies square across the river. It sits at the height of the
-	# smooth ground, not down on the river bed.
-	var flow: Vector2 = RIVER_COURSE[3] - RIVER_COURSE[2]
-	var across := Vector2(-flow.y, flow.x).normalized()
-	var bridge_dir := village(BRIDGE_AT)
-	var bridge := Decor.bridge(7.0)
-	bridge.transform = Transform3D(planet.upright_basis(bridge_dir, village(BRIDGE_AT + across * 6.0)),
-			bridge_dir * Planet.RADIUS)
-	Build.bake(bridge, true)
-	add_child(bridge)
-	for entry in FOOTBRIDGES:
-		var other := Decor.bridge(7.0)
-		other.transform = _footbridge_frame(entry)
-		Build.bake(other, true)
-		add_child(other)
-
-	stand(Campfire.new(), village(DAY_CAMPFIRE_AT), pond.dir)
-
-	# Lanterns beside the paths, each turned toward the plaza.
-	for at in [Vector2(-3.4, -6.7), Vector2(3.4, -6.7), Vector2(7.4, 5.4), Vector2(-5.2, 5.2)]:
-		stand(Decor.lantern(), village(at), planet.plaza_dir)
-
-
-func _build_nature() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261128
-
-	# Trees placed by hand around the day town, so the shops sit in a clearing.
-	var by_hand := [
-		Vector2(-10.5, -8.5), Vector2(-4.5, -12.0), Vector2(4.5, -12.5), Vector2(10.5, -9.0),
-		Vector2(0.0, -14.5), Vector2(-14.5, -3.0), Vector2(13.0, -3.5), Vector2(-8.0, 9.5),
-		Vector2(7.0, 10.0), Vector2(-17.0, -9.0), Vector2(17.0, -10.0), Vector2(-7.0, 19.0),
-		Vector2(-19.0, 12.5), Vector2(8.0, 19.5), Vector2(-11.0, -15.0), Vector2(9.0, -16.0),
-		Vector2(-22.0, 2.0),
-	]
-	for at in by_hand:
-		var dir := village(at)
-		if not is_free(dir, 0.0, 1.5):
-			continue
-		_trees.append(dir)
-		_things.append(dir)
-		var tree := Decor.pine(rng) if rng.randf() < 0.4 else Decor.tree(rng)
-		scatter(tree, dir, rng.randf() * TAU)
-
-	# The rest of the planet is wild: more trees, bushes, rocks and mushrooms.
-	_sprinkle(46, rng, func() -> Node3D: return Decor.tree(rng), DAY_TOWN_SIZE + 1.0, 4.5, true)
-	_sprinkle(46, rng, func() -> Node3D: return Decor.pine(rng), DAY_TOWN_SIZE + 1.0, 4.0, true)
-	_sprinkle(60, rng, func() -> Node3D: return Decor.bush(rng), 16.0, 2.0, false)
-	_sprinkle(45, rng, func() -> Node3D: return Decor.rock(rng), 14.0, 2.0, false)
-	_sprinkle(50, rng, func() -> Node3D: return Decor.mushroom(), 18.0, 1.5, false)
-
-	# Little tufts of grass everywhere, and flowers: thinly all over, thickly near the day town.
-	_tufts(_spots(3400, rng, 0.0, 1.2))
-
-	var stem := CylinderMesh.new()
-	stem.top_radius = 0.015
-	stem.bottom_radius = 0.015
-	stem.height = 0.26
-	stem.radial_segments = 4
-	stem.rings = 1
-	var head := SphereMesh.new()
-	head.radius = 0.075
-	head.height = 0.1
-	head.radial_segments = 7
-	head.rings = 4
-	var petals := [Mat.pair(Pal.RED), Mat.pair(Pal.WHITE), Mat.pair(Pal.ROSE)]
-	for i in 3:
-		var spots := _spots(260, rng, 0.0, 1.6)
-		spots.append_array(_spots(110, rng, 34.0, 1.6))
-		_carpet(stem, Mat.pair(Pal.LEAF), spots, 0.13)
-		_carpet(head, petals[i], spots, 0.28)
-
-
 ## Places `count` things made by `make` at random spots, at least `from_day_plaza`
-## metres from the day plaza and `spacing` metres from each other.
+## metres from the day plaza and `spacing` metres from each other. (`await` it: far planets are built piece by piece.)
 func _sprinkle(count: int, rng: RandomNumberGenerator, make: Callable, from_day_plaza: float,
 		spacing: float, is_tree: bool) -> void:
 	var placed: Array[Vector3] = []
@@ -618,6 +331,8 @@ func _sprinkle(count: int, rng: RandomNumberGenerator, make: Callable, from_day_
 		if is_tree:
 			_trees.append(dir)
 		scatter(make.call(), dir, rng.randf() * TAU, rng.randf_range(0.85, 1.2))
+		if placed.size() % 9 == 0:
+			await rest()
 
 
 ## Picks random spots for small plants as [direction, size, turn] entries.
@@ -688,14 +403,3 @@ func _tufts_in(spots: Array, mat: Material) -> void:
 	instance.material_override = mat
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
-
-
-## Loads the extra parts listed in PARTS.
-func _build_parts() -> void:
-	for path in PARTS:
-		if not ResourceLoader.exists(path):
-			continue
-		var part: Node3D = load(path).new()
-		part.set("world", self)
-		part.name = String(path).get_file().get_basename().to_pascal_case()
-		add_child(part)

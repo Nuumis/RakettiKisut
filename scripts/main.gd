@@ -36,11 +36,11 @@ func _ready() -> void:
 		title.name = "Title"
 		title.straight_to_slots = Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--title=") and arg != "--title=play") or Twin.role == Twin.Role.SECOND
 		add_child(title)
-		title.chosen.connect(func(which: int, named: String) -> void:
+		title.chosen.connect(func(which: int, named: String, look: Dictionary) -> void:
 			if Controls.in_browser:
 				Controls.capture()  # a browser only gives the mouse right after a click
 			title.queue_free()
-			Game.choose_slot(which, named)
+			Game.choose_slot(which, named, look)
 			_start_game())
 	else:
 		_start_game()

@@ -34,8 +34,8 @@ const FISH_WANTED := 2
 const PARTS := [["rocket_engine", "engine"], ["rocket_window", "window"], ["magic_stone", "stone"]]
 
 ## Where the story cats sit: day-town metres for Mirri and Nöpö, night-town metres for Unikki.
-const MIRRI_AT := Vector2(11.5, 1.5)
-const NOPO_AT := Vector2(-22.0, 4.0)
+const MIRRI_AT := Vector2(17.2, 6.4)
+const NOPO_AT := Vector2(-22.4, -5.4)
 const UNIKKI_AT := Vector2(-3.4, -2.2)
 
 ## Set by world.gd before this part is added to the world.
@@ -378,7 +378,7 @@ func _sign(at: Vector3, text: String, high := 2.1, until := 6.0) -> Dictionary:
 	var left: float = world.planet.arc(here, at.normalized())
 	for station in [world.village(world.STATION_AT), world.night(world.STATION_AT)]:
 		var walk: float = world.planet.arc(here, station)
-		if walk < left * 0.5 and left > 60.0:
+		if walk < left * 0.5 and left > 90.0:
 			if walk < 9.0:
 				return {}  # the train is coming
 			at = world.planet.ground_point(station)

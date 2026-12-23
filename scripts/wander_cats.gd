@@ -20,6 +20,7 @@ const Planet := preload("res://scripts/planet.gd")
 const WalkingCat := preload("res://scripts/walking_cat.gd")
 const Cast := preload("res://scripts/cat_cast.gd")
 const Clone := preload("res://scripts/clone.gd")
+const Stroking := preload("res://scripts/stroking.gd")
 
 ## What a cat can say. One is picked at random, never the same twice running.
 const WORDS := ["Miau!", "Mau!", "Mrrau!", "Miu?"]
@@ -180,7 +181,7 @@ func _ready() -> void:
 	# its town (see world.gd): east, and toward the railway station. Homes must
 	# be at least 6 m from a station. What each looks like is in cat_cast.gd.
 	# Day town: on the plaza, on the path to the pond, by the rocket, toward the station.
-	var day_homes := [Vector2(1.2, 2.2), Vector2(6.6, 3.4), Vector2(-10.2, 6.8), Vector2(-3.5, 8.5)]
+	var day_homes := [Vector2(1.6, 3.6), Vector2(11.0, 8.6), Vector2(-9.6, 6.0), Vector2(-4.0, 11.0)]
 	for i in day_homes.size():
 		_add_cat(false, day_homes[i], Cast.BY_DAY[i])
 	# Night town: by the campfire, near the kiosk, on the way to the station.
@@ -254,9 +255,9 @@ func reach_distance(from: Vector3) -> float:
 	return nearest + OTHERS_FIRST if _listener != null else INF
 
 
-## With the magic banana in her hand, □ feeds the cat; otherwise it is a chat.
+## With the magic banana in her hand, □ feeds the cat; otherwise she strokes it.
 func prompt() -> String:
-	return "[E]  Syötä" if Game.bar_selected() == "banana" else "[E]  Juttele"
+	return "[E]  Syötä" if Game.bar_selected() == "banana" else "[E]  Silitä"
 
 
 ## E was pressed next to a cat.
@@ -271,7 +272,26 @@ func interact(_who: Node) -> void:
 		Game.save_game()
 		Game.toast.emit("Kissa söi taikabanaanin. Nyt kissoja on monta!")
 	else:
-		talk_to(_listener)
+		_stroke(_listener)
+
+
+# ---- kissat: she strokes one (stroking.gd). It comes to her, and afterwards goes on from there.
+
+var _stroked: Stroller
+
+
+func _stroke(s: Stroller) -> void:
+	_stroked = s
+	s.cat.hush()
+	s.cat.sitting = false
+	s.speed = 0.0
+	s.stepping_back = 0.0
+	Stroking.start(_player, s.cat, func() -> void:
+		_stroked = null
+		s.place = s.cat.global_position.normalized()
+		s.facing = _flat(-s.cat.global_basis.z, s.place)
+		s.greet_rest = GREET_REST
+		_sit(s, _rng.randf_range(4.0, 8.0)))
 
 
 ## Makes a cat stop, turn to her and say something. Only one bubble is ever
@@ -311,6 +331,8 @@ func _physics_process(delta: float) -> void:
 	var girl := _player.global_position
 	for i in cats.size():
 		var s := cats[i]
+		if s == _stroked:
+			continue
 		var spin := _think(s, i, delta, girl)
 		s.cat.pace = maxf(s.speed, s.stepping_back)
 		s.cat.spin = spin
@@ -400,7 +422,7 @@ func _stroll(s: Stroller, index: int, delta: float) -> float:
 	if s.speed <= 0.0:
 		return spin
 
-	var next := (s.place + s.facing * (s.speed * delta / Planet.RADIUS)).normalized()
+	var next := (s.place + s.facing * (s.speed * delta / _planet.ground_radius)).normalized()
 	var blocked := not _may_step(s, next)
 	# Feeling ahead with the whiskers every tick would be a waste: every fourth
 	# is plenty. They feel along the way to the goal, and no further than the goal.
@@ -474,7 +496,7 @@ func _make_room(s: Stroller, girl_place: Vector3, gap: float, delta: float) -> v
 	var away := -s.facing
 	if _metres(s.place, girl_place) > 0.05:
 		away = -_toward(s.place, girl_place)
-	var step := s.stepping_back * delta / Planet.RADIUS
+	var step := s.stepping_back * delta / _planet.ground_radius
 	for choice in [0.0, s.swerve, 1.0, -1.0]:
 		var swerve: float = choice
 		var next := (s.place + away.rotated(s.place, swerve) * step).normalized()
@@ -682,7 +704,7 @@ func _good_home(spot: Vector3) -> bool:
 
 ## Metres between two places that are close together.
 func _metres(a: Vector3, b: Vector3) -> float:
-	return (a - b).length() * Planet.RADIUS
+	return (a - b).length() * _planet.ground_radius
 
 
 ## The arrow `arrow` laid flat on the ground at the place `up`, with length 1.
@@ -706,10 +728,10 @@ func _upright(up: Vector3) -> Basis:
 ## The place `metres` away from `centre`, in the compass direction `bearing` (radians).
 func _spot_near(centre: Vector3, metres: float, bearing: float) -> Vector3:
 	var along := _flat(Vector3.RIGHT if absf(centre.x) < 0.9 else Vector3.UP, centre).rotated(centre, bearing)
-	var angle := metres / Planet.RADIUS
+	var angle := metres / _planet.ground_radius
 	return (centre * cos(angle) + along * sin(angle)).normalized()
 
 
 ## The place `metres` in front of a cat's nose.
 func _spot_ahead(s: Stroller, metres: float) -> Vector3:
-	return (s.place + s.facing * (metres / Planet.RADIUS)).normalized()
+	return (s.place + s.facing * (metres / _planet.ground_radius)).normalized()

@@ -8,10 +8,14 @@ uniform float planet_radius = 40.0;
 
 // Round pools (the fishing pond is the first): where, how wide, how deep.
 uniform int pool_count = 0;
-uniform vec3 pool_dir[10];
-uniform float pool_radius[10];
-uniform float pool_bank[10];
-uniform float pool_depth[10];
+uniform vec3 pool_dir[12];
+uniform float pool_radius[12];
+uniform float pool_bank[12];
+uniform float pool_depth[12];
+
+// Dry land in the middle of a lake: where (xyz), and how far its shore is from its middle (w).
+uniform int islet_count = 0;
+uniform vec4 islets[4];
 
 // A planet that is all sea but for one round island (radius 0 means no sea).
 uniform vec3 island_dir = vec3(0.0, 1.0, 0.0);
@@ -21,9 +25,9 @@ uniform float sea_depth = 2.6;
 
 // The river: straight pieces from a to b; n is the arrow at right angles to both.
 uniform int river_count = 0;
-uniform vec3 river_a[24];
-uniform vec3 river_b[24];
-uniform vec3 river_n[24];
+uniform vec3 river_a[28];
+uniform vec3 river_b[28];
+uniform vec3 river_n[28];
 uniform float river_half_width = 2.8;
 uniform float river_bank = 2.0;
 uniform float river_depth = 1.1;
@@ -80,6 +84,9 @@ float scoop(vec3 d) {
 	if (river_count > 0) {
 		float s = 1.0 - smoothstep(river_half_width - river_bank, river_half_width, river_distance(d));
 		deepest = max(deepest, river_depth * s);
+	}
+	for (int i = 0; i < islet_count; i++) {
+		deepest *= smoothstep(islets[i].w, islets[i].w + 2.2, length(d - islets[i].xyz) * planet_radius);
 	}
 	return deepest;
 }

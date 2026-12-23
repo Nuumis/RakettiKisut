@@ -28,6 +28,11 @@ const JETTY_GAP := 26.0
 
 var world
 
+## (kalastus) Where somebody is fishing (a direction, or zero): waves lie down before they get there.
+var calm := Vector3.ZERO
+var _calm := Vector3.UP
+var _calmed := 0.0
+
 var _waves: Array[Dictionary] = []  # {bearing, away, size, high, node, dir, frame}
 
 
@@ -57,6 +62,9 @@ func _begin(wave: Dictionary, number: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if calm != Vector3.ZERO:
+		_calm = calm
+	_calmed = move_toward(_calmed, 1.0 if calm != Vector3.ZERO else 0.0, delta * 0.7)
 	for wave in _waves:
 		wave["away"] -= SPEED * delta
 		if wave["away"] < NEAR:
@@ -64,6 +72,8 @@ func _physics_process(delta: float) -> void:
 		var away: float = wave["away"]
 		var grown := smoothstep(FAR, FAR - 12.0, away) * smoothstep(NEAR, NEAR + 8.0, away) * float(wave["size"])
 		var dir: Vector3 = world.at_sea(wave["bearing"], away)
+		if _calmed > 0.0:
+			grown *= 1.0 - _calmed * (1.0 - smoothstep(11.0, 19.0, _calm.angle_to(dir) * Planet.WATER_LEVEL))
 		var frame: Basis = world.planet.upright_basis(dir, world.planet.island_dir)
 		wave["high"] = HIGH * grown
 		wave["dir"] = dir

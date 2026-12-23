@@ -1,12 +1,13 @@
 extends TextureRect
-## A little picture of her as she is in one save: the real girl, with the clothes,
-## the rod and the things she has there (Game.slot_look()). On the start screen
-## each save has one.
+## A little picture of the hero as in one save: the real child, with the clothes,
+## the rod and the things there (Game.slot_look()). On the start screen each save
+## has one.
 ##
 ## Most of the time it is only a picture, drawn once. While its card is marked
 ## it is alive: she breathes, turns a little and is glad (see live()).
 
 const Girl := preload("res://scripts/girl.gd")
+const Look := preload("res://scripts/look.gd")
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
@@ -28,6 +29,9 @@ const AWAY := 3.4
 const ROOM := Vector2(0.84, 1.42)
 ## With antlers she needs more.
 const ANTLERS := 1.68
+## (area vaatteet) And with these: the highest of what is on decides.
+const TALL := {"antlers": ANTLERS, "wizard": 1.80, "cone": 1.78, "chef": 1.56, "pirate": 1.52, "cowboy": 1.50, "unicorn": 1.62, "boppers": 1.66, "star_boppers": 1.68, "party": 1.64, "knight": 1.60, "space": 1.62,
+	"hood_rabbit": 1.74, "rabbit": 1.74, "balloon": 1.84, "star_balloon": 1.84}
 
 var girl: Girl
 ## Which way she stands in this picture (see TURNED).
@@ -39,7 +43,8 @@ var _alive := false
 var _time := 0.0
 
 
-## `look` is what Game.slot_look() says.
+## `look` is what Game.slot_look() says: {"look": who it is (look.gd; without it the child who plays now), "wearing",
+## "rod", "held"}.
 func _init(look: Dictionary) -> void:
 	_look = look
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -85,6 +90,8 @@ func _ready() -> void:
 
 	girl = Girl.new()
 	girl.only_rod = _look["rod"]
+	if _look.has("look"):
+		girl.look = Look.of(_look["look"])
 	girl.on_floor = true
 	girl.rotation_degrees.y = TURNED
 	_view.add_child(girl)
@@ -101,8 +108,14 @@ func _ready() -> void:
 func _fit() -> void:
 	if size.x < 1.0 or size.y < 1.0:
 		return
-	var tall := ANTLERS if _look["wearing"].get("head", "") == "antlers" else ROOM.y
-	var high := maxf(tall, ROOM.x * size.y / size.x)
+	var tall := ROOM.y
+	var wide := ROOM.x
+	for part: String in _look["wearing"]:
+		var style: String = Game.Items.ITEMS.get(_look["wearing"][part], {}).get("style", "")
+		tall = maxf(tall, TALL.get(style, 0.0))
+		if style in ["pirate", "cowboy", "wizard", "angel_wings", "flippers"] and part in ["head", "pack"]:
+			wide = 0.98
+	var high := maxf(tall, wide * size.y / size.x)
 	_camera.position.y = 0.76 + (tall - ROOM.y) * 0.5
 	_camera.fov = rad_to_deg(2.0 * atan(high * 0.5 / AWAY))
 	(material as ShaderMaterial).set_shader_parameter(&"size", size)

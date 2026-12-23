@@ -5,10 +5,13 @@ The shapes are drawn by scripts/icon.gd. This starts the game's own program to
 save each of them large and flat (ui/bake.tscn), and then paints them as in a
 picture book: uneven ink lines, and watercolour that gathers at the edges.
 
-After adding or changing a picture in icon.gd, run this again. Until then a new
-picture is drawn flat, which works but looks plainer.
+After adding or changing a picture in icon.gd, or the model of a thing that has a photo
+(ui/photo.gd), run this again. Until then a new picture is drawn flat, or not at all.
 
 Needs numpy and Pillow:  python ui/make_ui.py PATH-TO-GODOT
+To look at a few of them:  python ui/make_ui.py PATH-TO-GODOT --only=fish,bow --sheet=OUT.png
+(that one only paints them on OUT.png and changes nothing in the game; add --photo=35,-15 to
+see photos of models that are drawn by hand now)
 """
 import os
 import subprocess
@@ -20,8 +23,8 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CELL = 192        # how big each picture is in icons.png
-COLUMNS = 12
+CELL = 144        # how big each picture is in icons.png
+COLUMNS = 28       # (a phone may not take a picture over 4096 dots wide or high)
 INK = np.array([0x43, 0x29, 0x1f], np.float32) / 255
 
 
@@ -68,6 +71,42 @@ def shifted(picture, dx, dy):
             + picture[i + 1, j] * f * (1 - g) + picture[i + 1, j + 1] * f * g)
 
 
+def spread(mask, radius):
+    """Makes what is in a mask wider by `radius` dots on every side."""
+    grown = Image.fromarray(((mask > 0.5) * 255).astype(np.uint8))
+    while radius > 0:
+        step = min(radius, 3)
+        grown = grown.filter(ImageFilter.MaxFilter(step * 2 + 1))
+        radius -= step
+    # (squares become round again)
+    return np.asarray(grown.filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255
+
+
+def ink_of_photo(path, alpha):
+    """Where the ink lines go in a photo of a model: round it, where one part is in front
+    of another, where another colour begins and along sharp folds."""
+    facing = np.asarray(Image.open(path[:-4] + ".facing.png").convert("RGB"), np.float32) / 255 * 2 - 1
+    depth = np.asarray(Image.open(path[:-4] + ".depth.png").convert("RGB"), np.float32) / 255
+    inside = alpha > 0.5
+    edge, fold = np.zeros(alpha.shape, bool), np.zeros(alpha.shape, bool)
+    for dy, dx in ((0, 2), (2, 0), (2, 2), (2, -2)):
+        both = inside & np.roll(inside, (-dy, -dx), (0, 1))
+        far = np.abs(depth[..., 0] - np.roll(depth[..., 0], (-dy, -dx), (0, 1)))
+        other = np.abs(depth[..., 1:] - np.roll(depth[..., 1:], (-dy, -dx), (0, 1))).max(2)
+        way = (facing * np.roll(facing, (-dy, -dx), (0, 1))).sum(2)
+        edge |= both & ((far > 0.055) | (other > 0.04))
+        fold |= both & (way < 0.45)
+    fold &= ~(spread(edge, 9) > 0.3)
+    # Where there is much to draw in a small space the lines are thinner, and the least of them are left out.
+    rim = ~inside & (spread(inside, 3) > 0.3)
+    crowd = soft(np.maximum(spread(edge | rim, 2), spread(fold, 1)), 17)
+    crowd = np.clip((crowd - 0.2) / 0.22, 0, 1)
+    wide = np.maximum(np.maximum(spread(~inside, 8), spread(edge, 5)), spread(fold, 3))
+    fine = np.maximum(spread(~inside, 3), spread(edge, 1) * 0.8)
+    out = wide * (1 - crowd) + fine * crowd
+    return np.clip(out * 1.15, 0, 1) * (alpha > 0.02)
+
+
 def paint(job):
     path, seed = job
     flat = np.asarray(Image.open(path).convert("RGBA"), np.float32) / 255
@@ -75,7 +114,12 @@ def paint(job):
     assert flat.shape[0] == 576, flat.shape
     h, w = flat.shape[:2]
     alpha, color = flat[..., 3], flat[..., :3]
-    ink = np.clip(1 - np.abs(color - INK).max(2) * 18, 0, 1) * (alpha > 0.5)
+    if os.path.exists(path[:-4] + ".depth.png"):
+        ink = ink_of_photo(path, alpha)
+        alpha = np.clip(alpha + (spread(alpha, 7) > 0.5), 0, 1)
+        ink = np.maximum(ink, alpha * (flat[..., 3] < 0.5))
+    else:
+        ink = np.clip(1 - np.abs(color - INK).max(2) * 18, 0, 1) * (alpha > 0.5)
     # The colours without the lines: each spreads under the line beside it.
     bare = (alpha > 0.95) * (soft(ink, 1.5) < 0.06)
     under, weight = np.zeros_like(color), np.zeros((h, w), np.float32)
@@ -128,18 +172,29 @@ def paper():
 
 
 def main():
-    paper()
-    if len(sys.argv) < 2:
+    flags = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
+    words = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "sheet" not in flags:
+        paper()
+    if not words:
         return
     with tempfile.TemporaryDirectory() as flat:
-        if len(sys.argv) > 2:
-            flat = sys.argv[2]  # (already saved there)
+        if len(words) > 1:
+            flat = words[1]  # (already saved there)
         else:
-            subprocess.run([sys.argv[1], "--path", os.path.dirname(HERE), "--position", "4000,3000", "res://ui/bake.tscn", "--", "--nosave",
-                            "--bake=" + flat.replace("\\", "/")], timeout=170, check=False)
-        names = sorted(n[:-4] for n in os.listdir(flat) if n.endswith(".png"))
-        with Pool(8) as pool:
+            subprocess.run([words[0], "--path", os.path.dirname(HERE), "--audio-driver", "Dummy", "--position", "4000,3000", "res://ui/bake.tscn", "--", "--nosave",
+                            "--bake=" + flat.replace("\\", "/")] + ["--%s=%s" % (f, flags[f]) for f in ("only", "photo") if f in flags], timeout=600, check=False)
+        names = sorted(n[:-4] for n in os.listdir(flat) if n.endswith(".png") and not n.endswith((".facing.png", ".depth.png")))
+        with Pool(min(8, len(names))) as pool:
             pictures = pool.map(paint, [(os.path.join(flat, n + ".png"), 10 + i * 7) for i, n in enumerate(names)])
+    if "sheet" in flags:
+        across = min(8, len(names))
+        page = Image.new("RGBA", (across * CELL, (len(names) + across - 1) // across * CELL), (248, 241, 203, 255))
+        for i, picture in enumerate(pictures):
+            page.alpha_composite(Image.fromarray(picture), (i % across * CELL, i // across * CELL))
+        page.save(flags["sheet"])
+        print(len(names), "pictures on", flags["sheet"])
+        return
     rows = (len(names) + COLUMNS - 1) // COLUMNS
     sheet = np.zeros((rows * CELL, COLUMNS * CELL, 4), np.uint8)
     for i, picture in enumerate(pictures):

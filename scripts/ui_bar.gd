@@ -83,8 +83,8 @@ func taken() -> Rect2:
 ## What △ does with the chosen thing.
 static func verb(id: String) -> String:
 	var item: Dictionary = Items.ITEMS[id]
-	if not item.get("tool", false):
-		return "syö"
+	if not item.get("tool", false) and not item.get("gadget", false):
+		return "juo" if item.get("drink", false) else "syö"
 	if item.has("wear"):
 		return "pois selästä" if Game.is_wearing(id) else "selkään"
 	return item.get("verb", "kutsu") if item.get("gadget", false) else "ammu"
@@ -143,6 +143,8 @@ func _words(id: String) -> void:
 	if does == "ammu":
 		line += ["ps_l2", "tähtää"]
 	line += ["ps_triangle", does]
+	if Items.ITEMS[id].get("treat", false) and Game.treats().size() > 1:
+		line += ["ps_up", "muut"]
 	var x := 16.0
 	for k in line.size():
 		x += 34.0 if k % 2 == 1 else _wide(line[k], k) + 14.0

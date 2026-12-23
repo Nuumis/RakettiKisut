@@ -13,6 +13,7 @@ const Jetpack := preload("res://scripts/jetpack.gd")
 const Wings := preload("res://scripts/wings.gd")
 const Puffs := preload("res://scripts/puffs.gd")
 const Moves := preload("res://scripts/moves.gd")
+const Eating := preload("res://scripts/eating.gd")
 
 ## How many copies of her (or of a cat) a magic banana makes.
 const COPIES := 3
@@ -154,6 +155,8 @@ var _since_step := 0.0
 var _home := Transform3D.IDENTITY
 var _under := 0.0           # how long she has been stuck under the ground
 var _lift := 2.5            # how high above the ground she is put then
+var _costume := "-"          # (area vaatteet) which costume is on, "-" before anybody has looked
+var _costume_news := false   # and whether it has only just been put on
 var _may_walk_off := false
 
 
@@ -459,7 +462,7 @@ func _physics_process(delta: float) -> void:
 		# and never while a hooked fish is on its way in.
 		if wish == Vector3.ZERO:
 			_may_walk_off = true
-		elif _may_walk_off and fishing.state != Fishing.State.REEL:
+		elif _may_walk_off and fishing.lets_go(wish, delta):
 			fishing.stop()
 		if fishing.is_active():
 			wish = Vector3.ZERO
@@ -896,6 +899,8 @@ func _use_things(blocked: bool) -> void:
 			if not blocked:
 				tool.steer()
 			return
+	if _costume_news and not Game.ui_open and girl.delight():
+		_costume_news = false
 	if not Game.ui_open and Input.is_action_just_pressed("bar_prev"):
 		Game.bar_step(-1)
 		Sfx.play("blip", -10.0)
@@ -943,7 +948,13 @@ func _use_item(id: String) -> void:
 		Sfx.play("nope")
 		Game.toast.emit("Syö taikabanaani ulkona!")
 		return
+	var eats: bool = item.get("use", "") == "treat"
 	var kind := Game.consume(id)
+	if kind != "" and eats:
+		Eating.start(self, id)
+		if item.has("used"):
+			Game.toast.emit(item["used"])
+		return
 	match kind:
 		"":
 			return
@@ -978,7 +989,13 @@ func _make_copies() -> void:
 
 
 func _refresh_outfit() -> void:
+	if girl.look != Game.look():
+		girl.set_look(Game.look())
 	girl.set_outfit(Game.wearing)
+	# (area vaatteet) A costume has just become whole: she is glad about it as soon as she stands and can be seen.
+	var costume := Girl.Sets.whole(Game.wearing)
+	_costume_news = costume != "" and (_costume_news or (_costume != "-" and _costume != costume))
+	_costume = costume
 	girl.set_rod(Game.best_rod() != "")
 	# Whatever is chosen in the action bar is in her hand (not the jetpack: that goes on her back).
 	var chosen := Game.bar_selected()

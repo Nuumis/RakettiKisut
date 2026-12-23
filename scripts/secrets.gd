@@ -130,7 +130,7 @@ func _hiding_place(rng: RandomNumberGenerator) -> Vector3:
 			continue
 		var alone := true
 		for other in _hidden:
-			if planet.arc(spot, (other["node"] as Node3D).global_position.normalized()) < 22.0:
+			if planet.arc(spot, (other["node"] as Node3D).position.normalized()) < 22.0:
 				alone = false
 		if alone:
 			return spot
@@ -206,6 +206,9 @@ func _act(thing: Dictionary) -> void:
 	var lid := node.find_child("Lid", true, false) as Node3D
 	var arm := node.find_child("Wave", true, false) as Node3D
 	var surprise := node.find_child("Surprise", true, false) as Node3D
+	var animal := node.find_child("Animal", true, false) as Critter  # (area elaimet2: a live one, glad in its own way)
+	if animal != null:
+		animal.wiggle()
 	var t := create_tween()
 	if lid != null:
 		var open: Vector3 = lid.get_meta("open")
@@ -431,11 +434,15 @@ func _model(id: String) -> Node3D:
 			var frog := Critter.new()
 			frog.species = "frog"
 			frog.scale = Vector3.ONE * 1.5
+			frog.name = "Animal"
+			# (area elaimet2: the crown sits between and behind its eyes, and goes where its head goes)
+			frog.ready.connect(func() -> void:
+				var crown := Build.pivot(frog.own.worn("body"), Vector3(0.0, 0.152, -0.022), Vector3(-8.0, 0.0, 6.0))
+				for k in 5:
+					var a := k * TAU / 5.0
+					Build.cylinder(crown, 0.0, 0.0125, 0.044, gold, Vector3(cos(a) * 0.031, 0.038, sin(a) * 0.031), Vector3.ZERO, 4)
+				Build.cylinder(crown, 0.0385, 0.035, 0.024, gold, Vector3(0.0, 0.010, 0.0), Vector3.ZERO, 10), CONNECT_ONE_SHOT)
 			m.add_child(frog)
-			for k in 5:
-				var a := k * TAU / 5.0
-				Build.cylinder(m, 0.0, 0.02, 0.07, gold, Vector3(cos(a) * 0.05, 0.29, 0.01 + sin(a) * 0.05), Vector3.ZERO, 4)
-			Build.cylinder(m, 0.06, 0.055, 0.035, gold, Vector3(0.0, 0.25, 0.01), Vector3.ZERO, 10)
 		"snail_post":
 			Build.cylinder(m, 0.03, 0.035, 0.5, wood, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, 7)
 			Build.box(m, Vector3(0.24, 0.16, 0.34), red, Vector3(0.0, 0.52, 0.0))
@@ -526,17 +533,12 @@ func _model(id: String) -> Node3D:
 		"parrot":
 			Build.cylinder(m, 0.035, 0.045, 0.62, wood, Vector3(0.0, 0.28, 0.0), Vector3.ZERO, 7)
 			Build.box(m, Vector3(0.36, 0.04, 0.04), wood, Vector3(0.0, 0.58, 0.0))
-			Build.sphere(m, 0.1, red, Vector3(0.0, 0.72, 0.0), Vector3(0.85, 1.25, 0.9), 10)
-			Build.sphere(m, 0.075, red, Vector3(0.0, 0.88, -0.02), Vector3.ONE, 10)
-			Build.box(m, Vector3(0.07, 0.24, 0.02), Mat.pair(Pal.DENIM), Vector3(0.0, 0.52, 0.08), Vector3(14.0, 0.0, 0.0))
-			Build.cylinder(m, 0.0, 0.034, 0.08, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.86, -0.1), Vector3(-110.0, 0.0, 0.0), 6)
-			for side: float in [-1.0, 1.0]:
-				Build.sphere(m, 0.028, white, Vector3(0.052 * side, 0.9, -0.05), Vector3.ONE, 6)
-				Build.sphere(m, 0.014, eye, Vector3(0.07 * side, 0.9, -0.066), Vector3.ONE, 5)
-			Build.sphere(m, 0.07, Mat.pair(Pal.LEAF), Vector3(-0.085, 0.72, 0.02), Vector3(0.4, 1.3, 0.9), 7)
-			var wing := Build.pivot(m, Vector3(0.08, 0.78, 0.02))
-			wing.name = "Wave"
-			Build.sphere(wing, 0.07, Mat.pair(Pal.LEAF), Vector3(0.015, -0.06, 0.0), Vector3(0.4, 1.3, 0.9), 7)
+			var bird := Critter.new()  # (area elaimet2)
+			bird.species = "parrot"
+			bird.name = "Animal"
+			bird.position = Vector3(0.0, 0.598, 0.0)
+			bird.ready.connect(func() -> void: bird.own.perched = true, CONNECT_ONE_SHOT)
+			m.add_child(bird)
 		"anchor":
 			var iron := Mat.pair(Pal.GREY)
 			Build.box(m, Vector3(0.08, 0.8, 0.07), iron, Vector3(0.0, 0.42, 0.0), Vector3(0.0, 0.0, 12.0))
@@ -576,10 +578,11 @@ func _model(id: String) -> Node3D:
 			Build.sphere(hat, 0.185, Mat.pair(Pal.SAND), Vector3(0.0, 0.0, -0.26), Vector3(1.0, 0.95, 1.0), 14)
 			Build.cylinder(hat, 0.186, 0.189, 0.045, dark, Vector3(0.0, 0.035, -0.26), Vector3.ZERO, 14)
 			var frog := _surprise(m, Vector3.ZERO)
-			Build.sphere(frog, 0.09, Mat.pair(Pal.GRASS), Vector3(0.0, 0.05, 0.0), Vector3(1.1, 0.8, 1.1), 10)
-			for side: float in [-1.0, 1.0]:
-				Build.sphere(frog, 0.032, Mat.pair(Pal.GRASS), Vector3(0.045 * side, 0.12, -0.04), Vector3.ONE, 7)
-				Build.sphere(frog, 0.014, eye, Vector3(0.047 * side, 0.127, -0.066), Vector3.ONE, 5)
+			var small := Critter.new()  # (area elaimet2)
+			small.species = "frog"
+			small.name = "Animal"
+			small.scale = Vector3.ONE * 0.78
+			frog.add_child(small)
 		"carved_cat":
 			var stone := Mat.cel(Color("8f9a88"), Color("667262"))
 			Build.box(m, Vector3(0.42, 0.16, 0.42), stone, Vector3(0.0, 0.05, 0.0))

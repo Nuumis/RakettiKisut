@@ -1,5 +1,5 @@
 extends SubViewport
-## The moving picture behind the start screen: the girl walks on and on round a
+## The moving picture behind the start screen: the child who played last walks on and on round a
 ## tiny planet at sunset, past houses and trees, and her rocket flies by her
 ## side with a trail of magic dust.
 ##
@@ -11,6 +11,7 @@ const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Decor := preload("res://scripts/decor.gd")
 const Girl := preload("res://scripts/girl.gd")
+const Look := preload("res://scripts/look.gd")
 const RocketModel := preload("res://scripts/rocket_model.gd")
 const MagicDust := preload("res://scripts/magic_dust.gd")
 const House := preload("res://scripts/house.gd")
@@ -98,7 +99,9 @@ func _ready() -> void:
 	_build_sky()
 	_build_planet()
 	_girl = Girl.new()
+	_girl.look = Look.of(Game.newest_look().get("look"))
 	add_child(_girl)
+	_girl.set_outfit(Game.newest_look().get("wearing", {}))
 	var up := Vector3.UP.rotated(Vector3.BACK, -GIRL_AT / RADIUS)
 	_girl.position = up * (RADIUS + 0.02)
 	_girl.basis = Basis(Vector3.BACK, -GIRL_AT / RADIUS) * Basis(Vector3.UP, deg_to_rad(-90.0 - GIRL_TURNED)) * Basis.from_scale(Vector3.ONE * GIRL_SIZE)

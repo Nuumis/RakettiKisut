@@ -23,7 +23,8 @@ const MARGIN := 0.06
 
 ## The pictures that are not of things in items.gd.
 const EXTRA := ["coin", "mystery", "no_lure", "ps_square", "ps_cross", "ps_circle", "ps_triangle", "ps_l1", "ps_r1", "ps_stick_l", "ps_stick_r", "ps_up", "ps_l2", "ps_r2", "ps_options",
-		"paw", "book", "looks", "keys", "friend", "go_friend", "swap_pads", "screen", "secret", "tasks", "music", "ready", "take", "hanger"]
+		"paw", "book", "looks", "keys", "friend", "go_friend", "swap_pads", "screen", "secret", "tasks", "music", "ready", "take", "hanger",
+		"maker_kind", "maker_hair", "maker_face", "maker_ears", "maker_own", "dice"]  # (area sankari: this row, for ui_maker.gd)
 
 ## What each kind of fish looks like: half of its length, half of its height, its
 ## tail, the fin on its back and the marks on its side.
@@ -313,6 +314,68 @@ func _draw() -> void:
 				draw_line(c + Vector2(x * 1.1, -0.06) * s, c + Vector2(x * 0.95, 0.33) * s, Pal.RED[1], s * 0.045)
 			_shape(s, c, [Vector2(-0.09, -0.4), Vector2(0.09, -0.4), Vector2(0.09, -0.3), Vector2(-0.09, -0.3)], Pal.ROSE[0])
 			_shape(s, c, [Vector2(-0.33, -0.3), Vector2(0.33, -0.3), Vector2(0.33, -0.18), Vector2(-0.33, -0.18)], Pal.ROSE[0])
+		# (area sankari) The pages where the hero is made: who, the hair, the face, the ears and the tail, the clothes; and the dice.
+		"maker_kind":
+			for who in 2:
+				var at := Vector2(0.18, 0.02) if who == 0 else Vector2(-0.17, 0.02)
+				var hair: Color = Pal.WOOD[0] if who == 0 else Pal.DARK[0]
+				if who == 1:
+					for side: float in [-1.0, 1.0]:
+						_shape(s, c, _egg(at + Vector2(0.235 * side, 0.13), 0.075, 0.13), hair)
+				for side: float in [-1.0, 1.0]:
+					_shape(s, c, [at + Vector2(0.06 * side, -0.2), at + Vector2(0.2 * side, -0.37), at + Vector2(0.23 * side, -0.06)], hair)
+				_shape(s, c, _egg(at, 0.235, 0.245), hair)
+				_flat(s, c, _egg(at + Vector2(0.0, 0.06), 0.18, 0.165), Pal.SKIN[0])
+				if who == 0:
+					_flat(s, c, [at + Vector2(-0.19, -0.02), at + Vector2(-0.12, -0.12), at + Vector2(0.14, -0.13), at + Vector2(0.19, 0.0), at + Vector2(0.11, -0.05), at + Vector2(0.03, -0.01), at + Vector2(-0.05, -0.055), at + Vector2(-0.12, 0.0)], hair)
+				for side: float in [-1.0, 1.0]:
+					draw_circle(c + (at + Vector2(0.08 * side, 0.06)) * s, s * 0.027, Pal.COFFEE)
+				draw_arc(c + (at + Vector2(0.0, 0.11)) * s, s * 0.045, 0.2, PI - 0.2, 8, Pal.COFFEE, s * 0.025)
+		"maker_hair":
+			# A comb and a curl.
+			var teeth := [Vector2(-0.42, -0.30), Vector2(0.40, -0.30), Vector2(0.42, -0.08)]
+			for k in 6:
+				var x := 0.38 - k * 0.135
+				teeth.append_array([Vector2(x, -0.06), Vector2(x - 0.018, 0.17), Vector2(x - 0.066, 0.17), Vector2(x - 0.084, -0.06)])
+			teeth.append(Vector2(-0.42, -0.08))
+			_shape(s, c, teeth, Pal.SCARLET)
+			draw_line(c + Vector2(-0.33, -0.21) * s, c + Vector2(0.31, -0.21) * s, Pal.ROSE[0], s * 0.045)
+			draw_arc(c + Vector2(0.02, 0.30) * s, s * 0.12, -0.4, PI + 0.6, 16, Pal.COFFEE, s * 0.13)
+			draw_arc(c + Vector2(0.02, 0.30) * s, s * 0.12, -0.4, PI + 0.6, 16, Pal.WOOD[0], s * 0.065)
+		"maker_face":
+			_shape(s, c, _egg(Vector2(0.0, 0.0), 0.40, 0.38), Pal.SKIN[0])
+			for side: float in [-1.0, 1.0]:
+				_flat(s, c, _egg(Vector2(0.16 * side, -0.03), 0.072, 0.105), Pal.COFFEE)
+				draw_circle(c + Vector2(0.16 * side + 0.025, -0.075) * s, s * 0.026, Pal.WHITE[0])
+				_flat(s, c, _egg(Vector2(0.26 * side, 0.12), 0.075, 0.048), Pal.PINK[0])
+			draw_arc(c + Vector2(0.0, 0.09) * s, s * 0.10, 0.25, PI - 0.25, 12, Pal.COFFEE, s * 0.045)
+		"maker_ears":
+			# A pair of ears, and a tail behind them.
+			var tail := PackedVector2Array()
+			for k in 15:
+				var t := k / 14.0
+				tail.append(c + Vector2(0.10 + 0.30 * sin(t * PI * 0.95), 0.42 - 0.62 * t + 0.10 * sin(t * TAU)) * s)
+			draw_polyline(tail, Pal.COFFEE, s * 0.17)
+			draw_polyline(tail, Pal.GINGER[0], s * 0.09)
+			for side: float in [-1.0, 1.0]:
+				_shape(s, c, [Vector2(-0.14 + 0.06 * side, 0.10), Vector2(-0.14 + 0.25 * side, -0.38), Vector2(-0.14 + 0.29 * side, 0.12)], Pal.GINGER[0])
+				_flat(s, c, [Vector2(-0.14 + 0.12 * side, 0.02), Vector2(-0.14 + 0.225 * side, -0.24), Vector2(-0.14 + 0.24 * side, 0.04)], Pal.PINK[0])
+			_shape(s, c, _egg(Vector2(-0.14, 0.22), 0.29, 0.19), Pal.GINGER[0])
+		"maker_own":
+			_shape(s, c, [Vector2(-0.16, -0.36), Vector2(0.0, -0.27), Vector2(0.16, -0.36), Vector2(0.44, -0.16), Vector2(0.32, 0.04), Vector2(0.22, -0.02), Vector2(0.24, 0.38), Vector2(-0.24, 0.38),
+					Vector2(-0.22, -0.02), Vector2(-0.32, 0.04), Vector2(-0.44, -0.16)], Pal.WHITE[0])
+			for y: float in [-0.03, 0.12, 0.27]:
+				draw_line(c + Vector2(-0.215, y) * s, c + Vector2(0.215, y) * s, Pal.SCARLET, s * 0.07)
+		"dice":
+			# One dice with a cat's paws on it.
+			_shape(s, c, [Vector2(0.0, -0.43), Vector2(0.38, -0.23), Vector2(0.38, 0.21), Vector2(0.0, 0.43), Vector2(-0.38, 0.21), Vector2(-0.38, -0.23)], Pal.WHITE[0])
+			_flat(s, c, [Vector2(0.0, -0.02), Vector2(0.36, -0.21), Vector2(0.36, 0.20), Vector2(0.0, 0.41)], Pal.CREAM[1])
+			_flat(s, c, [Vector2(0.0, -0.02), Vector2(-0.36, -0.21), Vector2(-0.36, 0.20), Vector2(0.0, 0.41)], Pal.CREAM[0])
+			for line: Array in [[Vector2(0.0, -0.02), Vector2(0.0, 0.42)], [Vector2(0.0, -0.02), Vector2(0.37, -0.22)], [Vector2(0.0, -0.02), Vector2(-0.37, -0.22)]]:
+				draw_line(c + line[0] * s, c + line[1] * s, Pal.COFFEE, s * 0.035)
+			_paw(c + Vector2(0.0, -0.215) * s, s * 0.24, Pal.SCARLET)
+			_paw(c + Vector2(-0.185, 0.10) * s, s * 0.27, Pal.SCARLET)
+			_paw(c + Vector2(0.185, 0.10) * s, s * 0.27, Pal.SCARLET)
 		"hanger":
 			# An empty hanger of the coat rack.
 			draw_arc(c + Vector2(0.0, -0.3) * s, s * 0.09, PI, TAU + 1.2, 14, Pal.COFFEE, s * 0.05)

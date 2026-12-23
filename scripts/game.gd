@@ -6,9 +6,11 @@ signal changed                       # coins, belongings or clothes changed
 signal toast(text: String)           # show a short message at the top of the screen
 signal prompt_changed(text: String)  # the "press E" line changed
 signal shop_requested(kind: String)  # open a shop window
+signal page_requested(file: String, info: Dictionary)  # open a window that has a script of its own (open_page() in hud.gd)
 signal effects_changed               # a soda or lollipop started or wore off
 
 const Items := preload("res://scripts/items.gd")
+const Look := preload("res://scripts/look.gd")
 const START_COINS := 10
 const SAVE_VERSION := 1
 ## Every fishing rod, the best one first.
@@ -90,12 +92,14 @@ func _ready() -> void:
 
 ## Starts playing in save slot `which`: an empty slot is a new game, with the
 ## name `named` if one is given.
-func choose_slot(which: int, named := "") -> void:
+func choose_slot(which: int, named := "", child := {}) -> void:
 	slot = which
 	save_path = slot_path(which)
 	_start_fresh()
 	load_game()
 	_claim()
+	if not child.is_empty():
+		extra["look"] = Look.of(child)
 	if clean_name(named) != "":
 		# Saved at once, so that the name is there even if she stops right away.
 		save_name = clean_name(named)
@@ -158,9 +162,10 @@ func rename_slot(which: int, named: String) -> bool:
 	return _write(path, data)
 
 
-## How she looks in a save (its slot_summary()): {"wearing": part of her -> item
-## id, "rod": the rod on her back, "held": what is in her hand} ("" for nothing).
+## How she looks in a save (its slot_summary()): {"look": who she is (look.gd), "wearing": part of her ->
+## item id, "rod": the rod on her back, "held": what is in her hand} ("" for nothing).
 func slot_look(data: Dictionary) -> Dictionary:
+	var who := Look.of(data["extra"].get("look") if typeof(data.get("extra")) == TYPE_DICTIONARY else null)
 	var hers := {}
 	if typeof(data.get("owned")) == TYPE_ARRAY:
 		for id in data["owned"]:
@@ -181,9 +186,25 @@ func slot_look(data: Dictionary) -> Dictionary:
 	var bar := Items.BAR.filter(func(id: String) -> bool:
 		return hers.has(id) if Items.ITEMS[id].get("tool", false) else _whole(many.get(id), 0) > 0)
 	var held = data.get("held")
+	if typeof(held) == TYPE_STRING and Items.ITEMS.get(held, {}).get("treat", false) and _whole(many.get(held), 0) > 0:
+		bar.append(held)
 	if typeof(held) != TYPE_STRING or not bar.has(held):
 		held = bar[0] if not bar.is_empty() else ""
-	return {"wearing": worn, "rod": rod, "held": "" if Items.ITEMS.get(held, {}).has("wear") else held}
+	return {"look": who, "wearing": worn, "rod": rod, "held": "" if Items.ITEMS.get(held, {}).has("wear") else held}
+
+
+## The hero of the save that was played last, as slot_look() tells it ({} when there are no saves yet): for the
+## moving picture behind the start screen.
+func newest_look() -> Dictionary:
+	var newest := -1
+	var found := {}
+	for i in SLOTS:
+		var summary := slot_summary(i)
+		var when := int(FileAccess.get_modified_time(slot_path(i))) if not summary.is_empty() else -1
+		if when > newest:
+			newest = when
+			found = slot_look(summary)
+	return found
 
 
 ## Empties a save slot for good (with its backup).
@@ -239,12 +260,17 @@ func is_wearing(id: String) -> bool:
 ## Gives the player something for free (a caught fish, or the result of buying).
 func add(id: String, amount := 1) -> void:
 	var item: Dictionary = Items.ITEMS[id]
+	var before := treat_now()
 	if item.get("stack", false):
 		counts[id] = count(id) + amount
 	else:
 		owned[id] = true
-		if item.has("wear"):
-			wearing[item["wear"]] = id
+		if item.has("wear") and Look.suits(id, look()):
+			_dress_in(id)
+		if item.has("float"):
+			extra["float"] = id  # (kalastus: a new float is on her line at once)
+	if item.get("treat", false):
+		extra["treat"] = before if before != "" else id  # (the one in the action bar stays there when she gets others)
 	_touch()
 
 
@@ -283,11 +309,13 @@ func sell(id: String, amount := 1) -> int:
 	var n := mini(amount, count(id))
 	if n <= 0:
 		return 0
-	var each: int = Items.ITEMS[id]["sell"]
+	var paid := worth(id, n)
+	for k in n:
+		bag_sizes(id).pop_front()  # (the biggest ones first)
 	counts[id] = count(id) - n
-	coins += each * n
+	coins += paid
 	_touch()
-	return each * n
+	return paid
 
 
 ## Puts on something she owns, in place of whatever was on that part of her.
@@ -295,7 +323,38 @@ func wear(id: String) -> void:
 	var item: Dictionary = Items.ITEMS.get(id, {})
 	if not has(id) or not item.has("wear"):
 		return
-	wearing[item["wear"]] = id
+	_dress_in(id)
+	_touch()
+
+
+## What cannot be worn together: a dress or dungarees go on in place of a shirt and trousers.
+const CLASH := {"dress": ["shirt", "legs"], "shirt": ["dress"], "legs": ["dress"]}
+
+
+func _dress_in(id: String) -> void:
+	put_in(wearing, id)
+
+
+## Puts `id` among the clothes `worn` (part of the body -> item id), in place of what cannot stay with it.
+func put_in(worn: Dictionary, id: String) -> void:
+	var part: String = Items.ITEMS[id]["wear"]
+	for other: String in CLASH.get(part, []):
+		worn.erase(other)
+	worn[part] = id
+
+
+## What the hero looks like: a whole look (see look.gd). Before anybody has chosen, today's girl.
+func look() -> Dictionary:
+	return Look.of(extra.get("look"))
+
+
+## Makes the hero this child, for good. What does not suit a boy (or a girl) comes off.
+func set_look(to: Dictionary) -> void:
+	var whole := Look.of(to)
+	extra["look"] = whole
+	for part: String in wearing.keys():
+		if not Look.suits(wearing[part], whole):
+			wearing.erase(part)
 	_touch()
 
 
@@ -321,7 +380,31 @@ func bar_items() -> Array:
 		var have := has(id) if Items.ITEMS[id].get("tool", false) else count(id) > 0
 		if have:
 			list.append(id)
+	if treat_now() != "":
+		list.append(treat_now())
 	return list
+
+
+## The good things to eat she carries that share one place in the action bar (treats.gd).
+func treats() -> Array:
+	var all := Items.Treats.TREATS
+	return all.keys().filter(func(id: String) -> bool: return count(id) > 0 and all[id].get("treat", false))
+
+
+## The one of them that is in the action bar now, or "" when she has none.
+func treat_now() -> String:
+	var chosen = extra.get("treat")
+	if typeof(chosen) == TYPE_STRING and count(chosen) > 0 and Items.ITEMS.get(chosen, {}).get("treat", false):
+		return chosen
+	var list := treats()
+	return list[0] if not list.is_empty() else ""
+
+
+## Takes this one of them in her hand.
+func set_treat(id: String) -> void:
+	extra["treat"] = id
+	bar_index = maxi(0, bar_items().find(id))
+	_touch()
 
 
 ## The id in the chosen slot of the action bar, or "" when the bar is empty.
@@ -351,7 +434,7 @@ func bar_step(by: int) -> void:
 ## mushrooms), or "" if there is nothing.
 func first_cookable() -> String:
 	for id in Items.FISH.keys() + ["chanterelle", "false_chanterelle"]:
-		if count(id) > 0:
+		if count(id) > 0 and Items.ITEMS[id].has("cooks_into"):  # (kalat) not every fish is eaten
 			return id
 	return ""
 
@@ -403,6 +486,126 @@ func note_catch(id: String) -> bool:
 	var first := int(book.get(id, 0)) == 0
 	book[id] = int(book.get(id, 0)) + 1
 	return first
+
+
+# ---- kalastus: how long her fish were, and which were golden ----
+
+## A fish she has caught herself: `cm` long, perhaps a `golden` one. Writes it in the fish
+## book and says what was special about it: {"first": the first of its kind, "record": longer
+## than any of its kind before (never for the first), "before": the longest one until now,
+## "count": how many of them she has caught, "golden"}. It does not go into her bag here.
+func landed(id: String, cm: float, golden := false) -> Dictionary:
+	var longest := fish_records()
+	var before := float(longest.get(id, 0.0))
+	var told := {"first": note_catch(id), "record": before > 0.0 and cm > before, "before": before, "count": int(caught()[id]), "golden": golden}
+	longest[id] = maxf(before, cm)
+	if golden:
+		var gold := golden_fish()
+		gold[id] = int(gold.get(id, 0)) + 1
+	return told
+
+
+## Puts a fish of `cm` centimetres in her bag, so that its size is remembered there.
+func bag_fish(id: String, cm: float, golden := false) -> void:
+	var sizes := bag_sizes(id)
+	sizes.append(-cm if golden else cm)
+	extra["bag_cm"][id] = sizes
+	add(id)
+	bag_sizes(id)
+
+
+## How long the fish of this kind in her bag are, the most precious first; golden ones are
+## less than 0. There may be fewer of them than fish: those that she was given have no size.
+func bag_sizes(id: String) -> Array:
+	if typeof(extra.get("bag_cm")) != TYPE_DICTIONARY:
+		extra["bag_cm"] = {}
+	var sizes: Array = extra["bag_cm"].get(id, [])
+	sizes.sort_custom(func(a: float, b: float) -> bool: return _fish_price(id, a) > _fish_price(id, b))
+	# (What has been cooked or given away meanwhile were the smallest ones.)
+	while sizes.size() > count(id) and Items.FISH.has(id):
+		sizes.pop_back()
+	if sizes.is_empty():
+		extra["bag_cm"].erase(id)
+	return sizes
+
+
+func longest_in_bag(id: String) -> float:
+	var longest := 0.0
+	for cm in bag_sizes(id):
+		longest = maxf(longest, absf(float(cm)))
+	return longest
+
+
+## Takes `many` fish of a kind out of her bag, one of them at least `over` cm long: the
+## smallest that will do.
+func take_fish(id: String, many: int, over := 0.0) -> void:
+	var sizes := bag_sizes(id)
+	var left := many
+	if over > 0.0:
+		for k in range(sizes.size() - 1, -1, -1):
+			if absf(float(sizes[k])) >= over:
+				sizes.remove_at(k)
+				left -= 1
+				break
+	while left > 0 and sizes.size() > count(id) - many:
+		sizes.pop_back()
+		left -= 1
+	counts[id] = maxi(0, count(id) - many)
+
+
+## What a kiosk pays for `amount` of these: more for a long fish, and much more for a golden one.
+func worth(id: String, amount := 1) -> int:
+	var each: int = Items.ITEMS[id]["sell"]
+	if not Items.FISH.has(id):
+		return each * amount
+	var sizes := bag_sizes(id)
+	var all := 0
+	for k in amount:
+		all += _fish_price(id, float(sizes[k])) if k < sizes.size() else each
+	return all
+
+
+func _fish_price(id: String, cm: float) -> int:
+	var span: Array = load("res://scripts/fishing_facts.gd").of(id)["cm"]
+	var much := inverse_lerp(float(span[0]), float(span[1]), absf(cm))
+	return maxi(1, roundi(float(Items.ITEMS[id]["sell"]) * lerpf(0.55, 1.7, clampf(much, 0.0, 1.0)) * (3.0 if cm < 0.0 else 1.0)))
+
+
+## A message in a bottle that came up with her line. The area of the treasure maps makes it
+## give a map, and gives the id of what she got; until then ("") there are coins in it.
+func found_bottle() -> String:
+	# (aarteet) A treasure map, as long as she has room for one.
+	for hunt in get_tree().get_nodes_in_group("treasure_hunt"):
+		if not hunt.give_map().is_empty():
+			extra["bottles"] = int(extra.get("bottles", 0)) + 1
+			return "map_case"
+	var gift := randi_range(10, 14)
+	coins += gift
+	extra["bottles"] = int(extra.get("bottles", 0)) + 1
+	return ""
+
+
+## (aarteet) Somebody gives her a treasure map (a guest at a picnic, the mole …). True if she has
+## room for it: five maps are the most.
+func found_map() -> bool:
+	for hunt in get_tree().get_nodes_in_group("treasure_hunt"):
+		if not hunt.give_map().is_empty():
+			return true
+	return false
+
+
+## The longest of each fish she has caught, in centimetres: id -> cm.
+func fish_records() -> Dictionary:
+	if typeof(extra.get("records")) != TYPE_DICTIONARY:
+		extra["records"] = {}
+	return extra["records"]
+
+
+## How many golden ones of each fish she has caught: id -> number.
+func golden_fish() -> Dictionary:
+	if typeof(extra.get("golden")) != TYPE_DICTIONARY:
+		extra["golden"] = {}
+	return extra["golden"]
 
 
 ## What a campfire says once something is done, e.g. "Paistettu ahven on valmis!".

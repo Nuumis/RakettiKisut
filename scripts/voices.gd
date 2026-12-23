@@ -17,6 +17,7 @@ const PITCH := {
 	"Lumi": 1.14, "Kippari": 0.96, "Mars-kioski": 1.14, "Banaanibaari": 1.1, "Nappi": 1.32, "Tiuku": 1.2,
 	"Palikka": 1.2, "Mestari Tassu": 0.97, "Kipa": 1.1, "Raapa": 1.05,
 	"Kissa": 1.16, "Marskissa": 1.26, "Pikku-Piip": 1.4, "Pikku-Uu": 1.4, "Apina": 1.2,
+	"Kapteeni Kajuutta": 0.95, "Majakka": 0.95, "Naava": 0.96, "Kattila": 1.05, "Tuomari Tassula": 1.05, "Humppa": 1.05, "Sivellin": 1.1, "Luuta": 1.08, "Pitsi": 1.05, "Kumu": 0.97, "Shakki": 1.08, "Matti": 1.1, "Vanttu": 1.06, "Pisara": 1.1, "Kuppi": 1.06, "Taimi": 1.06, "Vaahto": 1.06, "Surina": 1.06, "Omppu": 1.08, "Ruusunen": 1.04, "Tähti": 1.05, "Kampela": 0.95, "Villa-mummi": 0.94, "Hilla": 0.95, "Kaura": 0.93, "Jauho": 1.04, "Kuiske": 1.1, "Kirjastokissa": 0.95, "Huhu": 0.92, "Keila": 0.95, "Harppu": 1.05, "Vekkuli": 1.35, "Hippu": 1.35, "Mummo Ruusu": 0.98, "Pauke": 0.98, "Töttö": 1.12, "Kilinä": 1.1, "Nuppu": 1.15, "Vaapukka": 1.1, "Leija": 1.04, "Huonekalukauppa": 1.04,
 }
 
 ## Messages that are shown without reading them aloud: some come too often to be

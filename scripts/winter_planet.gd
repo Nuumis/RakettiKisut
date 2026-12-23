@@ -87,34 +87,54 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_snow_ground()
+	await rest()
 	square = round_dir(TREE_AT)
 	_clear = [[village(Vector2.ZERO), 6.0], [village(house_at), House.SIZE + 1.5], [round_dir(LAKE), LAKE_SIZE + 2.5], [round_dir(CASTLE_AT), 8.5],
 			[round_dir(IGLOO_AT), 5.5], [round_dir(SLEIGH_AT), 4.5], [square, SQUARE + 2.5], [round_dir(TIUKU_AT), 3.0]]
 	for at in BUTTONS:
 		_clear.append([round_dir(at), 3.2])
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2412
 	_make_lights()
+	await rest()
 	_build_elf_village(rng)
+	await rest()
 	_build_lake()
+	await rest()
 	_build_deep_forest(rng)
+	await rest()
 	_build_castle()
+	await rest()
 	_build_candy_lane()
+	await rest()
 	_build_snow_cats()
+	await rest()
 	_build_sleigh()
+	await rest()
 	_build_square()
+	await rest()
 	_build_trails()
-	_build_woods(rng)
+	await rest()
+	await _build_woods(rng)
+	await rest()
 	_hang_on_pines()
+	await rest()
 	_build_tree()
+	await rest()
 	for place in places:
 		place["lights"].finish()
 		place["trail"].finish()
 	tree_lights.finish()
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
 	_build_air()
+	await rest()
 	quest = add_part(WinterQuest.new(), "WinterQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -788,13 +808,14 @@ func _build_woods(rng: RandomNumberGenerator) -> void:
 			continue
 		_plant(dir, rng.randf_range(0.85, 1.5), rng)
 		placed += 1
-	_sprinkle(60, rng, func() -> Node3D:
+	await _sprinkle(60, rng, func() -> Node3D:
 		var drift := Node3D.new()
 		var wide := rng.randf_range(0.7, 1.9)
 		Build.sphere(drift, wide, Mat.pair(DRIFT), Vector3(0.0, -0.06, 0.0), Vector3(1.0, rng.randf_range(0.18, 0.34), rng.randf_range(0.6, 1.0)), 14)
 		Build.no_shadows(drift)
 		return drift, 6.5, 4.0, false)
-	_sprinkle(40, rng, func() -> Node3D:
+	await rest()
+	await _sprinkle(40, rng, func() -> Node3D:
 		# A berry bush under the snow.
 		var bush := Node3D.new()
 		Build.sphere(bush, 0.36, Mat.pair(Pal.PINE), Vector3(0.0, 0.18, 0.0), Vector3(1.2, 0.8, 1.1), 11)
@@ -803,6 +824,7 @@ func _build_woods(rng: RandomNumberGenerator) -> void:
 			Build.sphere(bush, 0.05, Mat.pair(Pal.RED), Vector3(cos(k * 2.4) * 0.4, 0.16 + 0.05 * (k % 3), sin(k * 2.4) * 0.37), Vector3.ONE, 6)
 		Build.no_shadows(bush)
 		return bush, 6.5, 4.0, false)
+	await rest()
 
 
 ## A snowy pine `size` times as big as a small one, 4.1 metres high.
@@ -944,7 +966,9 @@ func _add_life() -> void:
 	life.add_herd("fox", 2, [1], round_dir(Vector2(88.0, -14.0)), 5.0)
 	life.add_herd("bird", 4, [1, 0], round_dir(Vector2(8.0, -2.0)), 5.0)
 	life.add_herd("bird", 4, [0, 1], round_dir(Vector2(134.0, -8.0)), 6.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "winter", round_dir, LAKE)  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	var hidden := Secrets.new()
 	hidden.number = 9
 	hidden.hide_thing("tiny_snowman", round_dir(Vector2(30.0, -15.0)))
@@ -953,6 +977,7 @@ func _add_life() -> void:
 	hidden.hide_thing("nutcracker", round_dir(Vector2(127.0, -12.0)))
 	hidden.hide_thing("sleigh_bell", round_dir(Vector2(181.0, -12.0)))
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 func _build_air() -> void:

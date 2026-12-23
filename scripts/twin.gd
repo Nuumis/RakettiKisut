@@ -29,6 +29,9 @@ signal told(what: String, data: Variant)
 
 enum Role { ALONE, FIRST, SECOND }
 
+const PlaygroundAct := preload("res://scripts/playground/act.gd")
+const Look := preload("res://scripts/look.gd")
+
 const HOST := "127.0.0.1"
 const PORT := 47810
 const PORTS := 20
@@ -379,9 +382,9 @@ func _my_state() -> Dictionary:
 		"planet": space.planet_number(),
 		"shown": not player.indoors,
 		"at": girl.global_position, "turn": girl.global_basis.get_rotation_quaternion(),
-		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting, "cheer": girl._cheer > 0.0,
+		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting or (girl._posture.is_valid() and float(girl._posture_now.get("up", 0.0)) < -0.15), "cheer": girl._cheer > 0.0,
 		"tricks": girl.tricks, "trick": girl.trick_name, "glide": girl.gliding, "rope": [girl.roped, girl.rope_slope],
-		"wear": wear, "held": girl._held_id, "aim": [girl.raised, girl.aim_pitch], "rod": girl._has_rod, "fish": girl._holding,
+		"look": Look.pack(girl.look), "wear": wear, "held": girl._held_id, "aim": [girl.raised, girl.aim_pitch], "rod": girl._has_rod, "fish": girl._holding,
 		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still,
 		"craft": craft[0], "craft_at": craft[1],
 		"flies": space.rocket.in_flight(), "rocket": space.rocket.global_transform, "power": space.rocket._power,
@@ -406,6 +409,9 @@ func _my_craft() -> Array:
 		var number := get_tree().get_nodes_in_group("boat").find(player.boat)
 		if number >= 0:
 			return ["boat %d" % number, player.boat._hull.global_transform]
+	# (leikkipuisto) The slide, the ladder and what else stands in the same place in both copies.
+	if player._seat != null and player._seat.get_parent() is PlaygroundAct and not player._seat.get_parent().carries:
+		return ["", Transform3D.IDENTITY]
 	# The train, the swings and the like: each copy has its own, so the other
 	# one shows her on a little cloud.
 	return ["cloud", player.girl.global_transform.orthonormalized()]

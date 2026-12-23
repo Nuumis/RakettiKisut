@@ -1,51 +1,114 @@
 extends Node3D
-## Her home from the inside: one big room. Every planet has the same house
-## (house.gd), and every door leads here. In the room there is:
-##   - a bed: sleeping saves the game ("Hyvää yötä!")
-##   - the coat rack, with all the clothes she is not wearing
-##   - a fireplace, where fish and mushrooms can be cooked
-##   - a wall where every kind of fish she has caught hangs on a plaque
-##   - spots for furniture from the goods shop: a rug, a lamp, a plant, a chair
-## □ at the door takes her out again, on the planet where she came in.
+## Her home from the inside: seven rooms and a tower, which she walks through without any
+## loading. Every planet has the same house (house.gd), and every door leads here. The rooms are
+## in scripts/home/: plan.gd has the map of them, room.gd what they are all made with.
 ##
-## The room is not inside the house you see: it floats far above it, closed in
-## on every side, so it can be roomy and simple. While she is there,
-## player.indoors is true.
+## The rooms are not inside the house you see: they float far above it, so they can be roomy.
+## While she is there, player.indoors is true.
+##
+## What is seen. A wall can only be seen from inside its room, so the camera may stand behind it
+## and look in. Of the other rooms those are drawn that show through a doorway (_look_about());
+## the one the camera is in, when she is not there, melts away unless she is seen through its
+## doorway. Nothing here is drawn or run while she is outside.
+##
+## Light. At home it is always warm: the sun comes in through the windows of the front and the
+## left side, whatever the planet, and at night the lamps are enough (_shine()).
 ##
 ## space.gd makes this and sets `space`.
 
 const Pal := preload("res://scripts/pal.gd")
-const Mat := preload("res://scripts/mat.gd")
-const Build := preload("res://scripts/build.gd")
-const Decor := preload("res://scripts/decor.gd")
-const Rack := preload("res://scripts/rack.gd")
-const Campfire := preload("res://scripts/campfire.gd")
+const Plan := preload("res://scripts/home/plan.gd")
+const Room := preload("res://scripts/home/room.gd")
+const Outside := preload("res://scripts/home/outside.gd")
+const DARK := preload("res://shaders/home_dark.gdshader")
 
-## Where the room is: about this far from the middle of the planet she is on,
-## straight above the house. No other planet comes this near.
-const ROOM_HEIGHT := 170.0
-## The room's size: width, height of the walls, depth.
-const ROOM := Vector3(11.0, 3.4, 8.5)
+## Where the rooms are: this far from the middle of the planet she is on, straight above the
+## house. So far that "up" is the same in all of them, and nothing else ever comes there.
+const ROOM_HEIGHT := 1200.0
 const FADE := 0.25
+## What she sees first when she comes in: these rooms must be ready then.
+const HALL := ["tupa", "vaatehuone"]
+## Where she stands when she comes in, and which way the front door is from there.
+const COME_IN := Vector3(1.0, 0.05, -2.35)
+const FRONT_DOOR := Vector3(1.0, 0.0, -3.45)
+## How far behind her the camera is at home at first, and at most; and how far outside the
+## walls it may go (it comes closer to her then, but never closer than LEAST).
+const NEAR := 3.5
+const FAR := 4.6
+const OUTSIDE := 1.5
+const LEAST := 2.7
+## At home the camera does not go under the floor.
+const HIGHEST_PITCH := deg_to_rad(7.0)
+## Which way the sun is, seen from the rooms: from the front left.
+const SUN := Vector3(-0.52, 0.60, -0.61)
+## While she is at home the sun is on this layer, which the mirrors do not see.
+const SUN_LAYER := 1 << 17
+## The rooms are built a little at a time, this many seconds after the game has started (or at
+## once when she comes home), with so much work in each frame, in milliseconds.
+const BEGIN_AFTER := 7.0
+const WORK := 3.5
 
 ## Set by space.gd before this is added to it.
 var space
 
-var _room: Node3D
-var _fish_wall: Node3D
-var _shown_fish := []
-var _furniture := {}  # item id -> its node in the room
+## The rooms by their names on the plan.
+var rooms := {}
+## The room she is in now, when she is at home.
+var now := "tupa"
+var outside := Outside.new()
+## The material of what is outside the rooms.
+var darkness := ShaderMaterial.new()
+## 1 by day and 0 at night on the planet outside.
+var day := 1.0
+
+## Rooms that are drawn although she does not see them from where she is: when she is shown
+## from a place of its own (rig.show_from), these are the rooms that place looks into.
+var also_seen := []
+
+## How dark a lamp of hers wants the rooms, 0 to 1 (a mirror ball, a star lamp): told anew in every frame.
+var dim := 0.0
+var _dimmed := 0.0
+
+var _room: Node3D  # all the rooms hang from this
+var _furniture := {}  # item id -> its place in the rooms
+var _fish_wall: Node3D      # one plaque for each kind of fish she has caught (kokoelmahuone.gd)
 var _fade: ColorRect
 var _busy := false
+var _picturing := false  # just now the planet is drawn for the windows
+var _first := []  # rooms that are wanted at once
+var _building := false
+var _slice := 0
+var _age := 0.0
+var _far_outside := 4.8  # how far the camera was from her outdoors
+var _near_inside := NEAR  # how far she wants it at home
+var _given := 0.0  # how far it was told to be the last time
+var _eye := Transform3D.IDENTITY
+var _half_view := Vector2.ONE
+var _found := {}
+var _peeped := 0
+var _outdoors := {}
 
 
 func _ready() -> void:
+	darkness.shader = DARK
 	_room = Node3D.new()
+	_room.name = "Rooms"
 	add_child(_room)
-	_build_room()
+	add_child(outside)
+	for id: String in Plan.ROOMS:
+		var room: Room = load(Plan.ROOMS[id]).new()
+		room.home = self
+		room.id = id
+		room.name = id.capitalize()
+		room.ground = Plan.FLOORS[id]
+		rooms[id] = room
+		_room.add_child(room)
+	for id: String in rooms:
+		rooms[id].lay_out(Plan.DOORS)
+		rooms[id].come(false)
+	_build_dark()
 	_room.visible = false  # it floats out in space, where the rocket flies
-	Game.changed.connect(_refresh)
-	_refresh()
+	_room.process_mode = Node.PROCESS_MODE_DISABLED
 
 	var screen := CanvasLayer.new()
 	screen.layer = 9  # under the messages and the pause menu (hud.gd is on 10)
@@ -59,7 +122,12 @@ func _ready() -> void:
 	screen.add_child(_fade)
 
 
-## Puts the room above the house on the planet she is on now.
+## Which way is up in the rooms.
+func up() -> Vector3:
+	return _room.global_basis.y
+
+
+## Puts the rooms above the house on the planet she is on now.
 func settle() -> void:
 	var house: Node3D = space.here.house
 	var up: Vector3 = space.here.planet.up_at(house.global_position)
@@ -74,336 +142,414 @@ func go(inside: bool) -> void:
 	Sfx.play("open")
 	var tween := create_tween()
 	tween.tween_property(_fade, "modulate:a", 1.0, FADE)
-	tween.tween_callback(_move.bind(inside))
+	await tween.finished
+	if inside and not space.player.riding:
+		_take_pictures()
+		_build_rooms(HALL)
+		while HALL.any(func(id: String) -> bool: return not rooms[id].done):
+			await get_tree().process_frame
+		await get_tree().process_frame
+	_move(inside)
+	await get_tree().process_frame
+	tween = create_tween()
 	tween.tween_property(_fade, "modulate:a", 0.0, FADE)
-	tween.tween_callback(func() -> void: _busy = false)
+	await tween.finished
+	_busy = false
+
+
+## Two or three cats come to see her, each time others and in other rooms.
+func _invite() -> void:
+	var where := rooms.keys()
+	where.erase("portaat")
+	where.shuffle()
+	for k in where.size():
+		rooms[where[k]].invite(k < 3)
 
 
 func _move(inside: bool) -> void:
+	if inside:
+		_invite()
 	var player: CharacterBody3D = space.player
 	if player.riding:
 		return  # she climbed into the rocket while the door was opening
-	_room.visible = inside
 	if inside:
+		if not rooms["tupa"].done:
+			_build_rooms(HALL)
+			_take_pictures()
+		if not player.indoors:
+			_far_outside = space.rig.distance
 		player.indoors = true
-		# Far enough in that the camera fits between her and the door.
-		var spot := _room.global_transform * Vector3(0.0, 0.05, -ROOM.z * 0.5 + 2.4)
-		player.global_transform = Transform3D(_room.global_basis.rotated(_room.global_basis.y, PI), spot)
+		player.global_transform = _room.global_transform * Transform3D(Basis(Vector3.UP, PI), COME_IN)
 		player.facing = _room.global_basis.z
 		player.velocity = Vector3.ZERO
+		now = "tupa"
+		_dress_world(true)
+		space.rig.pitch = deg_to_rad(-15.0)
+		_given = _near_inside
+		space.rig.set_distance(_near_inside)
 		space.rig.snap_to(player)
+		_look_about(0.0, true)
 	else:
-		player.indoors = false
+		_leave()
 		player.place(space.here.house.way_out(), space.here.house.view_out())
 
 
-## The bed: sleeping saves the game.
+## She is not at home any more, however that happened.
+func _leave() -> void:
+	space.player.indoors = false
+	Sfx.music.give_back()
+	space.rig.set_distance(_far_outside)
+	_dress_world(false)
+	for id: String in rooms:
+		rooms[id].come(false)
+
+
+## While she is at home the camera sees no further than the darkness round the rooms: nothing
+## of the planet is drawn.
+func _dress_world(inside: bool) -> void:
+	_room.visible = inside
+	_room.process_mode = Node.PROCESS_MODE_INHERIT if inside else Node.PROCESS_MODE_DISABLED
+	space._sky_dome.visible = not inside or _picturing
+	space._motes.visible = not inside
+	var sun: DirectionalLight3D = space._sun
+	var moon: DirectionalLight3D = space._moon
+	# (The walls keep the sun out nearly everywhere: mirrors do without it, and without its shadows.)
+	sun.layers = SUN_LAYER if inside else 1
+	if inside and _outdoors.is_empty():
+		_outdoors = {"split": sun.directional_shadow_mode, "far": space.rig.camera.far, "sun": sun.light_energy, "shadows": sun.directional_shadow_max_distance, "moon": moon.light_energy, "moon_color": moon.light_color}
+		space.rig.camera.far = 140.0
+		sun.directional_shadow_max_distance = 18.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	elif not inside and not _outdoors.is_empty():
+		space.rig.camera.far = _outdoors["far"]
+		sun.light_energy = _outdoors["sun"]
+		sun.directional_shadow_max_distance = _outdoors["shadows"]
+		sun.directional_shadow_mode = _outdoors["split"]
+		moon.light_energy = _outdoors["moon"]
+		moon.light_color = _outdoors["moon_color"]
+		_outdoors.clear()
+
+
+## The view from the windows. (The house itself would be in the way.)
+func _take_pictures() -> void:
+	var house: Node3D = space.here.house
+	house.visible = false
+	_picturing = true
+	outside.take(house.global_transform.orthonormalized())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_picturing = false
+	house.visible = true
+	space._sky_dome.visible = not space.player.indoors
+
+
+## The view closes for a moment, like an eye, and `then` happens in the dark.
+func blink(then: Callable) -> void:
+	_fade.color = Color("1c2140")
+	var tween := create_tween()
+	tween.tween_property(_fade, "modulate:a", 1.0, 0.22)
+	tween.tween_callback(then)
+	tween.tween_interval(0.10)
+	tween.tween_property(_fade, "modulate:a", 0.0, 0.30)
+	tween.tween_callback(func() -> void: _fade.color = Pal.LEMON)
+
+
+## Night falls, the game is saved, and it is morning. (She lies in her bed: see makuuhuone.gd.)
 func sleep() -> void:
 	if _busy:
 		return
 	_busy = true
 	var saved := Game.save_game()
+	_fade.color = Color("1c2140")
 	var tween := create_tween()
-	tween.tween_property(_fade, "modulate:a", 1.0, 0.6)
+	tween.tween_property(_fade, "modulate:a", 1.0, 1.1)
 	tween.tween_callback(func() -> void:
-		Sfx.play("sparkle")
 		if saved:
 			Game.toast.emit("Hyvää yötä! Peli on tallennettu."))
-	tween.tween_interval(1.0)
-	tween.tween_property(_fade, "modulate:a", 0.0, 0.6)
-	tween.tween_callback(func() -> void: _busy = false)
+	tween.tween_interval(1.3)
+	tween.tween_property(_fade, "color", Color("ffd88f"), 0.7)
+	tween.tween_property(_fade, "modulate:a", 0.0, 1.0)
+	await tween.finished
+	Sfx.play("sparkle", -8.0)
+	_fade.color = Pal.LEMON
+	_busy = false
 
 
-# ------------------------------------------------------------ the room
+# ------------------------------------------------------------ building the rooms
 
-func _build_room() -> void:
-	var wood := Mat.cel(Color("c4935f"), Color("9a6d44"))
-	var wall := Mat.pair(Pal.CREAM)
-	var trim := Mat.pair(Pal.WOOD)
-	var w := ROOM.x
-	var h := ROOM.y
-	var d := ROOM.z
-	# Floor, walls, ceiling: all solid, closed on every side.
-	_slab(Vector3(w + 0.4, 0.2, d + 0.4), Vector3(0.0, -0.1, 0.0), wood)
-	_slab(Vector3(w + 0.4, 0.2, d + 0.4), Vector3(0.0, h + 0.1, 0.0), Mat.cel(Color("efe6c4"), Color("cfc39c")))
-	for side in [-1.0, 1.0]:
-		_slab(Vector3(0.2, h, d), Vector3(side * (w * 0.5 + 0.1), h * 0.5, 0.0), wall)
-		_slab(Vector3(w, h, 0.2), Vector3(0.0, h * 0.5, side * (d * 0.5 + 0.1)), wall)
-	# Skirting along the walls and a beam across the ceiling.
-	for side in [-1.0, 1.0]:
-		Build.box(_room, Vector3(0.05, 0.15, d), trim, Vector3(side * (w * 0.5 - 0.02), 0.07, 0.0))
-		Build.box(_room, Vector3(w, 0.15, 0.05), trim, Vector3(0.0, 0.07, side * (d * 0.5 - 0.02)))
-	Build.box(_room, Vector3(0.25, 0.25, d), trim, Vector3(0.0, h - 0.12, 0.0))
-	# More beams, and panels along the lower half of the walls.
-	for x in [-0.33, 0.33]:
-		Build.box(_room, Vector3(0.2, 0.2, d), trim, Vector3(w * x, h - 0.1, 0.0))
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			Build.box(_room, Vector3(0.22, h, 0.22), trim, Vector3(x * (w * 0.5 - 0.08), h * 0.5, z * (d * 0.5 - 0.08)))
-	for side in [-1.0, 1.0]:
-		Build.box(_room, Vector3(0.04, 0.85, d), Mat.pair(Pal.CLOVER), Vector3(side * (w * 0.5 - 0.02), 0.5, 0.0))
-		Build.box(_room, Vector3(0.07, 0.07, d), trim, Vector3(side * (w * 0.5 - 0.03), 0.95, 0.0))
-		Build.box(_room, Vector3(w, 0.85, 0.04), Mat.pair(Pal.CLOVER), Vector3(0.0, 0.5, side * (d * 0.5 - 0.02)))
-		Build.box(_room, Vector3(w, 0.07, 0.07), trim, Vector3(0.0, 0.95, side * (d * 0.5 - 0.03)))
-	# Windows with sunny light in them: beside the door, and one over the bed.
-	_window(Vector3(-2.6, 1.85, -d * 0.5 + 0.03), 0.0)
-	_window(Vector3(2.6, 1.85, -d * 0.5 + 0.03), 0.0)
-	_window(Vector3(w * 0.5 - 0.03, 1.95, d * 0.5 - 1.9), 90.0)
-	# The door back out, at the front (-Z): the other side of the green one.
-	for layer in [[0.64, 0.08, Mat.pair(Pal.WOOD)], [0.5, 0.14, Mat.pair(Pal.LEAF)]]:
-		var half: float = layer[0]
-		Build.box(_room, Vector3(half * 2.0, 1.55, layer[1]), layer[2], Vector3(0.0, 0.775, -d * 0.5 + 0.02))
-		Build.cylinder(_room, half, half, layer[1], layer[2], Vector3(0.0, 1.55, -d * 0.5 + 0.02), Vector3(90.0, 0.0, 0.0), 20)
-	Build.sphere(_room, 0.06, Mat.glow(Pal.GOLD), Vector3(0.32, 0.9, -d * 0.5 + 0.13), Vector3.ONE, 6)
-	Build.box(_room, Vector3(1.3, 0.02, 0.8), Mat.pair(Pal.RED), Vector3(0.0, 0.01, -d * 0.5 + 0.75))
-	var door := Door.new()
-	door.home = self
-	door.position = Vector3(0.0, 0.0, -d * 0.5 + 0.7)
-	_room.add_child(door)
-	# Warm lamps hanging from the beams.
-	for x in [-0.33, 0.33]:
-		var at := Vector3(w * x, 0.0, 0.0)
-		Build.cylinder(_room, 0.012, 0.012, 0.4, Mat.pair(Pal.DARK), at + Vector3(0.0, h - 0.35, 0.0), Vector3.ZERO, 5)
-		Build.cylinder(_room, 0.05, 0.34, 0.25, Mat.pair(Pal.RED), at + Vector3(0.0, h - 0.6, 0.0), Vector3.ZERO, 12)
-		Build.sphere(_room, 0.11, Mat.glow(Pal.GOLD), at + Vector3(0.0, h - 0.74, 0.0), Vector3.ONE, 8)
-		var lamp := OmniLight3D.new()
-		lamp.position = at + Vector3(0.0, h - 1.0, 0.0)
-		lamp.light_color = Color(1.0, 0.88, 0.66)
-		lamp.light_energy = 1.5
-		lamp.omni_range = 7.5
-		lamp.shadow_enabled = false
-		_room.add_child(lamp)
-	_build_fireplace(Vector3(-w * 0.5 + 0.35, 0.0, 0.6))
-	_build_kitchen(Vector3(-w * 0.5 + 0.4, 0.0, -2.45))
-
-	# The bed in the back right corner.
-	var bed := Node3D.new()
-	bed.position = Vector3(w * 0.5 - 1.1, 0.0, d * 0.5 - 1.3)
-	_room.add_child(bed)
-	Build.box(bed, Vector3(1.4, 0.45, 2.1), trim, Vector3(0.0, 0.22, 0.0))
-	Build.box(bed, Vector3(1.3, 0.2, 2.0), Mat.pair(Pal.WHITE), Vector3(0.0, 0.52, 0.0))
-	Build.box(bed, Vector3(1.32, 0.14, 1.3), Mat.pair(Pal.RED), Vector3(0.0, 0.6, -0.33))
-	Build.box(bed, Vector3(0.7, 0.16, 0.4), Mat.pair(Pal.CREAM), Vector3(0.0, 0.66, 0.72))
-	Build.box(bed, Vector3(1.4, 0.9, 0.1), trim, Vector3(0.0, 0.45, 1.05))
-	Decor.solid_box(bed, Vector3(1.4, 0.7, 2.1), Vector3(0.0, 0.35, 0.0))
-	var bed_spot := Spot.new()
-	bed_spot.label = "[E]  Nuku"
-	bed_spot.action = sleep
-	bed_spot.position = Vector3(-1.0, 0.0, 0.0)
-	bed.add_child(bed_spot)
-
-	# The coat rack stands along the right wall, facing into the room.
-	var rack := Rack.new()
-	rack.position = Vector3(w * 0.5 - 0.45, 0.0, -1.7)
-	rack.rotation_degrees.y = 90.0
-	_room.add_child(rack)
-	var dark := Mat.pair(Pal.DARK)
-
-	# The fish wall: the back wall, left of the bed.
-	_fish_wall = Build.pivot(_room, Vector3(-1.3, 0.0, d * 0.5 - 0.05))
-	var sign := Label3D.new()
-	sign.text = "KALAKIRJA"
-	sign.font_size = 64
-	sign.pixel_size = 0.005
-	sign.modulate = Pal.COFFEE
-	sign.outline_size = 0
-	sign.position = Vector3(0.0, 3.0, -0.04)
-	sign.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-	_fish_wall.add_child(sign)
-
-	# Furniture, shown only once bought.
-	var rug := Node3D.new()
-	Build.cylinder(rug, 1.3, 1.3, 0.02, Mat.pair(Pal.ROSE), Vector3(0.0, 0.01, 0.0), Vector3.ZERO, 20)
-	Build.cylinder(rug, 0.9, 0.9, 0.025, Mat.pair(Pal.CREAM), Vector3(0.0, 0.012, 0.0), Vector3.ZERO, 20)
-	Build.cylinder(rug, 0.45, 0.45, 0.03, Mat.pair(Pal.RED), Vector3(0.0, 0.014, 0.0), Vector3.ZERO, 16)
-	rug.scale = Vector3(1.25, 1.0, 1.25)
-	_furnish("furn_rug", rug, Vector3(-2.2, 0.0, 0.7))
-	var stand_lamp := Node3D.new()
-	Build.cylinder(stand_lamp, 0.18, 0.22, 0.06, dark, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, 10)
-	Build.cylinder(stand_lamp, 0.025, 0.025, 1.5, dark, Vector3(0.0, 0.78, 0.0), Vector3.ZERO, 6)
-	Build.cylinder(stand_lamp, 0.16, 0.3, 0.35, Mat.pair(Pal.YELLOW), Vector3(0.0, 1.6, 0.0), Vector3.ZERO, 10)
-	var warm := OmniLight3D.new()
-	warm.position = Vector3(0.0, 1.45, 0.0)
-	warm.light_color = Color(1.0, 0.85, 0.55)
-	warm.light_energy = 1.2
-	warm.omni_range = 3.5
-	warm.shadow_enabled = false
-	stand_lamp.add_child(warm)
-	_furnish("furn_lamp", stand_lamp, Vector3(-w * 0.5 + 0.7, 0.0, d * 0.5 - 0.8))
-	var plant := Node3D.new()
-	Build.cylinder(plant, 0.2, 0.15, 0.35, Mat.pair(Pal.GINGER), Vector3(0.0, 0.17, 0.0), Vector3.ZERO, 10)
-	for k in 5:
-		var a := k * TAU / 5.0
-		Build.sphere(plant, 0.22, Mat.pair(Pal.LEAF), Vector3(cos(a) * 0.15, 0.6 + (k % 2) * 0.15, sin(a) * 0.15),
-				Vector3(0.8, 1.2, 0.8), 8)
-	_furnish("furn_plant", plant, Vector3(2.2, 0.0, d * 0.5 - 0.5))
-	var chair := Node3D.new()
-	var cloth := Mat.pair(Pal.LEAF)
-	Build.box(chair, Vector3(0.9, 0.4, 0.8), cloth, Vector3(0.0, 0.3, 0.0))
-	Build.box(chair, Vector3(0.9, 0.7, 0.2), cloth, Vector3(0.0, 0.7, 0.35))
-	for side in [-1.0, 1.0]:
-		Build.box(chair, Vector3(0.18, 0.55, 0.8), cloth, Vector3(side * 0.45, 0.45, 0.0))
-	Decor.solid_box(chair, Vector3(1.0, 0.7, 0.9), Vector3(0.0, 0.35, 0.0))
-	_furnish("furn_chair", chair, Vector3(-2.5, 0.0, 2.0), 60.0)
-
-	# A round table with two stools and a cake, in the middle of the floor.
-	var table := Build.pivot(_room, Vector3(1.5, 0.0, 0.6))
-	Build.cylinder(table, 0.75, 0.75, 0.07, trim, Vector3(0.0, 0.52, 0.0), Vector3.ZERO, 18)
-	Build.cylinder(table, 0.08, 0.1, 0.5, dark, Vector3(0.0, 0.25, 0.0), Vector3.ZERO, 8)
-	Build.cylinder(table, 0.3, 0.36, 0.06, dark, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, 12)
-	Build.cylinder(table, 0.26, 0.26, 0.03, Mat.pair(Pal.WHITE), Vector3(0.1, 0.57, 0.0), Vector3.ZERO, 14)
-	Build.cylinder(table, 0.2, 0.2, 0.14, Mat.pair(Pal.ROSE), Vector3(0.1, 0.65, 0.0), Vector3.ZERO, 14)
-	Build.cylinder(table, 0.205, 0.205, 0.04, Mat.pair(Pal.WHITE), Vector3(0.1, 0.73, 0.0), Vector3.ZERO, 14)
-	for k in 5:
-		var a := k * TAU / 5.0
-		Build.sphere(table, 0.035, Mat.pair(Pal.RED), Vector3(0.1 + cos(a) * 0.13, 0.77, sin(a) * 0.13), Vector3.ONE, 6)
-	Decor.solid_cylinder(table, 0.75, 0.85)
-	for at in [Vector3(1.05, 0.0, 0.35), Vector3(-0.95, 0.0, -0.45)]:
-		Build.cylinder(table, 0.24, 0.24, 0.07, Mat.pair(Pal.RED), at + Vector3(0.0, 0.34, 0.0), Vector3.ZERO, 12)
-		for k in 3:
-			var leg := Build.pivot(table, at, Vector3(0.0, k * 120.0, 0.0))
-			Build.cylinder(leg, 0.025, 0.03, 0.36, dark, Vector3(0.0, 0.16, 0.14), Vector3(-14.0, 0.0, 0.0), 6)
-
-
-## A window full of sunshine with red curtains. `turn` 0 looks out to the
-## front, 90 to the right.
-func _window(at: Vector3, turn: float) -> void:
-	var win := Build.pivot(_room, at, Vector3(0.0, -turn, 0.0))
-	Build.box(win, Vector3(1.5, 1.1, 0.06), Mat.pair(Pal.WOOD))
-	Build.box(win, Vector3(1.34, 0.94, 0.08), Mat.glow(Color("fff6c8")))
-	Build.box(win, Vector3(0.06, 0.94, 0.1), Mat.pair(Pal.WOOD))
-	Build.box(win, Vector3(1.34, 0.06, 0.1), Mat.pair(Pal.WOOD))
-	Build.cylinder(win, 0.03, 0.03, 2.1, Mat.pair(Pal.DARK), Vector3(0.0, 0.68, 0.1), Vector3(0.0, 0.0, 90.0), 6)
-	for side in [-1.0, 1.0]:
-		for k in 3:
-			Build.cylinder(win, 0.08, 0.1, 1.3, Mat.pair(Pal.RED), Vector3((0.72 + k * 0.11) * side, 0.02, 0.1), Vector3.ZERO, 7)
-
-
-## The fireplace on the left wall. The fire in it works like a campfire.
-func _build_fireplace(at: Vector3) -> void:
-	var place := Build.pivot(_room, at, Vector3(0.0, -90.0, 0.0))  # its front (-Z) is toward the room
-	var stone := Mat.pair(Pal.ROCK)
-	for side in [-1.0, 1.0]:
-		Build.box(place, Vector3(0.45, 1.3, 0.7), stone, Vector3(0.85 * side, 0.65, 0.0))
-	Build.box(place, Vector3(2.15, 0.4, 0.7), stone, Vector3(0.0, 1.45, 0.0))
-	Build.box(place, Vector3(1.3, ROOM.y - 1.6, 0.5), stone, Vector3(0.0, 1.6 + (ROOM.y - 1.6) * 0.5, 0.08))
-	Build.box(place, Vector3(2.4, 0.1, 0.85), Mat.pair(Pal.WOOD), Vector3(0.0, 1.7, -0.04))
-	Build.box(place, Vector3(1.3, 1.3, 0.1), Mat.pair(Pal.DARK), Vector3(0.0, 0.65, 0.28))
-	Build.box(place, Vector3(2.15, 0.06, 1.2), stone, Vector3(0.0, 0.02, -0.25))
-	# Things on the shelf above it: a little rocket and two candles.
-	var toy := Decor.rocket()
-	for body in toy.find_children("*", "StaticBody3D", true, false):
-		body.free()
-	toy.scale = Vector3.ONE * 0.11
-	toy.position = Vector3(0.0, 1.75, -0.1)
-	place.add_child(toy)
-	for x in [-0.75, 0.75]:
-		Build.cylinder(place, 0.05, 0.05, 0.22, Mat.pair(Pal.WHITE), Vector3(x, 1.86, -0.1), Vector3.ZERO, 8)
-		Build.sphere(place, 0.04, Mat.glow(Pal.GOLD), Vector3(x, 2.02, -0.1), Vector3(0.8, 1.5, 0.8), 6)
-	var fire := Campfire.new()
-	fire.gives_light = true
-	fire.in_fireplace = true
-	fire.position = Vector3(0.0, 0.05, -0.05)
-	place.add_child(fire)
-	Decor.solid_box(place, Vector3(2.2, 2.0, 0.75), Vector3(0.0, 1.0, 0.0))
-
-
-## A counter with a sink, cupboards above it and jars on a shelf.
-func _build_kitchen(at: Vector3) -> void:
-	var place := Build.pivot(_room, at, Vector3(0.0, -90.0, 0.0))
-	var wood := Mat.pair(Pal.WOOD)
-	Build.box(place, Vector3(2.7, 0.78, 0.65), Mat.pair(Pal.LEAF), Vector3(0.0, 0.39, 0.0))
-	Build.box(place, Vector3(2.8, 0.07, 0.75), wood, Vector3(0.0, 0.81, -0.02))
-	for x in [-0.9, 0.0, 0.9]:
-		Build.box(place, Vector3(0.78, 0.58, 0.03), Mat.pair(Pal.GRASS), Vector3(x, 0.4, -0.34))
-		Build.sphere(place, 0.035, Mat.glow(Pal.GOLD), Vector3(x + 0.28, 0.52, -0.37), Vector3.ONE, 6)
-	Build.box(place, Vector3(0.6, 0.04, 0.42), Mat.pair(Pal.GREY), Vector3(0.75, 0.84, 0.0))
-	Build.cylinder(place, 0.025, 0.025, 0.3, Mat.pair(Pal.GREY), Vector3(0.75, 0.98, 0.2), Vector3.ZERO, 6)
-	Build.box(place, Vector3(0.04, 0.04, 0.2), Mat.pair(Pal.GREY), Vector3(0.75, 1.12, 0.11))
-	Build.box(place, Vector3(2.5, 0.06, 0.32), wood, Vector3(0.0, 1.5, 0.14))
-	var jars := [Pal.RED, Pal.YELLOW, Pal.ROSE, Pal.CLOVER, Pal.PLUM, Pal.GINGER]
-	for i in jars.size():
-		Build.cylinder(place, 0.09, 0.09, 0.2, Mat.pair(jars[i]), Vector3(-1.0 + i * 0.4, 1.63, 0.14), Vector3.ZERO, 9)
-		Build.cylinder(place, 0.095, 0.095, 0.04, Mat.pair(Pal.CREAM), Vector3(-1.0 + i * 0.4, 1.75, 0.14), Vector3.ZERO, 9)
-	Build.cylinder(place, 0.17, 0.15, 0.2, Mat.pair(Pal.RED), Vector3(-0.75, 0.95, 0.0), Vector3.ZERO, 12)
-	Build.cylinder(place, 0.175, 0.175, 0.03, Mat.pair(Pal.RED), Vector3(-0.75, 1.06, 0.0), Vector3.ZERO, 12)
-	Build.sphere(place, 0.03, Mat.pair(Pal.DARK), Vector3(-0.75, 1.1, 0.0), Vector3.ONE, 6)
-	Decor.solid_box(place, Vector3(2.8, 1.2, 0.75), Vector3(0.0, 0.6, 0.0))
-
-
-func _slab(size: Vector3, at: Vector3, mat: Material) -> void:
-	Build.box(_room, size, mat, at)
-	Decor.solid_box(_room, size, at)
-
-
-func _furnish(id: String, node: Node3D, at: Vector3, turn := 0.0) -> void:
-	node.position = at
-	node.rotation_degrees.y = turn
-	_room.add_child(node)
-	_furniture[id] = node
-
-
-## Shows the furniture she owns and a fish for every kind she has caught.
-func _refresh() -> void:
-	for id in _furniture:
-		var node: Node3D = _furniture[id]
-		var owned := Game.has(id)
-		node.visible = owned
-		for body in node.find_children("*", "StaticBody3D", true, false):
-			(body as StaticBody3D).collision_layer = 1 if owned else 0
-	var kinds := []
-	for id in Game.Items.FISH:
-		if int(Game.caught().get(id, 0)) > 0:
-			kinds.append(id)
-	# The wall is built again only when there is a new kind of fish on it.
-	if kinds == _shown_fish:
+## Builds the rooms one after another, a little in each frame: those in `first` at once.
+func _build_rooms(first := []) -> void:
+	_first = first
+	if _building:
 		return
-	_shown_fish = kinds
-	for child in _fish_wall.get_children():
-		if child.has_meta("plaque"):
-			child.queue_free()
-	for i in kinds.size():
-		var plaque := Build.pivot(_fish_wall, Vector3(-1.95 + (i % 4) * 1.3, 2.55 - floori(i / 4.0) * 0.68, -0.02))
-		plaque.set_meta("plaque", true)
-		Build.box(plaque, Vector3(0.8, 0.5, 0.05), Mat.pair(Pal.WOOD), Vector3.ZERO)
-		var fish := Decor.fish(kinds[i])
-		fish.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		fish.position = Vector3(0.0, 0.0, -0.08)
-		plaque.add_child(fish)
+	_building = true
+	_slice = Time.get_ticks_usec()
+	while true:
+		var next := ""
+		for id: String in _first + rooms.keys():
+			if not rooms[id].done:
+				next = id
+				break
+		if next == "":
+			break
+		var began := Time.get_ticks_usec()
+		await rooms[next].build()
+		if Controls.testing:
+			print("home: %s built in %.0f ms, %d triangles" % [next, (Time.get_ticks_usec() - began) / 1000.0, rooms[next].paint.triangles()])
+	_building = false
 
 
-# ------------------------------------------------------------ small helpers
-
-## The door back out.
-class Door extends Node3D:
-	var home
-
-	func _ready() -> void:
-		add_to_group("interactable")
-
-	func reach_distance(from: Vector3) -> float:
-		return from.distance_to(global_position)
-
-	func prompt() -> String:
-		return "[E]  Ulos"
-
-	func interact(_who: Node) -> void:
-		home.go(false)
+## Rooms call this between the things they build: when enough has been done in this frame, the
+## rest waits for the next one. (Not when she is waiting behind the door.)
+func breathe() -> void:
+	if _first.any(func(id: String) -> bool: return not rooms[id].done) or Time.get_ticks_usec() - _slice < WORK * 1000.0:
+		return
+	await get_tree().process_frame
+	_slice = Time.get_ticks_usec()
 
 
-## A place in the room where □ does something (the bed).
-class Spot extends Node3D:
-	var label := ""
-	var action: Callable
+func _build_dark() -> void:
+	var ball := SphereMesh.new()
+	ball.radius = 60.0
+	ball.height = 120.0
+	ball.radial_segments = 24
+	ball.rings = 12
+	ball.flip_faces = true
+	var far := MeshInstance3D.new()
+	far.mesh = ball
+	far.material_override = darkness
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_room.add_child(far)
 
-	func _ready() -> void:
-		add_to_group("interactable")
 
-	func reach_distance(from: Vector3) -> float:
-		return from.distance_to(global_position) + 0.2
+# ------------------------------------------------------------ every frame
 
-	func prompt() -> String:
-		return label
+func _process(delta: float) -> void:
+	if not space.player.indoors:
+		_age += delta
+		if _age > BEGIN_AFTER and not Controls.testing:
+			_age = -INF
+			_build_rooms()
+		return
+	var at: Vector3 = _room.global_transform.affine_inverse() * space.player.global_position
+	if at.length() > 40.0:
+		_leave()  # something has taken her away
+		return
+	if _picturing:
+		space._sky_dome.global_position = space.here.house.global_position
+	else:
+		_shine(delta)
+	_look_about(delta)
 
-	func interact(_who: Node) -> void:
-		action.call()
+
+func _physics_process(_delta: float) -> void:
+	if not space.player.indoors:
+		return
+	var rig: Node3D = space.rig
+	if rig.aim <= 0.0:
+		rig.pitch = minf(rig.pitch, HIGHEST_PITCH)
+	if rig.distance != _given:
+		_near_inside = clampf(rig.distance, rig.MIN_DISTANCE, FAR)  # she turned the wheel
+	if now == "portaat" and rig.aim <= 0.0:
+		_under_ceiling(rig)
+	# The camera may go through the walls, but not far: there would be much darkness round her.
+	var her: Vector3 = _room.global_transform.affine_inverse() * space.player.global_position
+	var way: Vector3 = _room.global_basis.inverse() * rig.global_basis.z
+	var to_wall := INF
+	for i in rooms[now].walls.size():
+		var inward: Vector3 = rooms[now].walls[i]["frame"].basis.z
+		var speed := -way.dot(inward) * cos(rig.pitch)
+		if speed > 0.05:
+			to_wall = minf(to_wall, maxf(-rooms[now].behind(i, her), 0.0) / speed)
+	_given = clampf(to_wall + OUTSIDE, minf(LEAST, _near_inside), _near_inside)
+	rig.distance = _given
+
+
+## On the stairs of the tower the camera stays under the ceiling as long as her head is there: over it there
+## is only the dark between the storeys.
+func _under_ceiling(rig: Node3D) -> void:
+	var up: float = (_room.global_transform.affine_inverse() * space.player.global_position).y - Plan.FLOORS["portaat"]
+	if up < 2.75:
+		rig.pitch = maxf(rig.pitch, -asin(clampf((3.45 - up - 0.95) / rig.distance, -0.1, 1.0)))
+
+
+## The light at home. (This comes after space.gd has set the light of the planet.)
+func _shine(delta: float) -> void:
+	_dimmed = move_toward(_dimmed, dim, delta * 1.2)
+	dim = 0.0
+	day = get_meta("day", space.here.day)  # (a picture may ask for another time of day)
+	var toward := (_room.global_basis * SUN).normalized()
+	var up := _room.global_basis.y
+	space._sun.global_basis = Basis.looking_at(-toward, up)
+	space._sun.light_energy = lerpf(0.34, 1.12, smoothstep(0.15, 0.85, day)) * (1.0 - 0.75 * _dimmed)
+	space._moon.global_basis = Basis.looking_at(-(_room.global_basis * Vector3(0.55, 0.7, 0.42)).normalized(), up)
+	space._moon.light_color = Color(1.0, 0.93, 0.8)
+	space._moon.light_energy = 0.42
+	var tint := Vector3(1.0, 0.9, 0.79).lerp(Vector3(1.0, 0.985, 0.95), clampf(day * 2.0 - 1.0, 0.0, 1.0))
+	if day < 0.5:
+		tint = Vector3(0.78, 0.66, 0.68).lerp(Vector3(1.0, 0.9, 0.79), day * 2.0)
+	tint = tint.lerp(Vector3(0.44, 0.42, 0.62), _dimmed)
+	RenderingServer.global_shader_parameter_set(&"world_tint", tint)
+
+
+# ------------------------------------------------------------ what is seen
+
+## The room a place (measured as on the plan) is in.
+func room_at(at: Vector3) -> String:
+	var best := now
+	var nearest := INF
+	for id: String in rooms:
+		if id == "tornihuone" and at.y < Plan.FLOORS[id] - 0.8:
+			continue
+		if id == "portaat" and at.y > Plan.FLOORS["tornihuone"] - 0.75:
+			continue
+		var off := -INF
+		for i in rooms[id].walls.size():
+			off = maxf(off, rooms[id].behind(i, at))
+		if off < nearest - 0.001:
+			nearest = off
+			best = id
+	return best
+
+
+## Decides which rooms are drawn, and which walls have nothing on them just now.
+func _look_about(delta: float, at_once := false) -> void:
+	var to_rooms := _room.global_transform.affine_inverse()
+	var her: Vector3 = to_rooms * space.player.global_position
+	now = room_at(her)
+	var camera: Camera3D = space.rig.camera
+	_eye = to_rooms * camera.global_transform
+	var screen := camera.get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(camera.fov) * 0.5)
+	_half_view = Vector2(tall * screen.x / maxf(screen.y, 1.0), tall)
+	_found.clear()
+	for id: String in also_seen + rooms[now].looks_into():
+		if not rooms[id].is_inside(_eye.origin, 0.4):
+			_visit(id, Rect2(-1.0, -1.0, 2.0, 2.0), her, 1)
+	_visit(now, Rect2(-1.0, -1.0, 2.0, 2.0), her, 0)
+	for id: String in rooms:
+		var room: Room = rooms[id]
+		if _found.has(id) and room.done:
+			if not room.seen:
+				room.come(true)
+				room.melt(9.0, 0.0)
+			# (At the top of the stairs the camera looks into the tower room from behind its wall.)
+			room.plug(id != now and not (id == "tornihuone" and now == "portaat" and _eye.origin.y > Plan.FLOORS[id] - 0.1), _found)
+			if id != now:
+				room.close_sides(_eye.origin, false)
+			_clear_walls(room, id == now and not at_once)
+			if id == now or room.hides_her:
+				var feet: Vector3 = space.player.global_position
+				room.look_past(camera.global_position, feet + space.player.global_basis.y * 0.2, feet + space.player.global_basis.y * 0.85)
+			room.melt(delta, 0.0 if at_once else move_toward(room.washed, 0.0, delta / Room.MELT))
+		elif room.seen:
+			# The camera is in there and she is not: it melts away. Any other is just out of sight.
+			if not at_once and room.is_inside(_eye.origin, 0.4) and room.washed < 1.0:
+				room.melt(delta, move_toward(room.washed, 1.0, delta / Room.MELT))
+			else:
+				room.come(false)
+	# What stands in the next rooms but not behind their doorways need not be drawn: one room in each frame.
+	_peeped = (_peeped + 1) % rooms.size()
+	for k in (range(rooms.size()) if at_once else [_peeped]):
+		var peeped: Room = rooms.values()[k]
+		if peeped.seen and peeped.done:
+			var whole: bool = peeped.id == now or peeped.id in also_seen or peeped.is_inside(_eye.origin, 0.4)
+			peeped.peep(_room.global_transform * _eye, _half_view, Rect2() if whole else (_found.get(peeped.id, Rect2()) as Rect2).grow(0.16))
+
+
+## `id` is seen in the part `through` of the picture: so are the rooms behind its doorways there.
+func _visit(id: String, through: Rect2, her: Vector3, deep: int) -> void:
+	if _found.has(id) and (_found[id] as Rect2).encloses(through):
+		return
+	_found[id] = through if not _found.has(id) else (_found[id] as Rect2).merge(through)
+	if deep > 4:
+		return
+	for door: Dictionary in Plan.DOORS:
+		if door["from"] != id and door["to"] != id:
+			continue
+		var other: String = door["to"] if door["from"] == id else door["from"]
+		var way := Vector3(door["way"].x, 0.0, door["way"].y) * (1.0 if door["from"] == id else -1.0)
+		var middle := Vector3(door["at"].x, 0.0, door["at"].y)
+		var camera_there: bool = rooms[other].is_inside(_eye.origin)
+		if (_eye.origin - middle).dot(way) < -0.05 and not camera_there:
+			var part := _on_screen(door, middle, way).intersection(through)
+			if part.size.x > 0.0 and part.size.y > 0.0:
+				_visit(other, part, her, deep + 1)
+		elif deep == 0 and not door.has("low") and _through(door, middle, way, her, rooms[other].seen and rooms[other].washed < 1.0):
+			_visit(other, through, her, deep + 1)
+	if id == "portaat" and (_eye.origin.y < Plan.FLOORS["tornihuone"] - 0.1 or her.y > Plan.FLOORS["tornihuone"] - 1.5):
+		_visit("tornihuone", through, her, deep + 1)
+	elif id == "tornihuone":
+		_visit("portaat", through, her, deep + 1)
+
+
+## The part of the picture a doorway takes, from -1 to 1 both ways. Empty when it is behind the camera.
+func _on_screen(door: Dictionary, middle: Vector3, way: Vector3) -> Rect2:
+	var side := way.cross(Vector3.UP) * (float(door["wide"]) * 0.5 + 0.05)
+	var low := float(door.get("low", -0.35))
+	var out := Rect2()
+	var first := true
+	var behind := 0
+	for off: float in [-0.3, 0.3]:
+		for corner: Vector3 in [side + Vector3.UP * low, -side + Vector3.UP * low, side + Vector3.UP * float(door["top"]), -side + Vector3.UP * float(door["top"])]:
+			var p := (middle + way * off + corner) * _eye
+			if p.z > -0.15:
+				behind += 1
+				continue
+			var at := Vector2(p.x / -p.z / _half_view.x, p.y / -p.z / _half_view.y)
+			if first:
+				out = Rect2(at, Vector2.ZERO)
+				first = false
+			else:
+				out = out.expand(at)
+	if behind == 8:
+		return Rect2()
+	return Rect2(-1.0, -1.0, 2.0, 2.0) if behind > 0 else out
+
+
+## Is she seen from the camera through this doorway? (`already`: she was a moment ago.)
+func _through(door: Dictionary, middle: Vector3, way: Vector3, her: Vector3, already: bool) -> bool:
+	var side := way.cross(Vector3.UP)
+	var room := float(door["wide"]) * 0.5 + (-0.12 if already else -0.3)
+	for up: float in [0.45, 0.95]:
+		var to := her + Vector3.UP * up
+		for off: float in [-float(door["deep"]) * 0.5, float(door["deep"]) * 0.5]:
+			var from_eye := (_eye.origin - middle).dot(way) - off
+			var from_her := (to - middle).dot(way) - off
+			if from_eye * from_her >= 0.0:
+				continue
+			var cross := _eye.origin.lerp(to, from_eye / (from_eye - from_her))
+			if absf((cross - middle).dot(side)) > room or cross.y > float(door["top"]) - 0.1:
+				return false
+	return true
+
+
+## What stands against a wall is gone while the camera is behind that wall, or nearly.
+func _clear_walls(room: Room, softly: bool) -> void:
+	var eye := _eye.origin
+	var ahead := -_eye.basis.z
+	for i in room.walls.size():
+		var inward: Vector3 = room.walls[i]["frame"].basis.z
+		var near := lerpf(0.1, 0.85, clampf(ahead.dot(inward) * 1.3, 0.0, 1.0)) + (0.1 if room.is_gone(i) else 0.0)
+		for bulge: Vector4 in room.bulges:
+			# Where a chimney comes out of the wall the camera must not be in that either.
+			var there: Vector3 = room.walls[i]["frame"].affine_inverse() * eye
+			if int(bulge.x) == i and absf(there.x - bulge.y) < bulge.z + (0.15 if room.is_gone(i) else 0.05):
+				near = maxf(near, bulge.w + (0.2 if room.is_gone(i) else 0.1))
+		room.want_gone(i, room.behind(i, eye) > -near, not softly)
+	for k in room.doorways.size():
+		room.want_gone(Room.DOORWAYS + k, _stands_out(room.doorways[k]), not softly)
+	if room.id == now:
+		room.close_sides(eye, not rooms.values().any(func(other: Room) -> bool: return other != room and _found.has(other.id) and other.is_inside(eye)))
+	room.want_gone(Room.CEILING, eye.y - room.ground > room.ceiling_at(eye.x, eye.z) - (0.95 if room.is_gone(Room.CEILING) else 0.8), not softly)
+
+
+## Would the inside of this doorway stand out of the wall toward the camera? That is when the camera
+## has gone behind that wall of the room she is in, and she is not seen through the doorway.
+func _stands_out(door: Dictionary) -> bool:
+	if door["from"] != now and door["to"] != now:
+		return not (_found.has(door["from"]) and _found.has(door["to"]))
+	var other: String = door["to"] if door["from"] == now else door["from"]
+	var way := Vector3(door["way"].x, 0.0, door["way"].y) * (1.0 if door["from"] == now else -1.0)
+	var past := (_eye.origin - Vector3(door["at"].x, 0.0, door["at"].y)).dot(way) + float(door["deep"]) * 0.5
+	return past > 0.0 and not _found.has(other)

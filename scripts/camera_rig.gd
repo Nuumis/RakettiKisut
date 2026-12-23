@@ -67,6 +67,21 @@ var _turn := Vector2.ZERO  # what is left to turn so that the same thing stays i
 var _turn_for := 1.0       # how much of the way to her eye, or back, is left
 var _shake := 0.0
 var _shake_speed := 0.0
+var _holder: Node3D  # where the arm puts the camera; the camera itself can be somewhere else for a while
+## (kalastus) While she fishes: how far beside her the camera looks, in metres, how many
+## degrees narrower the view is, and how much nearer the camera comes. All are reached softly.
+var beside := Vector3.ZERO
+var narrow := 0.0
+var nearer := 0.0
+var _beside := Vector3.ZERO
+var _narrow := 0.0
+var _wide := FOV
+var _shot := Callable()
+var _shot_at := Transform3D.IDENTITY
+var _shot_part := 0.0
+var _shot_quick := 1.5
+var _shot_round := false
+var _shot_turn := 0.0
 
 
 func _ready() -> void:
@@ -82,13 +97,69 @@ func _ready() -> void:
 	ball.radius = 0.25
 	_arm.shape = ball
 	_tilt.add_child(_arm)
+	_holder = Node3D.new()
+	_arm.add_child(_holder)
 
 	camera = Camera3D.new()
 	camera.fov = FOV
 	camera.near = 0.15
 	camera.far = 4000.0
-	_arm.add_child(camera)
+	_holder.add_child(camera)
 	camera.current = true
+
+
+## Shows something from a place of its own for a while: a slide from beside it, a fish she
+## holds up, a picnic. `from` is a function that gives the camera's place and turn in the
+## world (a Transform3D, looking along its -Z); it is asked every frame, so it can follow
+## what moves. The camera glides there in `seconds`, and back when stop_showing() is called.
+## Keep it calm: only for moments she has chosen herself, and never take the view from her
+## while she is walking.
+##
+##     player.rig.show_from(func() -> Transform3D: return Transform3D(Basis(), at).looking_at(face, up))
+## (kalastus) With `round_her` it goes round her on its way there and back, and always sees her.
+func show_from(from: Callable, seconds := 0.8, round_her := false) -> void:
+	_shot = from
+	_shot_round = round_her
+	_shot_quick = 1.0 / maxf(seconds, 0.05)
+
+
+func stop_showing(seconds := 0.8) -> void:
+	_shot = Callable()
+	_shot_quick = 1.0 / maxf(seconds, 0.05)
+
+
+func _process(delta: float) -> void:
+	if not _shot.is_valid() and _shot_part <= 0.0:
+		return
+	if _shot.is_valid():
+		_shot_at = _shot.call()
+	_shot_part = move_toward(_shot_part, 1.0 if _shot.is_valid() else 0.0, delta * _shot_quick)
+	var usual := _holder.global_transform.orthonormalized()
+	if _shot_round and is_instance_valid(target):
+		camera.global_transform = _round_her(usual, _shot_at, smoothstep(0.0, 1.0, _shot_part))
+	else:
+		camera.global_transform = usual.interpolate_with(_shot_at, smoothstep(0.0, 1.0, _shot_part))
+	if _shot_part <= 0.0:
+		camera.transform = Transform3D.IDENTITY
+
+
+## (kalastus) Between two views of her: a part of the way round her, not straight past her nose.
+func _round_her(a: Transform3D, b: Transform3D, part: float) -> Transform3D:
+	var up := Planet.up(target.global_position)
+	var middle := target.global_position + up * 0.8
+	var from := a.origin - middle
+	var to := b.origin - middle
+	var flat := from - up * from.dot(up)
+	var flat_to := to - up * to.dot(up)
+	var turn := flat.signed_angle_to(flat_to, up)
+	if absf(turn) > 2.0 and absf(_shot_turn) > 1.0 and signf(turn) != signf(_shot_turn):
+		turn += TAU * signf(_shot_turn)  # (right behind her: the same way round as it began)
+	_shot_turn = turn
+	var at := middle + flat.normalized().rotated(up, turn * part) * lerpf(flat.length(), flat_to.length(), part)
+	at += up * lerpf(from.dot(up), to.dot(up), part)
+	var one := (Basis(up, turn * part) * a.basis).orthonormalized()
+	var other := (Basis(up, turn * (part - 1.0)) * b.basis).orthonormalized()
+	return Transform3D(one.slerp(other, part), at)
 
 
 ## Jumps straight to the target, looking the way it faces. Used when she is put somewhere new.
@@ -102,6 +173,9 @@ func snap_to(node: Node3D) -> void:
 	_glide = Vector3.ZERO
 	_turn = Vector2.ZERO
 	_arm.spring_length = distance
+	_shot = Callable()
+	_shot_part = 0.0
+	camera.transform = Transform3D.IDENTITY
 
 
 ## She is about to be put somewhere else, close by: glide over instead of
@@ -141,7 +215,7 @@ func follow(delta: float) -> void:
 			set_distance(distance - zoom * 0.6)
 	var pace: Vector3 = target.get("velocity")
 	var fast := smoothstep(6.0, 14.0, pace.length()) if not target.get("riding") else rush
-	_settle(delta, distance, FOV + 9.0 * fast)
+	_settle(delta, maxf(distance - nearer, MIN_DISTANCE), FOV + 9.0 * fast)
 	if aim > 0.0:
 		_arm.spring_length = lerpf(distance, 0.0, aim)
 		camera.fov = lerpf(FOV, AIM_FOV, aim)
@@ -149,7 +223,8 @@ func follow(delta: float) -> void:
 	if _ghost.is_valid() and _glide.length() < 0.3:
 		_arm.remove_excluded_object(_ghost)
 		_ghost = RID()
-	var at := _softly(delta, up).lerp(target.global_position, aim * 0.8)
+	_beside = _beside.lerp(beside, 1.0 - exp(-3.2 * delta))
+	var at := _softly(delta, up).lerp(target.global_position, aim * 0.8) + _beside * (1.0 - aim)
 	global_transform = Transform3D(frame, at + up * lerpf(0.95, EYE, aim) + _glide * (1.0 - aim))
 	_recoil(delta)
 	_tilt.rotation.x = pitch + _shake
@@ -232,7 +307,9 @@ func _softly(delta: float, up: Vector3) -> Vector3:
 func _settle(delta: float, length: float, fov: float) -> void:
 	var ease_in := 1.0 - exp(-3.0 * delta)
 	_arm.spring_length = lerpf(_arm.spring_length, length, ease_in)
-	camera.fov = lerpf(camera.fov, fov, ease_in)
+	_wide = lerpf(_wide, fov, ease_in)
+	_narrow = lerpf(_narrow, narrow, 1.0 - exp(-7.0 * delta))
+	camera.fov = _wide - _narrow
 	_glide *= exp(-3.5 * delta)
 
 
@@ -364,6 +441,8 @@ func swing_behind(ahead: Vector3, delta: float, strength: float) -> void:
 ## How far the camera really is from her right now (less than `distance` when
 ## something is in the way).
 func reach() -> float:
+	if _shot_part > 0.15 and is_instance_valid(target):
+		return camera.global_position.distance_to(target.global_position)  # (elaimet1: a moment shown from elsewhere)
 	return _arm.get_hit_length()
 
 

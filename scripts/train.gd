@@ -25,11 +25,18 @@ const Decor := preload("res://scripts/decor.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Player := preload("res://scripts/player.gd")
 const Car := preload("res://scripts/train_car.gd")
+const Smoke := preload("res://scripts/rail/smoke.gd")
+const Ride := preload("res://scripts/rail/ride.gd")
+const Painted := preload("res://scripts/painted.gd")
+const NightGate := preload("res://scripts/rail/night_gate.gd")
+const Station := preload("res://scripts/rail/station.gd")
 
 # ------------------------------------------------------------ the timetable
 
-## Top speed in metres per second. From one town to the other is about 126 m,
-## so with the gentle start and stop a ride takes roughly 40 seconds.
+## Top speed in metres per second on a planet of the usual size, 40 metres. From
+## one town to the other is about 126 m there, so with the gentle start and stop a
+## ride takes roughly 40 seconds. On a bigger planet the train goes as many times
+## faster, so that a ride takes as long.
 const SPEED := 3.3
 ## How quickly it gathers speed, and how gently it slows for a station
 ## (metres per second, per second). Smaller is gentler.
@@ -65,13 +72,24 @@ const CHUG_EVERY := 4.4
 ## The chugging is heard within this many metres, the whistle a bit further.
 ## The loudness numbers are in decibels: more negative is quieter.
 const CHUG_HEARING := 25.0
+## Every chug is a cloud out of the chimney, if she is near enough to see it.
+const SMOKE_SEEN := 90.0
 const WHISTLE_HEARING := 55.0
 const CHUG_LOUDNESS := -15.0
 const WHISTLE_LOUDNESS := -3.0
 
+# ------------------------------------------------------------ the bell of a station
+
+## Rung for, the train hurries this much, and stays a little longer when it stands there already.
+const HURRY := 1.45
+const STAY := 9.0
+## If it is behind the edge of the planet, it comes from no further away than this (metres along the line):
+## she never sees it jump, and never waits long.
+const COMES_FROM := 50.0
+const OUT_OF_SIGHT := 62.0
+
 # ------------------------------------------------------------ the track
 
-const R := Planet.RADIUS
 ## Each rail lies this far from the middle of the line; its top is this high
 ## above the smooth ground.
 const RAIL_ASIDE := Car.RAIL_ASIDE
@@ -119,10 +137,9 @@ const PLATFORM_SAFE := PLATFORM_NEAR
 
 # ------------------------------------------------------------ the train
 
-## The wagon's middle is the train's "place". The engine's middle is this far
-## ahead of it; NOSE and TAIL are the two ends of the train, measured from the
+## The wagon's middle is the train's "place" (the engine is `_engine_ahead` metres
+## ahead of it). NOSE and TAIL are the two ends of the train, measured from the
 ## middle of the engine and of the wagon.
-const ENGINE_AHEAD := Car.ENGINE_TO_WAGON
 const NOSE := Car.ENGINE_NOSE
 const TAIL := Car.WAGON_TAIL
 
@@ -135,6 +152,8 @@ var world
 
 ## Where she sits: a marker on the wagon bench. Its -Z is the way she faces.
 var seat: Node3D
+## The two tunnels of branches (rail/night_gate.gd): into the night and into the morning.
+var gates: Array[Node3D] = []
 ## How fast the train is going right now, in metres per second.
 var speed := 0.0
 ## True while it stands at a station.
@@ -144,16 +163,20 @@ var station := 0
 ## How many times it has tooted at her for being in the way (handy for tests).
 var toots := 0
 
-## How high above the smooth ground the line runs, the colour of the train, its
-## driver and what it says at the stations. bridge_train.gd has others.
+## How high above the smooth ground the line runs, which train it is, its driver
+## and its name. bridge_train.gd has others.
 var raise := 0.0
-var paint: Array = Pal.RED
+var style := Car.STEAM
 var driver_kind := "train"
 var station_name := "ASEMA"
 
 var _planet: Planet
 var _player: Player
-var _r := R                 # from the planet's middle up to the line
+var R := Planet.RADIUS      # from the planet's middle to the ground
+## How gently the ends of the platforms slope down: metres along for each metre down.
+var end_slope := WALK_ON_SLOPE
+var _r := R                 # and up to the line
+var _top_speed := SPEED     # on a bigger planet it goes faster, so that a ride takes as long
 var _axis := Vector3.ZERO   # the arrow at right angles to the whole track circle
 var _start := Vector3.UP    # the day station
 var _east := Vector3.RIGHT  # the way the train leaves the day station
@@ -161,6 +184,9 @@ var _sun := Vector3.UP
 
 var _engine: Car
 var _wagon: Car
+var _engine_ahead: float = Car.ENGINE_TO_WAGON[Car.STEAM]
+var _smoke: Smoke
+var _ride: Ride
 var _angle := 0.0           # where the wagon's middle is, in radians round the line
 var _wait := STATION_WAIT   # seconds left to stand at the station
 var _aboard := false        # she is sitting on our bench
@@ -171,6 +197,8 @@ var _rolled := 0.0          # metres travelled, for the wheels and the chugging
 var _next_chug := 0.0
 var _chug_high := false
 var _solid := true
+var _called := -1           # the station whose bell has been rung
+var _stations: Array[Station] = []
 var _decks: Array[StaticBody3D] = []     # what she walks on, one for each bridge
 var _deck_middles: Array[Vector3] = []   # the place in the middle of each bridge
 var _deck_reaches: Array[float] = []     # "near this bridge", as a cosine
@@ -180,7 +208,9 @@ func _ready() -> void:
 	_planet = world.planet
 	_player = world.player
 	_sun = world.sun_dir
+	R = _planet.ground_radius
 	_r = R + raise
+	_top_speed = SPEED * R / Planet.RADIUS
 	_find_line()
 	if _axis == Vector3.ZERO:
 		# No track on this planet: nothing to build and nothing to run.
@@ -196,8 +226,7 @@ func _ready() -> void:
 	_build_bridges()
 	for which in 2:
 		_build_station(which)
-	if raise == 0.0:
-		_weed_platforms()
+	_build_gates()
 	_build_train()
 	# The train carries her itself (see _physics_process), so the engine's own
 	# moving-floor handling must stay out of it.
@@ -218,6 +247,30 @@ func _dir(angle: float) -> Vector3:
 
 func _ahead(angle: float) -> Vector3:
 	return (_east * cos(angle) - _start * sin(angle)).normalized()
+
+
+## The tunnel of branches and paper stars where the day ends, and the one where it begins again (rail/night_gate.gd).
+func _build_gates() -> void:
+	if raise > 0.0 or not world.has_method("night") or world.night_sky.is_empty():
+		return
+	for into_night: bool in [true, false]:
+		# Where the sun stands just under the edge of the world.
+		var angle := 0.0
+		for i in 400:
+			var here := TAU * i / 400.0
+			if absf(_dir(here).dot(_sun) + 0.05) < 0.012 and (_ahead(here).dot(_sun) < 0.0) == into_night:
+				angle = here
+				break
+		if angle == 0.0:
+			continue
+		var gate := NightGate.new()
+		gate.name = "NightGate" if into_night else "MorningGate"
+		gate.build(self, angle, into_night)
+		add_child(gate)
+		gates.append(gate)
+		for i in 5:
+			for s: float in [-2.2, 2.2]:
+				world.note_thing(_spot(angle + (i - 2) * 4.0 / _r, s), 1.0)
 
 
 # ------------------------------------------------------------ using the train
@@ -248,13 +301,14 @@ func interact(_who: Node) -> void:
 
 func _take_her_aboard() -> void:
 	_aboard = true
-	_player.board(seat)
+	_ride.sit_down()
 	Sfx.play("blip", -4.0)
 
 
 ## Stands her up off the bench, on the wagon floor just in front of it.
 func _stand_up() -> void:
 	_aboard = false
+	_ride.let_go()
 	_player.leave(_dir(_angle), _dir(_angle + 0.1))
 	_player.global_transform = Transform3D(_wagon.global_basis, _wagon.global_transform * Vector3(0.0, 0.64, 0.25))
 	_player.facing = -_wagon.global_basis.z
@@ -269,16 +323,23 @@ func _in_wagon(even_jumping := false) -> bool:
 	return absf(local.x) < 0.62 and absf(local.z) < 1.2 and local.y > 0.5 and local.y < top
 
 
-## True when she is standing on top of the engine.
+## True when she is standing on top of the engine, or on the coal behind it.
 func _on_engine() -> bool:
 	var local := _engine.to_local(_player.global_position)
-	# From the boiler (1.45) up to the roof of the cab (2.01).
-	return absf(local.x) < 0.68 and absf(local.z) < 1.4 and local.y > 1.35 and local.y < 2.3
+	# From the boiler (1.45) up to the roof of the cab (2.08).
+	return absf(local.x) < 0.7 and local.z > -1.45 and local.z < float(Car.ENGINE_BACK[style]) + 0.05 and local.y > 1.25 and local.y < 2.4
+
+
+## True when she is up on the roof of the wagon (or about to come down on it).
+func _on_wagon_roof() -> bool:
+	var local := _wagon.to_local(_player.global_position)
+	return absf(local.x) < 0.85 and absf(local.z) < 1.6 and local.y > Car.ROOF_TOP - 0.12 and local.y < 3.4
 
 
 func _her_aboard() -> bool:
 	if _aboard and not _player.riding:
 		_aboard = false
+		_ride.let_go()
 	return _aboard
 
 
@@ -292,6 +353,12 @@ func _physics_process(delta: float) -> void:
 		_solid = not aboard
 		_engine.set_solid(_solid)
 		_wagon.set_solid(_solid)
+	var on_roof := not aboard and _on_wagon_roof()
+	_wagon.set_roof_solid(on_roof)
+	# While she walks about in the wagon its roof is off. Sitting, the camera is inside with her.
+	_wagon.open_roof(not aboard and not on_roof and _in_wagon(true))
+	if aboard:
+		_ride.step(delta)
 	_let_her_under_the_bridge()
 
 	# If she is standing in the wagon or on the engine, remember where she is on
@@ -304,6 +371,8 @@ func _physics_process(delta: float) -> void:
 			carrier = _wagon
 		elif _player.is_on_floor() and _on_engine():
 			carrier = _engine
+		elif _player.is_on_floor() and on_roof:
+			carrier = _wagon
 	var carried_from := carrier.global_transform if carrier != null else Transform3D.IDENTITY
 
 	# `gap` is how far ahead of the nose she stands, or INF if she is not in the way.
@@ -336,21 +405,28 @@ func _physics_process(delta: float) -> void:
 func _stand(delta: float) -> void:
 	speed = 0.0
 	_wait -= delta
-	if _wait <= 0.0:
+	if _called == station:
+		_called = -1
+	if _wait <= 0.0 or (_called >= 0 and not _her_aboard() and not _in_wagon(true)):
 		at_station = false
 		station = 1 - station
 		_whistle()
+		_engine.hiss()
 
 
 ## One moment of rolling along toward the next station.
 func _roll(delta: float, gap: float) -> void:
 	var to_stop := fposmod(PI * station - _angle, TAU) * _r
 	# Never faster than would still let it stop gently at the station.
-	var limit := minf(SPEED, maxf(sqrt(2.0 * SLOW_DOWN * to_stop), 0.06))
+	if _called >= 0:
+		_come_nearer()
+		to_stop = fposmod(PI * station - _angle, TAU) * _r
+	var hurry := HURRY if _called >= 0 else 1.0
+	var limit := minf(_top_speed * hurry, maxf(sqrt(2.0 * SLOW_DOWN * R / Planet.RADIUS * to_stop), 0.06))
 	if gap < INF:
 		# She is on the line ahead: toot to let her know (it never stops for her).
 		_toot_at_her()
-	speed = minf(speed + SPEED_UP * delta, limit)
+	speed = minf(speed + SPEED_UP * hurry * R / Planet.RADIUS * delta, limit)
 
 	var step := speed * delta
 	# The second test only guards against rounding: "a whole lap still to go"
@@ -366,11 +442,48 @@ func _roll(delta: float, gap: float) -> void:
 		_next_chug += CHUG_EVERY
 		_chug_high = not _chug_high
 		var away := _distance_to_her()
+		if away < SMOKE_SEEN:
+			_engine.chug(1.0 if _chug_high else 0.55)
 		if away < CHUG_HEARING:
-			Sfx.play("chug", CHUG_LOUDNESS - 10.0 * away / CHUG_HEARING, 1.0 if _chug_high else 0.88)
+			Sfx.play("chug" if style == Car.STEAM else "rail_clack", CHUG_LOUDNESS - 10.0 * away / CHUG_HEARING, 1.0 if _chug_high else 0.88)
+
+
+## The bell of a station has been rung: the train answers, and comes as soon as it can.
+func call_to(which: int) -> void:
+	if at_station and station == which:
+		# It is here already: the driver greets her and waits.
+		_wait = maxf(_wait, STAY)
+		_whistle()
+		_engine.cat.wave(3.0)
+		return
+	_called = which
+	_engine.whistle()
+	# From far away one hears it only faintly.
+	_sound_whistle(maxf(_distance_to_her(), 40.0))
+
+
+## Behind the edge of the planet nobody sees it take a short way.
+func _come_nearer() -> void:
+	if _her_aboard() or _in_wagon(true) or _on_engine() or _on_wagon_roof():
+		return
+	var to_go := fposmod(PI * _called - _angle, TAU) * _r
+	if station == _called and to_go <= COMES_FROM + 2.0:
+		return
+	var from := PI * _called - COMES_FROM / _r
+	var her := _player.global_position
+	if _wagon.global_position.distance_to(her) < OUT_OF_SIGHT or her.length() > _r + 6.0:
+		return
+	if (_dir(from) * _r).distance_to(her) < COMES_FROM * 0.8:
+		return
+	_angle = fposmod(from, TAU)
+	station = _called
+	speed = _top_speed
 
 
 func _arrive(which: int) -> void:
+	if _called == which:
+		_called = -1
+		_engine.cat.wave(3.0)
 	station = which
 	at_station = true
 	_angle = PI * which
@@ -397,11 +510,11 @@ func _gap_to_her() -> float:
 func _gap_to(dir: Vector3) -> float:
 	var aside := dir.dot(_axis) * _r
 	var along := atan2(dir.dot(_east), dir.dot(_start))
-	var ahead := wrapf(along - _angle - (ENGINE_AHEAD + NOSE) / _r, -PI, PI) * _r
+	var ahead := wrapf(along - _angle - (_engine_ahead + NOSE) / _r, -PI, PI) * _r
 	# Once it has stopped for her she must step a little further away than the
 	# distance that made it stop, so it does not dither when she stands on the edge.
 	var extra := 0.25 if _clear_for < ALL_CLEAR_TIME else 0.0
-	if ahead > WATCH_AHEAD + extra or ahead < -(ENGINE_AHEAD + NOSE + TAIL):
+	if ahead > WATCH_AHEAD + extra or ahead < -(_engine_ahead + NOSE + TAIL):
 		return INF
 
 	var limit := (WATCH_ASIDE if ahead > 0.0 else BESIDE_ASIDE) + extra
@@ -441,8 +554,19 @@ func _toot_at_her() -> void:
 
 func _whistle() -> void:
 	var away := _distance_to_her()
+	_engine.whistle()
 	if away < WHISTLE_HEARING:
-		Sfx.play("whistle", WHISTLE_LOUDNESS - 18.0 * away / WHISTLE_HEARING)
+		_sound_whistle(away)
+
+
+## The steam engine whistles, the tram rings its gong twice.
+func _sound_whistle(away: float) -> void:
+	var loud := WHISTLE_LOUDNESS - 18.0 * away / WHISTLE_HEARING
+	if style == Car.STEAM:
+		Sfx.play("whistle", loud)
+		return
+	Sfx.play("rail_gong", loud - 4.0, 1.0)
+	get_tree().create_timer(0.26).timeout.connect(func() -> void: Sfx.play("rail_gong", loud - 5.0, 1.06))
 
 
 func _distance_to_her() -> float:
@@ -453,8 +577,8 @@ func _distance_to_her() -> float:
 ## them turn their wheels and light their lamps.
 func _move_train() -> void:
 	_wagon.transform = _on_track(_angle, RAIL_TOP)
-	_engine.transform = _on_track(_angle + ENGINE_AHEAD / _r, RAIL_TOP)
-	var lively := clampf(speed / SPEED, 0.0, 1.0)
+	_engine.transform = _on_track(_angle + _engine_ahead / _r, RAIL_TOP)
+	var lively := clampf(speed / _top_speed, 0.0, 1.0)
 	# The same sum world.gd uses for day and night, but for where the train is.
 	var night_here := 1.0 - smoothstep(-0.3, 0.25, _dir(_angle).dot(_sun))
 	for car: Car in [_engine, _wagon]:
@@ -533,8 +657,20 @@ func _put(node: Node3D, at: Vector3, toward: Vector3, lift: float) -> void:
 	Car.no_small_shadows(node)
 
 
+## What goes round the whole planet is drawn in so many pieces: those behind the round edge rest, and the sun's shadows do not
+## need the others either. (kyla)
+const ARCS := 10
+
 ## Draws the same shape many times in one go.
 func _batch(mesh: Mesh, mat: Material, frames: Array[Transform3D], shadows := false) -> void:
+	if frames.size() < ARCS * 6:
+		_batch_part(mesh, mat, frames, shadows)
+		return
+	for k in ARCS:
+		_batch_part(mesh, mat, frames.slice(frames.size() * k / ARCS, frames.size() * (k + 1) / ARCS), shadows)
+
+
+func _batch_part(mesh: Mesh, mat: Material, frames: Array[Transform3D], shadows: bool) -> void:
 	if frames.is_empty():
 		return
 	var batch := MultiMesh.new()
@@ -549,6 +685,9 @@ func _batch(mesh: Mesh, mat: Material, frames: Array[Transform3D], shadows := fa
 	if not shadows:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+	if world.get("horizon") != null:
+		var dir := frames[frames.size() / 2].origin.normalized()
+		world.horizon.watch(instance, dir, maxf(frames[0].origin.distance_to(frames[-1].origin) * 0.5, 1.0) + 1.0, raise + 1.5)
 
 
 # ------------------------------------------------------------ building the track
@@ -570,14 +709,17 @@ func _build_track() -> void:
 		one.transform = Transform3D(lie_round_the_line, _axis * (RAIL_ASIDE * side))
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Wooden sleepers under the rails, all the way round.
+	if raise > 0.0:
+		return  # (those of the high line are a part of its bridge)
+	# Wooden sleepers under the rails, all the way round. (Some lie a little crooked.)
 	var count := roundi(TAU * _r / SLEEPER_EVERY)
-	var sleeper := BoxMesh.new()
-	sleeper.size = SLEEPER_SIZE
-	var frames: Array[Transform3D] = []
-	for i in count:
-		frames.append(_on_track(TAU * i / count, SLEEPER_TOP - SLEEPER_SIZE.y * 0.5))
-	_batch(sleeper, Mat.pair(Pal.WOOD), frames)
+	var clay := preload("res://scripts/clay.gd")
+	for part in 8:
+		var frames: Array[Transform3D] = []
+		for i in range(count * part / 8, count * (part + 1) / 8):
+			frames.append(_on_track(TAU * i / count, SLEEPER_TOP - SLEEPER_SIZE.y * 0.5).rotated_local(Vector3.UP, (PI if i % 2 == 0 else 0.0) + 0.05 * sin(i * 2.4)))
+		_batch(clay.mesh("rail_sleeper"), clay.paint("rail_sleeper"), frames)
+		world.horizon.watch(get_child(get_child_count() - 1), _dir(TAU * (part + 0.5) / 8.0), 26.0, 0.3)
 
 
 ## Walks round the line in small steps and builds a bridge wherever the ground
@@ -603,52 +745,53 @@ func _build_bridge(from: float, to: float) -> void:
 	var long := (to - from) * _r
 	var under := DECK_TOP - PLANK_THICK  # the underside of the planks
 
-	# The deck: planks laid side by side across the line.
+	# The deck: planks laid side by side across the line, some longer than others.
+	var wood := Painted.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tones := Painted.tones(PLANKS, 0.09)
+	var dark := [Color("6e4833"), Color("4b2f24")]
+	var pale := [Color("9a6845"), Color("6b432d")]
 	var plank_count := maxi(1, roundi(long / PLANK_EVERY))
-	var plank := BoxMesh.new()
-	plank.size = Vector3(BRIDGE_WIDE, PLANK_THICK, long / plank_count - 0.03)
-	var planks: Array[Transform3D] = []
 	for i in plank_count:
-		planks.append(_on_track(lerpf(from, to, (i + 0.5) / plank_count), DECK_TOP - PLANK_THICK * 0.5))
-	_batch(plank, Mat.pair(PLANKS), planks, true)
+		var frame := _on_track(lerpf(from, to, (i + 0.5) / plank_count), DECK_TOP - PLANK_THICK * 0.5 + rng.randf_range(-0.005, 0.002)).rotated_local(Vector3.UP, rng.randf_range(-0.012, 0.012))
+		wood.add(Painted.block(Vector3(BRIDGE_WIDE + rng.randf_range(-0.05, 0.10), PLANK_THICK, long / plank_count - 0.025), 0.014), frame, tones[rng.randi() % 4], 1.0)
 
-	# A low beam along each edge, in short straight pieces that follow the curve.
+	# A low beam along each edge, that follows the curve.
 	var piece_count := maxi(1, ceili(long))
 	var piece_long := long / piece_count
-	var beam := BoxMesh.new()
-	beam.size = Vector3(0.12, 0.1, piece_long + 0.02)
-	var beams: Array[Transform3D] = []
-	for i in piece_count:
-		var frame := _on_track(lerpf(from, to, (i + 0.5) / piece_count), DECK_TOP + 0.05)
-		for side: float in [-1.0, 1.0]:
-			beams.append(frame.translated_local(Vector3(side * (BRIDGE_WIDE * 0.5 - 0.06), 0.0, 0.0)))
-	_batch(beam, Mat.pair(Pal.DARK), beams)
+	for side: float in [-1.0, 1.0]:
+		var line := []
+		for i in piece_count + 1:
+			line.append(_on_track(lerpf(from, to, float(i) / piece_count), DECK_TOP + 0.05) * Vector3(side * (BRIDGE_WIDE * 0.5 - 0.06), 0.0, 0.0))
+		wood.add(Painted.bar(line, 0.13, 0.12, _axis, 0.03), Transform3D.IDENTITY, dark, 0.7)
 
-	# Trestles: a cross beam under the deck on two posts that stand on the river bed.
+	# Trestles: a cross beam under the deck on two round posts that stand on the river bed, with a brace between them.
 	var trestle_count := maxi(2, roundi(long / TRESTLE_EVERY) + 1)
-	var cap := BoxMesh.new()
-	cap.size = Vector3(BRIDGE_WIDE + 0.24, 0.14, 0.18)
-	var post := BoxMesh.new()
-	post.size = Vector3(0.15, 1.0, 0.15)
-	var caps: Array[Transform3D] = []
-	var posts: Array[Transform3D] = []
 	for i in trestle_count:
 		var angle := lerpf(from, to, float(i) / (trestle_count - 1))
-		var stands_in_river := false
+		var tops := []
+		var feet := []
 		for side: float in [-1.0, 1.0]:
 			var bed: float = _planet.height(_spot(angle, POST_ASIDE * side)) - _r
 			var top := under - 0.14
 			var bottom := bed - 0.3
 			if top - bottom < 0.35:
 				continue  # dry ground here: no post needed
-			stands_in_river = true
-			var frame := _on_track(angle, (top + bottom) * 0.5)
-			frame = frame.translated_local(Vector3(-side * POST_ASIDE, 0.0, 0.0))
-			posts.append(frame.scaled_local(Vector3(1.0, top - bottom, 1.0)))
-		if stands_in_river:
-			caps.append(_on_track(angle, under - 0.07))
-	_batch(cap, Mat.pair(Pal.DARK), caps)
-	_batch(post, Mat.pair(Pal.WOOD), posts, true)
+			tops.append(_on_track(angle, top) * Vector3(-side * POST_ASIDE, 0.0, 0.0))
+			feet.append(_on_track(angle, bottom) * Vector3(-side * (POST_ASIDE + 0.14), 0.0, 0.0))
+			wood.add(Painted.tube([tops[-1], (tops[-1] as Vector3).lerp(feet[-1], 0.5) + _axis * 0.012, feet[-1]], [0.085, 0.095, 0.11], 7, 1), Transform3D.IDENTITY, pale, 0.8)
+		if tops.is_empty():
+			continue
+		var cap := _on_track(angle, under - 0.07)
+		var reach := BRIDGE_WIDE * 0.5 + 0.16
+		wood.add(Painted.bar([cap * Vector3(-reach, 0.0, 0.0), cap * Vector3(reach, 0.0, 0.0)], 0.18, 0.15, cap.basis.y, 0.025), Transform3D.IDENTITY, dark, 0.8)
+		if tops.size() == 2:
+			var way := cap.basis.z * 0.10
+			wood.add(Painted.bar([(tops[0] as Vector3).lerp(feet[0], 0.12) + way, (tops[1] as Vector3).lerp(feet[1], 0.72) + way], 0.11, 0.05, cap.basis.z, 0.012), Transform3D.IDENTITY, dark, 0.8)
+	var shown := wood.shown(true)
+	add_child(shown)
+	world.horizon.watch(shown, _dir((from + to) * 0.5), long * 0.5 + 1.0, 0.4)
 
 	# What she walks on: the deck, as a row of flat pieces.
 	var deck := StaticBody3D.new()
@@ -671,28 +814,16 @@ func _build_bridge(from: float, to: float) -> void:
 
 func _build_station(which: int) -> void:
 	_build_platform(which)
-
-	# The shelter stands at the back of the platform to one side of where the
-	# path arrives, open toward the track.
-	_put(_make_shelter(), _station_spot(which, -2.7, -2.9), _station_spot(which, -2.7, 0.0), PLATFORM_HIGH)
-
-	# Some luggage waiting at the other end.
-	_put(_make_luggage(), _station_spot(which, 3.4, -3.05), _station_spot(which, 3.0, 0.0), PLATFORM_HIGH)
-
-	# A lantern on the other side of the path, leaning toward the wagon door.
-	var lantern := Decor.lantern()
-	_put(lantern, _station_spot(which, 1.7, -3.2), _station_spot(which, 0.6, -1.4), PLATFORM_HIGH)
-	if which == 1:
-		# Only the night station's lantern really shines: by day a light would
-		# only make the sunlit ground too bright.
-		var glow := OmniLight3D.new()
-		glow.light_color = Car.LAMP_COLOR
-		glow.light_energy = Car.LAMP_ENERGY
-		glow.omni_range = 7.0
-		glow.omni_attenuation = Car.LAMP_SPREAD
-		glow.shadow_enabled = false
-		glow.position = Vector3(0.0, 1.97, -0.45)
-		lantern.add_child(glow)
+	if raise == 0.0:
+		# Nothing grows through its floor.
+		for k in 6:
+			for z: float in [-1.5, -3.0]:
+				world.mown.append([_station_spot(which, -4.0 + k * 1.6, z), 1.25])
+	var place := Station.new()
+	place.train = self
+	place.which = which
+	add_child(place)
+	_stations.append(place)
 
 
 ## The platform: a low wooden floor that follows the curve of the ground, with
@@ -716,9 +847,9 @@ func _build_platform(which: int) -> void:
 		var x := lerpf(-PLATFORM_HALF, PLATFORM_HALF, float(clampi(i, 0, pieces)) / pieces)
 		var beyond := i < 0 or i > pieces
 		if i < 0:
-			x -= rise * WALK_ON_SLOPE
+			x -= rise * end_slope
 		elif i > pieces:
-			x += rise * WALK_ON_SLOPE
+			x += rise * end_slope
 		var row := PackedVector3Array()
 		for point in across:
 			var from_line: float = point[0]
@@ -726,31 +857,24 @@ func _build_platform(which: int) -> void:
 			row.append(_station_spot(which, x, -from_line) * (_r + height))
 		rows.append(row)
 
-	# Three colours: the wooden floor, the pale line by the track, the dark slopes.
+	# The same shape is what she walks on; of what one sees it is only the dark slopes. The floor is of boards.
 	var floor_faces := SurfaceTool.new()
-	var line_faces := SurfaceTool.new()
 	var edge_faces := SurfaceTool.new()
-	for faces: SurfaceTool in [floor_faces, line_faces, edge_faces]:
+	for faces: SurfaceTool in [floor_faces, edge_faces]:
 		faces.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in rows.size() - 1:
 		var a := rows[i]
 		var b := rows[i + 1]
 		var is_end := i == 0 or i == rows.size() - 2
 		for j in 4:
-			var faces := edge_faces
-			if not is_end and j == 1:
-				faces = line_faces
-			elif not is_end and j == 2:
-				faces = floor_faces
+			var faces := edge_faces if is_end or j == 0 or j == 3 else floor_faces
 			_face(faces, a[j], b[j], b[j + 1])
 			_face(faces, a[j], b[j + 1], a[j + 1])
 	var mesh := ArrayMesh.new()
 	floor_faces.commit(mesh)
-	line_faces.commit(mesh)
 	edge_faces.commit(mesh)
-	mesh.surface_set_material(0, Mat.pair(PLANKS))
-	mesh.surface_set_material(1, Mat.pair(Pal.CREAM))
-	mesh.surface_set_material(2, Mat.pair(Pal.DARK))
+	mesh.surface_set_material(0, Mat.pair(Pal.DARK))
+	mesh.surface_set_material(1, Mat.pair(Pal.DARK))
 
 	# The same shape is both what you see and what she walks on.
 	var platform := StaticBody3D.new()
@@ -763,6 +887,35 @@ func _build_platform(which: int) -> void:
 	shape.shape = mesh.create_trimesh_shape()
 	platform.add_child(shape)
 	add_child(platform)
+	_lay_boards(which)
+
+
+## The boards of a platform, each a little different, and the pale line along the edge by the track.
+func _lay_boards(which: int) -> void:
+	var wood := Painted.new()
+	var tones := Painted.tones(PLANKS, 0.08)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + which
+	var many := 32
+	var each := PLATFORM_HALF * 2.0 / many
+	var along := PLATFORM_NEAR + EDGE_LINE
+	for i in many:
+		# Every board is of two, that meet now here and now there.
+		var cut := along + (PLATFORM_FAR - along) * float([0.38, 0.66, 0.52][i % 3])
+		var x := -PLATFORM_HALF + (i + 0.5) * each
+		for piece: Array in [[along, cut], [cut, PLATFORM_FAR]]:
+			var middle := (float(piece[0]) + float(piece[1])) * 0.5
+			var at := _station_spot(which, x, -middle)
+			var frame := Transform3D(_planet.upright_basis(at, _station_spot(which, x, 0.0)), at * (_r + PLATFORM_HIGH - 0.018 + rng.randf_range(-0.004, 0.003)))
+			wood.add(Painted.block(Vector3(each - 0.016, 0.05, float(piece[1]) - float(piece[0]) - 0.012), 0.008), frame, tones[rng.randi() % 4], 1.0)
+	for i in 7:
+		var x := -PLATFORM_HALF + (i + 0.5) * PLATFORM_HALF * 2.0 / 7.0
+		var at := _station_spot(which, x, -PLATFORM_NEAR - EDGE_LINE * 0.5)
+		wood.add(Painted.block(Vector3(PLATFORM_HALF * 2.0 / 7.0 - 0.01, 0.06, EDGE_LINE - 0.01), 0.012),
+				Transform3D(_planet.upright_basis(at, _station_spot(which, x, 0.0)), at * (_r + PLATFORM_HIGH - 0.016)), [Color("fbf4dc"), Color("d9cba6")], 0.5)
+	var shown := wood.shown(false)
+	add_child(shown)
+	world.horizon.watch(shown, _station_spot(which, 0.0, -2.3), 5.0, raise + 0.3)
 
 
 ## Adds one flat three-cornered face, turned so that it faces away from the planet.
@@ -779,127 +932,25 @@ func _face(faces: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 		faces.add_vertex(corner)
 
 
-## Flowers and tufts of grass are sown all over the planet before the railway
-## is built. This hides the ones that would poke up through a platform.
-func _weed_platforms() -> void:
-	var nothing := Basis.from_scale(Vector3.ZERO)
-	for found in world.find_children("*", "MultiMeshInstance3D", true, false):
-		var carpet: MultiMeshInstance3D = found
-		if is_ancestor_of(carpet) or carpet.multimesh == null:
-			continue
-		var batch := carpet.multimesh
-		if batch.transform_format != MultiMesh.TRANSFORM_3D:
-			continue
-		var to_world := carpet.global_transform
-		for i in batch.instance_count:
-			var own := batch.get_instance_transform(i)
-			if _is_on_a_platform((to_world * own.origin).normalized()):
-				batch.set_instance_transform(i, Transform3D(nothing, own.origin))
-
-
-func _is_on_a_platform(dir: Vector3) -> bool:
-	var aside := dir.dot(_axis) * _r
-	var along := atan2(dir.dot(_east), dir.dot(_start))
-	for which in 2:
-		var from_line := aside * (1.0 - 2.0 * which)
-		var from_middle := absf(wrapf(along - PI * which, -PI, PI)) * _r
-		if from_middle < PLATFORM_HALF + 0.6 and from_line > PLATFORM_NEAR - 0.3 and from_line < PLATFORM_FAR + 0.6:
-			return true
-	return false
-
-
-## A small roofed shelter with a bench and the station's name on top. Its open
-## front is toward -Z; it stands on its own origin.
-func _make_shelter() -> Node3D:
-	var s := Node3D.new()
-	var wood := Mat.pair(Pal.WOOD)
-	var dark := Mat.pair(Pal.DARK)
-	var cream := Mat.pair(Pal.CREAM)
-	var red := Mat.pair(Pal.RED)
-
-	# Four posts, a back wall toward the town, and beams under the roof.
-	for x: float in [-1.14, 1.14]:
-		for z: float in [-0.58, 0.58]:
-			Build.box(s, Vector3(0.12, 2.3, 0.12), wood, Vector3(x, 1.05, z))
-	Build.box(s, Vector3(2.28, 1.6, 0.08), cream, Vector3(0.0, 0.95, 0.58))
-	Build.box(s, Vector3(2.3, 0.34, 0.1), dark, Vector3(0.0, 0.07, 0.58))
-	for z: float in [-0.58, 0.58]:
-		Build.box(s, Vector3(2.5, 0.12, 0.14), wood, Vector3(0.0, 2.2, z))
-
-	# A striped roof with two sloping halves, like the awnings of the shops.
-	for i in 7:
-		var stripe := red if i % 2 == 0 else cream
-		var x := -1.2 + i * 0.4
-		Build.box(s, Vector3(0.4, 0.07, 0.96), stripe, Vector3(x, 2.4, -0.43), Vector3(-19.0, 0.0, 0.0))
-		Build.box(s, Vector3(0.4, 0.07, 0.96), stripe, Vector3(x, 2.4, 0.43), Vector3(19.0, 0.0, 0.0))
-	Build.box(s, Vector3(2.86, 0.09, 0.16), dark, Vector3(0.0, 2.57, 0.0))
-
-	# The name board stands on the ridge and reads the same from both sides.
-	for x: float in [-0.8, 0.8]:
-		Build.box(s, Vector3(0.08, 0.3, 0.08), wood, Vector3(x, 2.7, 0.0))
-	Build.box(s, Vector3(2.1, 0.64, 0.06), dark, Vector3(0.0, 3.1, 0.0))
-	Build.box(s, Vector3(1.96, 0.5, 0.1), cream, Vector3(0.0, 3.1, 0.0))
-	for side: float in [-1.0, 1.0]:
-		var label := Label3D.new()
-		label.text = station_name
-		label.font_size = 96
-		label.pixel_size = 0.0046 * minf(1.0, 6.0 / station_name.length())
-		label.modulate = Pal.COFFEE
-		label.outline_size = 0
-		label.double_sided = false
-		label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-		label.position = Vector3(0.0, 3.1, 0.056 * side)
-		if side < 0.0:
-			label.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-		s.add_child(label)
-
-	# A bench to wait on, looking at the track.
-	var bench := Decor.bench()
-	bench.position = Vector3(0.0, 0.0, 0.2)
-	s.add_child(bench)
-
-	# Solid: the back wall and the two front posts.
-	Decor.solid_box(s, Vector3(2.4, 2.3, 0.14), Vector3(0.0, 1.05, 0.58))
-	for x: float in [-1.14, 1.14]:
-		Decor.solid_box(s, Vector3(0.16, 2.3, 0.16), Vector3(x, 1.05, -0.58))
-	return s
-
-
-## A little pile of luggage waiting for the train: a crate, a red suitcase on
-## top of it, and a bag standing beside. Its front is toward -Z.
-func _make_luggage() -> Node3D:
-	var pile := Node3D.new()
-	var dark := Mat.pair(Pal.DARK)
-	var cream := Mat.pair(Pal.CREAM)
-	Build.box(pile, Vector3(0.62, 0.48, 0.5), Mat.pair(Pal.WOOD), Vector3(0.0, 0.2, 0.0))
-	for x: float in [-0.2, 0.2]:
-		Build.box(pile, Vector3(0.07, 0.5, 0.52), dark, Vector3(x, 0.2, 0.0))
-	var suitcase := Build.pivot(pile, Vector3(0.02, 0.55, 0.0), Vector3(0.0, 14.0, 0.0))
-	Build.box(suitcase, Vector3(0.52, 0.2, 0.36), Mat.pair(Pal.RED))
-	for x: float in [-0.15, 0.15]:
-		Build.box(suitcase, Vector3(0.06, 0.21, 0.37), cream, Vector3(x, 0.0, 0.0))
-	Build.box(suitcase, Vector3(0.16, 0.05, 0.04), dark, Vector3(0.0, 0.0, -0.2))
-	var bag := Build.pivot(pile, Vector3(0.62, 0.0, 0.08), Vector3(0.0, -18.0, 0.0))
-	Build.box(bag, Vector3(0.4, 0.42, 0.24), Mat.pair(Pal.PLUM), Vector3(0.0, 0.17, 0.0))
-	Build.box(bag, Vector3(0.42, 0.06, 0.26), cream, Vector3(0.0, 0.26, 0.0))
-	Build.box(bag, Vector3(0.14, 0.05, 0.05), dark, Vector3(0.0, 0.41, 0.0))
-	Decor.solid_box(pile, Vector3(1.1, 0.8, 0.54), Vector3(0.26, 0.35, 0.03))
-	return pile
-
-
 # ------------------------------------------------------------ building the train
 
 func _build_train() -> void:
+	_engine_ahead = Car.ENGINE_TO_WAGON[style]
+	_smoke = Smoke.new()
+	add_child(_smoke)
 	_wagon = Car.new()
 	_wagon.kind = Car.WAGON
-	_wagon.paint = paint
 	_wagon.name = "Wagon"
 	_engine = Car.new()
 	_engine.kind = Car.ENGINE
-	_engine.paint = paint
 	_engine.driver_kind = driver_kind
 	_engine.watch = _player
 	_engine.name = "Engine"
-	add_child(_wagon)
-	add_child(_engine)
+	for car: Car in [_wagon, _engine]:
+		car.style = style
+		car.smoke = _smoke
+		add_child(car)
 	seat = _wagon.seat
+	_ride = Ride.new()
+	_ride.train = self
+	add_child(_ride)

@@ -68,6 +68,24 @@ func _play(which: String) -> void:
 	_player.play()
 
 
+## (koti) She puts on a record at home: this piece begins now, also if the music was off.
+func put_on(which: String) -> void:
+	_borrowed = _borrowed or not on
+	on = true
+	_player.stream_paused = false
+	_play(which)
+
+
+## She goes out: if the music was off before she put on a record, it is off again.
+func give_back() -> void:
+	if _borrowed:
+		_borrowed = false
+		turn(false)
+
+
+var _borrowed := false
+
+
 func is_playing() -> bool:
 	return _player.playing
 

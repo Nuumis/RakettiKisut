@@ -89,17 +89,28 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_mars()
+	await rest()
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4040
 	_build_settlement(rng)
+	await rest()
 	_build_rocks(rng)
-	_build_plants(rng)
+	await rest()
+	await _build_plants(rng)
+	await rest()
 	_build_moons()
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
 	cats = add_part(MarsCats.new(), "MarsCats")
+	await rest()
 	add_part(DustDevils.new(), "DustDevils")
+	await rest()
 	quest = add_part(MarsQuest.new(), "MarsQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -430,11 +441,18 @@ func _boulder(rng: RandomNumberGenerator) -> Node3D:
 # ------------------------------------------------------------ plants
 
 func _build_plants(rng: RandomNumberGenerator) -> void:
-	_sprinkle(SPIRES, rng, func() -> Node3D: return _spire(rng), 17.0, 5.5, true)
-	_sprinkle(CURLS, rng, func() -> Node3D: return _curl(rng), 12.0, 4.5, true)
-	_sprinkle(CACTI, rng, func() -> Node3D: return _cactus(rng), 9.0, 3.5, false)
-	_sprinkle(BOULDERS, rng, func() -> Node3D: return _boulder(rng), 9.0, 3.0, false)
-	_tufts_in(_spots(TUFTS, rng, 0.0, 0.8), Mat.cel(Color("f6cf9a"), Color("cf9560")))
+	await _sprinkle(SPIRES, rng, func() -> Node3D: return _spire(rng), 17.0, 5.5, true)
+	await rest()
+	await _sprinkle(CURLS, rng, func() -> Node3D: return _curl(rng), 12.0, 4.5, true)
+	await rest()
+	await _sprinkle(CACTI, rng, func() -> Node3D: return _cactus(rng), 9.0, 3.5, false)
+	await rest()
+	await _sprinkle(BOULDERS, rng, func() -> Node3D: return _boulder(rng), 9.0, 3.0, false)
+	await rest()
+	var tuft_spots := _spots(TUFTS, rng, 0.0, 0.8)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("f6cf9a"), Color("cf9560")))
+	await rest()
 	var pebble := SphereMesh.new()
 	pebble.radius = 0.09
 	pebble.height = 0.1
@@ -442,6 +460,7 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 	pebble.rings = 3
 	for paint in [DEEP, STRIPE]:
 		_carpet(pebble, Mat.pair(paint), _spots(PEBBLES / 2, rng, 0.0, 0.2), 0.01)
+		await rest()
 	# Little lights that grow in the sand, most of them round the spring.
 	var bud := SphereMesh.new()
 	bud.radius = 0.055
@@ -455,6 +474,7 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 		if is_plantable(dir, 0.4):
 			buds.append([dir, rng.randf_range(0.8, 1.6), bearing])
 	_carpet(bud, Mat.glow(GLOW), buds, 0.06)
+	await rest()
 
 
 ## A mint-green plant that curls up at the top like a fern, with a glowing bud.
@@ -579,7 +599,9 @@ func _add_life() -> void:
 	life.add_herd("ladybug", 6, [0, 1])
 	life.add_herd("rabbit", 4, [3, 2], village(Vector2(-27.0, 24.0)), 5.0)
 	life.add_herd("hedgehog", 3, [0], night(Vector2(20.0, 6.0)), 6.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "mars")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 
 	var hidden := Secrets.new()
 	hidden.number = 6
@@ -589,6 +611,7 @@ func _add_life() -> void:
 	hidden.hide_thing("helmet")
 	hidden.hide_thing("paw_stone")
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 ## The rocket comes down between the craters or on the flat floor of one, but not on the slopes.

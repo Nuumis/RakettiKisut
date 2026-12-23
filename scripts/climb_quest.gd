@@ -291,7 +291,7 @@ func _lay_coins() -> void:
 	var number := 0
 	for tree in world.trees:
 		for at: Vector3 in tree.coins:
-			_coins.append({"number": number, "at": tree.global_transform * at, "up": tree.global_basis.y.normalized()})
+			_coins.append({"number": number, "at": tree.transform * at, "up": tree.basis.y.normalized()})
 			number += 1
 	var taken := _numbers("climb_coins", number)
 	for i in range(_coins.size() - 1, -1, -1):

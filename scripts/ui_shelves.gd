@@ -17,6 +17,8 @@ const Shelf := preload("res://scripts/ui_shelf.gd")
 const Stall := preload("res://scripts/ui_stall.gd")
 const Block := preload("res://scripts/ui_button.gd")
 const Portrait := preload("res://scripts/portrait.gd")
+const Sets := preload("res://scripts/clothes_sets.gd")  # (area vaatteet)
+const Fisher := preload("res://scripts/fisher.gd")
 
 const WIDE := 1040.0
 const HIGH := 606.0
@@ -26,7 +28,8 @@ const WORDS_AT := 482.0
 const WORDS_HIGH := 106.0
 ## The picture on each rack's button.
 const RACKS := {"jacket": "jacket_denim", "head": "hat_beanie", "neck": "scarf_red", "necklace": "necklace_heart",
-	"dress": "dress_green", "feet": "boots_red", "back": "monkey_pal"}
+	"dress": "dress_green", "feet": "boots_red", "back": "monkey_pal",
+	"shirt": "shirt_stripes", "legs": "legs_jeans", "glasses": "glasses_round"}  # (area sankari: these three)
 
 var hud
 ## All the things now on the shelves.
@@ -42,9 +45,16 @@ var _do: Block
 var _also: Block
 var _shut: Block
 var _racks: Array[Button] = []
+## (area vaatteet) In the shop: how many of the lists of clothes that come later are here now, and how many she has looked
+## at on each rack. A rack with something new on it has a small star, and the new things hang first.
+var _arrived := 0
+var _seen := {}
+var _dots: PageDots
 var _rack_name: Label
 var _empty: Label
 var _mirror: Portrait
+## (area sankari) What the child had on when the mirror was last looked into.
+var _put_on := {}
 var _day_paints := {}
 var _shown: Tile
 
@@ -86,12 +96,13 @@ func _hang_sign(text: String, at_y: float) -> void:
 # ------------------------------------------------------------ the shops
 
 func open_shop(kind: String) -> void:
-	var shop: Dictionary = Items.SHOPS[kind]
+	var shop: Dictionary = Items.shop(kind)
 	var clothes: bool = shop.get("clothes", false)
 	_make_frame(Vector2(WIDE, HIGH), 18.0)
 	var stall := Stall.new(kind if Stall.AWNINGS.has(kind) else "", _frame.size)
 	_frame.add_child(stall)
 	if clothes:
+		_come_in(shop.get("owned_only", false))
 		_build_racks(stall, kind)
 	else:
 		_build_boards(stall, shop)
@@ -137,6 +148,7 @@ func _build_racks(stall: Stall, kind: String) -> void:
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame.add_child(glass)
 	_mirror = Portrait.new({"wearing": Game.wearing.duplicate(), "rod": "", "held": ""})
+	_put_on = Game.wearing.duplicate()
 	(_mirror.material as ShaderMaterial).set_shader_parameter(&"radius", 30.0)
 	glass.add_child(_mirror)
 	_mirror.live(true)
@@ -148,9 +160,14 @@ func _build_racks(stall: Stall, kind: String) -> void:
 	row.add_theme_constant_override("separation", 6)
 	_frame.add_child(row)
 	row.add_child(Icon.new("ps_l1", 40.0))
+	# (area sankari) There are so many racks now that their buttons fill the row: the pressed one says which it is.
+	var share: float = minf(62.0, (730.0 - 80.0 - 6.0 * (Items.WARDROBE.size() + 1)) / Items.WARDROBE.size())
 	for i in Items.WARDROBE.size():
-		var rack := Block.new("", RACKS[Items.WARDROBE[i][1]], "quiet", 40.0)
-		rack.custom_minimum_size = Vector2(62.0, 58.0)
+		var picture: String = RACKS[Items.WARDROBE[i][1]]
+		if picture == "dress_green" and Game.look()["kind"] == "boy":
+			picture = "dress_dungarees"
+		var rack := Block.new("", picture, "quiet", 40.0)
+		rack.custom_minimum_size = Vector2(share, 58.0)
 		rack.focus_mode = Control.FOCUS_NONE
 		rack.toggle_mode = true
 		rack.add_theme_stylebox_override("pressed", Style.block("press", "down"))
@@ -158,18 +175,27 @@ func _build_racks(stall: Stall, kind: String) -> void:
 		rack.pressed.connect(func() -> void: hud._show_rack(i))
 		row.add_child(rack)
 		_racks.append(rack)
+		if _has_new(i):
+			var star := NewStar.new()
+			star.position = Vector2(share - 20.0, -9.0)
+			rack.add_child(star)
 	row.add_child(Icon.new("ps_r1", 40.0))
 	_rack_name = Style.words("", Style.NAMES - 4, true)
 	_rack_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rack_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rack_name.visible = share >= 62.0
 	row.add_child(_rack_name)
 
 	var top := high + 72.0
-	var between := (WORDS_AT - 12.0 - top - cell.y * 2.0) if kind == "clothes" else 18.0
+	var between := (WORDS_AT - 22.0 - top - cell.y * 2.0) if kind == "clothes" else 18.0  # (area vaatteet: room for the dots)
 	between = clampf(between, 2.0, 26.0)
 	for k in 2:
 		stall.rails.append(Rect2(left + 4.0, top + 2.0 + k * (cell.y + between), 722.0, 9.0))
 	_add_shelf(Shelf.new(6, 2, cell, between), Vector2(left - Shelf.ROOM + 2.0, top - Shelf.ROOM - 8.0))
+	_dots = PageDots.new(_shelves[-1])
+	_dots.position = Vector2(left, top + cell.y * 2.0 + between + 3.0)
+	_dots.size = Vector2(730.0, 14.0)
+	_frame.add_child(_dots)
 	_empty = Style.words("", Style.BODY)
 	_empty.position = Vector2(left, top + 60.0)
 	_empty.size = Vector2(730.0, 60.0)
@@ -229,7 +255,7 @@ func _build_words(big: Vector2, at_y := WORDS_AT) -> void:
 ## Puts everything on the shelves again (after every purchase, so that numbers are
 ## always right) and chooses thing number `index`; -1 is for the likeliest one.
 func refill(index: int) -> void:
-	var shop: Dictionary = Items.SHOPS[hud._shop_kind]
+	var shop: Dictionary = Items.shop(hud._shop_kind)
 	if _purse != null:
 		_purse.text = str(Game.coins)
 		_purse_box.reset_size()
@@ -294,6 +320,15 @@ func _fill_boards(shop: Dictionary) -> void:
 			if tile.mark == "own":
 				tile.does = "Käytä"
 				tile.pressed.connect(func() -> void: hud._use_lure_here(id, index))
+		elif hers and item.has("float"):
+			# (kalastus) And which of her floats.
+			tile.mark = "on" if Fisher.float_id() == id else "own"
+			if tile.mark == "own":
+				tile.does = "Käytä"
+				tile.pressed.connect(func() -> void:
+					Fisher.set_float(id)
+					Sfx.play("blip")
+					hud._fill_shop(index))
 		elif hers:
 			tile.mark = "own"
 		else:
@@ -320,7 +355,7 @@ func _fill_boards(shop: Dictionary) -> void:
 		tile.picture = 92.0
 		if have > 0:
 			tile.many = have
-			tile.price = Items.ITEMS[id]["sell"]
+			tile.price = Game.worth(id)  # (kalastus: a big fish is worth more; the best one goes first)
 			tile.paid = true
 			tile.does = "Myy"
 			tile.pressed.connect(hud._sell.bind(id, 1, tiles.size()))
@@ -344,13 +379,11 @@ func _fill_racks(owned_only: bool) -> void:
 		_racks[i].set_pressed_no_signal(i == hud._tab)
 	_rack_name.text = Items.WARDROBE[hud._tab][0]
 	var list: Array[Tile] = []
-	for id in Items.clothes_for(part):
-		if not Game.has(id) and (owned_only or Items.ITEMS[id].get("gift", false)):
-			continue
+	for id: String in _hanging(hud._tab, owned_only):  # (area sankari: a rack may be for two parts, and shows what suits this child)
 		var tile := Tile.new(id, _shelves[0].cell)
 		_name_it(tile, id)
 		tile.picture = 92.0
-		tile.hung = "hanger" if part in ["jacket", "dress"] else "hook"
+		tile.hung = "hanger" if part in ["jacket", "dress", "shirt"] else "hook"
 		var index := tiles.size()
 		if not Game.has(id):
 			tile.price = Game.price(id)
@@ -373,6 +406,48 @@ func _fill_racks(owned_only: bool) -> void:
 		_empty.text = {"back": "Kukaan ei ole vielä selässäsi. Käy viidakossa!", "necklace": "Ei vielä koruja. Vaatekaupasta saa!"}.get(
 				part, "Ei vielä vaatteita. Vaatekaupasta saa!")
 		_look_in_mirror("")
+
+
+## (area vaatteet) She comes to the shop, and whatever has arrived since the last time is hung on the racks.
+func _come_in(owned_only: bool) -> void:
+	if owned_only:
+		return
+	Sets.come_in(Game.extra, Time.get_date_string_from_system())
+	_arrived = Sets.arrived(Game.extra)
+	if typeof(Game.extra.get("racks_seen")) != TYPE_DICTIONARY:
+		# The very first time everything is new, and that needs no stars.
+		var all := {}
+		for i in Items.WARDROBE.size():
+			all[Items.WARDROBE[i][1]] = _arrived
+		Game.extra["racks_seen"] = all
+	_seen = Game.extra["racks_seen"].duplicate()
+
+
+## Whether something hangs on this rack that has come since she last looked at it.
+func _has_new(index: int) -> bool:
+	return not _seen.is_empty() and Items.on_rack(index, Game.look()["kind"]).any(func(id: String) -> bool: return _is_new(index, id))
+
+
+func _is_new(index: int, id: String) -> bool:
+	var comes := Sets.comes(id)
+	return comes > int(_seen.get(Items.WARDROBE[index][1], _arrived)) and comes <= _arrived and not Items.ITEMS[id].get("gift", false)
+
+
+## What hangs on a rack: at home all that is hers, in the shop also what is for sale now, the newest first. The order stays
+## as it is for as long as the window is open.
+func _hanging(index: int, owned_only: bool) -> Array:
+	var fresh := []
+	var rest := []
+	for id: String in Items.on_rack(index, Game.look()["kind"]):
+		if not Game.has(id) and (owned_only or Items.ITEMS[id].get("gift", false) or Sets.comes(id) > _arrived):
+			continue
+		(fresh if not owned_only and _is_new(index, id) else rest).append(id)
+	if not owned_only:
+		Game.extra["racks_seen"][Items.WARDROBE[index][1]] = _arrived
+		for star in _racks[index].get_children():
+			if star is NewStar:
+				star.queue_free()
+	return fresh + rest
 
 
 func _name_it(tile: Tile, id: String) -> void:
@@ -405,6 +480,16 @@ func _by_day(node: Node) -> void:
 		elif thing is MeshInstance3D and thing.mesh != null:
 			for i in thing.mesh.get_surface_count():
 				thing.set_surface_override_material(i, _day_paint(thing.get_active_material(i)))
+	# (area vaatteet) The child herself changes some of her paints as she lives: hair is pressed under a hat, the face
+	# blinks and laughs, ribbons bend. She must do it to those that are seen here.
+	if node == _mirror and _mirror.girl != null:
+		var girl := _mirror.girl
+		girl._face = _day_paint(girl._face)
+		girl._tail_paint = _day_paint(girl._tail_paint)
+		for i in girl._hair.size():
+			girl._hair[i] = _day_paint(girl._hair[i])
+		for sway in girl._sways + girl.outfit_sways:
+			sway._paint = _day_paint(sway._paint)
 
 
 func _day_paint(paint: Material) -> Material:
@@ -423,9 +508,20 @@ func _look_in_mirror(id: String) -> void:
 		return
 	# What goes on her back is seen when she turns round.
 	_mirror.turned = 38.0 if Items.WARDROBE[hud._tab][1] == "back" else Portrait.TURNED
+	if Items.ITEMS.get(id, {}).get("style", "") in ["balloon", "star_balloon"]:
+		_mirror.turned = Portrait.TURNED  # (area vaatteet: it is over her shoulder)
 	var wearing: Dictionary = Game.wearing.duplicate()
 	if id != "":
-		wearing[Items.ITEMS[id]["wear"]] = id
+		Game.put_in(wearing, id)  # (area sankari: a dress takes the shirt and the trousers off)
+	# (area sankari) Something new has just been put on for good: the child in the mirror likes it.
+	for part: String in Game.wearing:
+		if Game.wearing[part] != _put_on.get(part):
+			# (area vaatteet) And if a costume is whole now, she does what belongs to it.
+			var costume := Sets.whole(Game.wearing)
+			if costume == "" or costume == Sets.whole(_put_on) or not _mirror.girl.delight():
+				_mirror.girl.react(part)
+			break
+	_put_on = Game.wearing.duplicate()
 	if wearing == _mirror._look["wearing"]:
 		return
 	_mirror._look["wearing"] = wearing
@@ -487,14 +583,21 @@ func open_lures() -> void:
 	for id in Items.ITEMS:
 		if Items.ITEMS[id].has("lure") and Game.has(id):
 			owned.append(id)
-	_make_frame(Vector2(820.0, 396.0), 0.0)
+	# (kalastus) Her floats are on a shelf of their own, once she has one to choose.
+	var floats := not Fisher.floats().is_empty()
+	var lower := 186.0 if floats else 0.0
+	_make_frame(Vector2(820.0, 396.0 + lower), 0.0)
 	var stall := Stall.new("", _frame.size)
 	stall.boards.append(Rect2(34.0, 206.0, 752.0, 17.0))
+	if floats:
+		stall.boards.append(Rect2(34.0, 206.0 + lower, 752.0, 17.0))
 	_frame.add_child(stall)
-	_hang_sign("Uistimet", -22.0)
+	_hang_sign("Uistimet" if not floats else "Uistimet ja kohot", -22.0)
 	_add_shelf(Shelf.new(5, 1, Vector2(146.0, 150.0)), Vector2((820.0 - 146.0 * 5.0) * 0.5 - Shelf.ROOM, 43.0))
-	_build_words(_frame.size, 266.0)
-	if owned.is_empty():
+	if floats:
+		_add_shelf(Shelf.new(5, 1, Vector2(146.0, 150.0)), Vector2((820.0 - 146.0 * 5.0) * 0.5 - Shelf.ROOM, 43.0 + lower))
+	_build_words(_frame.size, 266.0 + lower)
+	if owned.is_empty() and not floats:
 		var none := Style.words("Sinulla ei ole vielä uistimia. Tavarakaupasta saa!", Style.BODY)
 		none.position = Vector2(250.0, 90.0)
 		none.size = Vector2(500.0, 90.0)
@@ -527,96 +630,72 @@ func refill_lures(index: int) -> void:
 		list.append(tile)
 		tiles.append(tile)
 	_shelves[0].fill(list)
+	if _shelves.size() > 1:
+		_fill_floats()
 	_choose(index)
 
 
-# ------------------------------------------------------------ the fish book
-
-## Every kind of fish on the two pages of a book. Those she has not caught yet
-## are only shadows.
-func open_book() -> void:
-	_make_frame(Vector2(1060.0, 590.0), 8.0)
-	_frame.add_child(Pages.new(_frame.size))
-	_hang_sign("Kalakirja", -20.0)
-	var shelf := Shelf.new(8, 2, Vector2(112.0, 142.0), 12.0)
-	shelf.fold = 60.0
-	shelf.size.x += shelf.fold
-	_add_shelf(shelf, Vector2((1060.0 - shelf.size.x) * 0.5, 48.0))
-	_name = Style.words("", Style.NAMES + 4, true)
-	_name.position = Vector2(70.0, 410.0)
-	_name.size = Vector2(420.0, 50.0)
-	_about = Style.words("", Style.BODY)
-	_about.position = Vector2(72.0, 462.0)
-	_about.size = Vector2(420.0, 50.0)
-	_frame.add_child(_name)
-	_frame.add_child(_about)
-	_where = Style.words("", Style.BODY)
-	_where.position = Vector2(582.0, 418.0)
-	_where.size = Vector2(400.0, 70.0)
-	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_frame.add_child(_where)
-	_shut = Block.new("Sulje", "ps_circle", "quiet", 34.0)
-	_shut.focus_mode = Control.FOCUS_NONE
-	_frame.add_child(_shut)
-	_shut.reset_size()
-	_shut.position = Vector2(1060.0 - _shut.size.x - 62.0, 490.0)
-	_shut.pressed.connect(func() -> void: hud.step_back())
-
-	var caught := Game.caught()
+## (kalastus) The floats she has, and the plain one that belongs to every rod. Pressing the
+## one that is in use closes the window, as with the lures.
+func _fill_floats() -> void:
 	var list: Array[Tile] = []
-	for id in Items.FISH:
-		var got := int(caught.get(id, 0))
-		var places := []
-		for water in Items.FISH[id]["waters"]:
-			if Items.FISH[id]["waters"][water] >= 1.0:
-				places.append(Items.WATER_NAMES[water])
-		var tile := Tile.new(id if got > 0 else "mystery", shelf.cell)
-		tile.picture = 96.0
-		tile.many = got
-		tile.faint = got == 0
-		tile.title = Items.ITEMS[id]["name"] if got > 0 else "???"
-		tile.about = "Saatu %d" % got if got > 0 else "Vielä saamatta"
-		tile.set_meta("where", ", ".join(places) if not places.is_empty() else "missä vain, hyvin harvoin")
-		tile.focus_entered.connect(func() -> void: _where.text = tile.get_meta("where"))
+	for id: String in ["float_plain"] + Fisher.floats():
+		var tile := Tile.new(id, _shelves[1].cell)
+		_name_it(tile, id)
+		var used := Fisher.float_id() == id
+		if used:
+			tile.mark = "on"
+		else:
+			tile.does = "Käytä"
+		var number := tiles.size()
+		tile.pressed.connect(func() -> void:
+			if used:
+				hud.step_back()
+				return
+			Fisher.set_float(id)
+			Sfx.play("blip")
+			refill_lures(number))
 		list.append(tile)
 		tiles.append(tile)
-	shelf.fill(list)
-	var first := 0
-	for i in list.size():
-		if list[i].many > 0:
-			first = i
-			break
-	_choose(first)
+	_shelves[1].fill(list)
 
 
-var _where: Label
-
-
-## The open book: a red cover, two pages and the fold between them.
-class Pages extends Control:
-	func _init(big: Vector2) -> void:
-		size = big
+## (area vaatteet) A small star on a rack that has something new.
+class NewStar extends Control:
+	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(28.0, 28.0)
 
 	func _draw() -> void:
+		var points := PackedVector2Array()
+		for k in 10:
+			var a := deg_to_rad(36.0 * k - 90.0 + 8.0)
+			points.append(Vector2(14.0, 14.0) + Vector2(cos(a), sin(a)) * (13.5 if k % 2 == 0 else 6.8))
 		var item := get_canvas_item()
-		var cover := Ink.outline(size, 18.0, 6, 1.6)
-		Ink.shadow(item, cover, Vector2(4.0, 9.0))
-		Ink.cut_out(item, cover, Vector2.ZERO, Pal.SCARLET, Pal.RED[1], 14.0)
-		Ink.ink(item, cover, Vector2.ZERO, 3.0)
-		for side in 2:
-			# Some pages under the open one show at its edge.
-			for k in 3:
-				var wide := size.x * 0.5 - 22.0
-				var out := 8.0 - k * 4.0
-				var at := Vector2(22.0 - out if side == 0 else size.x * 0.5 + out, 20.0 + k * 1.5)
-				var page := Ink.outline(Vector2(wide, size.y - 42.0), 9.0, 21 + side * 5 + k, 1.4)
-				Ink.cut_out(item, page, at, Style.PAGE, Style.PAPER_DEEP.lerp(Style.PAGE, 0.35), 20.0)
-				Ink.ink(item, page, at, 2.0 if k == 2 else 1.5, Style.INK, side + k)
-		# The shade in the fold.
-		var x := size.x * 0.5
-		for k in 4:
-			draw_rect(Rect2(x - 22.0 + k * 5.0, 24.0, 44.0 - k * 10.0, size.y - 50.0), Color(Style.PAPER_DEEP, 0.22))
-		Ink.stroke(item, PackedVector2Array([Vector2(x, 22.0), Vector2(x + 1.0, size.y - 24.0)]), 3.0)
-		for side in 2:
-			Ink.stroke(item, PackedVector2Array([Vector2(70.0 + side * 510.0, 392.0), Vector2(478.0 + side * 510.0, 390.0)]), 2.0, Color(Style.BOARD, 0.8), side + 4)
+		Ink.shadow(item, points, Vector2(1.0, 2.5))
+		Ink.cut_out(item, points, Vector2.ZERO, Pal.pair_named("YELLOW")[0], Pal.pair_named("YELLOW")[1], 3.0)
+		Ink.ink(item, points, Vector2.ZERO, 2.0)
+
+
+## (area vaatteet) Which page of a long rack is open: a dot for each, and nothing where there is only one.
+class PageDots extends Control:
+	var _shelf: Shelf
+	var _last := Vector2i(-1, -1)
+
+	func _init(shelf: Shelf) -> void:
+		_shelf = shelf
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_delta: float) -> void:
+		var now := Vector2i(_shelf.pages(), _shelf.page)
+		if now != _last:
+			_last = now
+			queue_redraw()
+
+	func _draw() -> void:
+		if _last.x < 2:
+			return
+		for i in _last.x:
+			var at := Vector2(size.x * 0.5 + (i - (_last.x - 1) * 0.5) * 20.0, size.y * 0.5)
+			draw_circle(at, 6.2 if i == _last.y else 4.4, Style.INK, true, -1.0, true)
+			draw_circle(at, 4.2 if i == _last.y else 2.8, Style.CHOSEN if i == _last.y else Style.PAGE, true, -1.0, true)

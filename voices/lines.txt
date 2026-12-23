@@ -308,6 +308,25 @@ Hiii!
 Hei!
 Hups!
 Hihii!
+Löylyn jälkeen järveen. Molskis!
+Kolme kauhallista, niin posket punoittavat.
+Minä vain haistelen.
+Yksi karkki päivässä. Mutta päivä on pitkä!
+Kokeilen lattiaa. Se on hyvä lattia.
+Tämä vene ei vuoda. Paitsi vedessä.
+Katso tuota hattua! Olisin siinä hieno.
+Täällä on kylän paras korvapuusti.
+Istu ihmeessä! Tuoli on lämmin.
+Minä juon kaakaota vain silloin, kun hengitän.
+Vaahtokarkki ensin, sitten kaakao.
+Shh. Katselen pilviä.
+Tuo pilvi on ihan kissan näköinen.
+Minulle? Kiitos!
+Miten kaunis kimppu!
+Oi! Kiitos, ystävä.
+Nämä tuoksuvat kesältä.
+Oi, kultainen!
+Vielä toinen!
 
 [Marskissa]
 Miau-piip!
@@ -769,3 +788,492 @@ Vanha kirjakäärö: ”Ninja nukkuu kaksikymmentä tuntia.”
 Laatikko! Sisällä nukkuu kissanpentu.
 Vetohiiri! Surr, surr, se tärisee.
 Pikkuinen ninja! Hups, se luuli olevansa näkymätön.
+Ostit onkimadon!
+Ostit juustopalan!
+Ostit katkaravun!
+Ostit kuu-uistimen!
+Ostit magneetin!
+Ostit sydänkohon!
+Ostit mansikkakohon!
+Ostit sienikohon!
+Ostit laivakohon!
+Ostit lyhtykohon!
+Ostit pikkujunan! Se kulkee nyt leikkihuoneessa.
+Ostit nukkekodin! Se on nyt leikkihuoneessa.
+Ostit pianon! Se on nyt tuvassa.
+Ostit levysoittimen! Se on nyt tuvassa.
+Ostit diskopallon! Se on nyt tuvan katossa.
+Ostit keinutuolin! Se on nyt tuvassa.
+Ostit käkikellon! Se on nyt tuvan seinällä.
+Ostit kiipeilypalmun! Siinä asuu nyt kissa.
+Ostit auringonkukan! Se on nyt tuvassa.
+Ostit jäätelökärryn! Se on nyt tuvassa.
+Ostit lakaisurobotin! Se ajelee nyt tuvassa.
+Ostit räsymaton! Se on nyt tuvassa.
+Ostit ruusuköynnöksen! Se kukkii nyt tuvassa.
+Ostit valonauhat! Ne ovat nyt tuvassa.
+Ostit jättinallen! Se odottaa halausta makuuhuoneessa.
+Ostit tähtilampun! Se on nyt makuuhuoneessa.
+Ostit kirjatalon! Se on nyt makuuhuoneessa.
+Ostit lumipallon! Se on nyt makuuhuoneessa.
+Ostit kuulampun! Se loistaa nyt makuuhuoneessa.
+Ostit kissankorin! Siinä nukkuu nyt kissa.
+Ostit pilvimaton! Se on nyt sängyn vieressä.
+Ostit muotokuvan! Se on nyt tuvan seinällä.
+Ostit kuninkaallisen tyynyn! Siinä istuu nyt valkoinen kissa.
+Ostit tuoksupullon! Se on nyt vaatehuoneessa.
+Ostit ankanpoikaset! Ne uivat nyt ammeessa.
+Ostit kuplavalaan! Se on nyt kylpyhuoneessa.
+Ostit kalamobilen! Kalat uivat nyt kylpyhuoneen katossa.
+Ostit napsukasvin! Se odottaa keksiä kylpyhuoneessa.
+Ostit kultakalan! Se ui nyt kylpyhuoneessa.
+Ostit sisäkeinun! Se on nyt leikkihuoneessa.
+Ostit teekutsut! Vieraat odottavat leikkihuoneessa.
+Ostit ruutumaton! Se on nyt leikkihuoneessa.
+Ostit sienilampun! Se on nyt leikkihuoneessa.
+Ostit paperilyhdyt! Ne loistavat nyt leikkihuoneessa.
+Ostit laavalampun! Se on nyt tornihuoneessa.
+Ostit tanssivan kaktuksen! Se on nyt tornihuoneessa.
+Ostit ikkunapesän! Siinä asuu nyt musta kissa.
+Ostit kissaritarin! Se vartioi nyt kokoelmahuonetta.
+Ostit samettipenkin! Istu katselemaan kaloja.
+Eväskori! Paina △, niin viltti lentää nurmelle. => Eväskori! Paina kolmiota, niin viltti lentää nurmelle.
+Tässä ei ole tilaa viltille.
+Tähti, ensimmäinen kissa avaruudessa. Hän palasi kotiin ajoissa päivälliselle.
+Kimppu on valmis!
+Olkihattu sinulle!
+Ostit raitapaidan!
+Ostit rakettipaidan!
+Ostit kissapaidan!
+Ostit pikeepaidan!
+Ostit ruutupaidan!
+Ostit tähtihupparin!
+Ostit kukkapuseron!
+Ostit neulepaidan!
+Ostit aurinkotopin!
+Ostit mansikkatunikan!
+Ostit farkut!
+Ostit shortsit!
+Ostit henkselishortsit!
+Ostit vihreät housut!
+Ostit tähtilegginsit!
+Ostit kellohameen!
+Ostit tyllihameen!
+Ostit farkkuhaalarit!
+Ostit lyhyet haalarit!
+Ostit liivimekon!
+Ostit hellemekon!
+Ostit juhlapuvun!
+Ostit kalastajan hatun!
+Ostit baskerin!
+Ostit karvalakin!
+Ostit kruunun!
+Ostit pyöreät lasit!
+Ostit aurinkolasit!
+Ostit tähtilasit!
+Ostit lapaset!
+Ostit sormikkaat!
+Ostit tennarit!
+Ostit remmikengät!
+Ostit sandaalit!
+Ostit balettitossut!
+Ostit talvisaappaat!
+Ostit raitasukat!
+Ostit vihreät sukat!
+Ostit sukkahousut!
+Ostit retkirepun!
+Hieno päähine!
+Katsopa peiliin!
+Se sopii sinulle!
+Miten kaunis koru!
+Lämpimät kädet!
+Hienot kengät!
+Hauskat sukat!
+Miten hieno selässä!
+
+[Kapteeni Kajuutta]
+Ahoi! Minä olen Kapteeni Kajuutta.
+Minulla on aarrekartta, mutta tassuni ovat jo vanhat.
+Lähde sinä! Punaisen rastin kohdalla on aarre.
+Tässä on vielä lapioni. Onnea matkaan!
+Sinä löysit sen! Hurraa!
+Arkustani löytyi toinenkin kartta.
+Mikä aarteenetsijä!
+Tämän kartan piilotin kerran saappaaseen.
+Ahoi, aarteenetsijä!
+Papukaija toi minulle tämän kartan.
+Taas yksi aarre! Merellä puhutaan sinusta jo.
+Ota tämä kartta.
+Hieno löytö!
+Tämä kartta oli eväslaatikkoni pohjalla.
+Hurraa! Lapioni on hyvissä käsissä.
+Tässä on uusi kartta.
+Tässä kartassa ei ole polkua.
+Katso kuvia. Niiden vieressä on rasti!
+Tässä kartassa on kolme kuvaa.
+Etsi ne järjestyksessä. Viimeisen vieressä on aarre!
+Voi, tämä kartta on revennyt!
+Toinen puoli lensi tuulen mukana.
+Tässä kartassa lasketaan askelia.
+Aloita isosta kuvasta!
+Tämä kartta loistaa pimeässä.
+Aarre on yöpuolella!
+Nyt se löytyi! Vanhan karttani viimeinen pala!
+Etsin sitä kolmekymmentä vuotta. Se oli hattuni alla.
+Se vie Kissakuninkaan suuren aarteen luo.
+Aarre on sinun. Sinä olet paras aarteenetsijä!
+Kysyt, miksi laivani on nurmikolla?
+Jättiläisvalas aivasti. Lensin tänne asti!
+Kerran täällä oli meri.
+Sitten joku veti tulpan irti.
+Seurasin tähtiä koko yön.
+Aamulla huomasin, että ne olivat tulikärpäsiä.
+Laivani on allerginen vedelle.
+Se aivasteli koko matkan!
+Ohitin myrskyn, kaksi valasta ja jäätelökioskin.
+Kioskille käännyin takaisin. Siinä se virhe oli.
+Tämä on oikeastaan lentävä laiva.
+Se vain lepää. Se on levännyt yksitoista vuotta.
+Voitin laivani korttipelissä mursulta.
+Mursu ei kertonut, että se pelkää merta.
+Koukkuni? Hai vei tassuni... melkein.
+Se on vaateripustin. Älä kerro kenellekään!
+Ostin kartan, jossa meri oli vihreä.
+Se olikin nurmikko.
+Kapteeni ei koskaan eksy.
+Joskus satama vain on väärässä paikassa.
+Tavarakaupan lähellä on punainen rasti.
+Kioskin lähellä on punainen rasti.
+Vaatekaupan lähellä on punainen rasti.
+Kalakaupan lähellä on punainen rasti.
+Huonekalukaupan lähellä on punainen rasti.
+Aseman lähellä on punainen rasti.
+Kotisi lähellä on punainen rasti.
+Leikkipuiston lähellä on punainen rasti.
+Laivani lähellä on punainen rasti.
+Soittolavan lähellä on punainen rasti.
+Pensassokkelon lähellä on punainen rasti.
+Puiston patsaan lähellä on punainen rasti.
+Ison tammen lähellä on punainen rasti.
+Heinäkasan lähellä on punainen rasti.
+Punaisen navetan lähellä on punainen rasti.
+Maatalon lähellä on punainen rasti.
+Tuulimyllyn lähellä on punainen rasti.
+Leipomon lähellä on punainen rasti.
+Kuumailmapallon lähellä on punainen rasti.
+Majakan lähellä on punainen rasti.
+Saunan lähellä on punainen rasti.
+Laiturin lähellä on punainen rasti.
+Telttojen lähellä on punainen rasti.
+Leirinuotion lähellä on punainen rasti.
+Jalkapallomaalin lähellä on punainen rasti.
+Puumajan lähellä on punainen rasti.
+Ison kiven lähellä on punainen rasti.
+Laulavien kivien lähellä on punainen rasti.
+Pöllön lähellä on punainen rasti.
+Suihkulähteen lähellä on punainen rasti.
+Kellotornin lähellä on punainen rasti.
+Yökylän nuotion lähellä on punainen rasti.
+Kuukioskin lähellä on punainen rasti.
+Yökylän aseman lähellä on punainen rasti.
+Tähtitornin lähellä on punainen rasti.
+Sammakkolammen lähellä on punainen rasti.
+Etsi sieltä pientä punaista lippua!
+Suuri aarre on järven saaressa.
+Sinne voi uida tai soutaa!
+Kartastasi puuttuu pala. Se on heiluvan lipun luona.
+Kaikki kahdeksan Avaruuden ihmettä!
+Kaikki kahdeksan Kissakuninkaan aarretta!
+Kaikki kahdeksan Meren helmeä!
+Kaikki kahdeksan Metsän salaa!
+Kaikki kahdeksan vanhaa lelua!
+Minulla on tähti, joka tahtoo muuttaa luoksesi.
+Sitten saat keijujen oman lyhdyn. Herätä se!
+Sitten saat laivani kellon. Se on yhä täynnä merta!
+Sitten tämäkin kuuluu sinulle. Katso!
+Yksi kaveri on odottanut sinua kauan. Hän on aika iso!
+
+[Majakka]
+Vesi on lämmintä. Kokeilin tassulla!
+Hyppytornista saa hypätä niin monta kertaa kuin haluaa.
+Minä katson, että kaikilla on kivaa.
+Voltti ilmassa ja sitten molskis!
+
+[Naava]
+Olipa kerran järvi, jossa asui pikkuinen valokala.
+Joka ilta se ui hiljaa rannan ohi ja katseli telttoja.
+Eräänä yönä kissanpentu eksyi, eikä löytänyt omaa telttaansa.
+Silloin valokala hyppäsi korkealle ja loisti kuin lyhty.
+Pentu löysi perille. Ja valokalasta tuli taivaan kirkkain tähti!
+Tiedättekö, miksi kuikka huutaa öisin?
+Kauan sitten kuikka pudotti laulunsa järven pohjaan.
+Se sukelsi sitä joka yö, ja saukko piti sille lyhtyä.
+Viimein laulu löytyi ison kiven alta. Se oli aivan märkä!
+Siksi kuikan laulu kuulostaa yhä siltä kuin se tulisi veden alta.
+
+[Riuku]
+Istu nuotiolle, niin minä soitan.
+Yksi kieli on vähän vinossa. Niin olen minäkin.
+Hiljaa soittaen kalatkin kuuntelevat.
+
+[Kattila]
+Hernekeittoa. Ja ripaus havunneulasia.
+Leirillä kaikki maistuu paremmalta.
+Kuka tiskaa? Se arvotaan aina.
+
+[Tuomari Tassula]
+Kalakisaan tarvitset ongen.
+Sen saa tavarakaupasta.
+Tervetuloa kalakisaan!
+Kisa kestää kaksi minuuttia.
+Kaikki kalat mitataan ja lasketaan yhteen!
+Uusi kisa! Nyt pisin kala voittaa.
+Uusi kisa! Kaikki kalat lasketaan yhteen.
+
+[Humppa]
+Tämä on hidas valssi. Saa tanssia!
+Kun soitan hiljaa, lintukin kuuntelee.
+Hanurissa asuu tuuli. Minä vain päästän sen ulos.
+
+[Sivellin]
+Maalaan suihkulähdettä. Siitä tuli kala.
+Sininen loppui. Nyt taivas on vihreä, ja se on hyvä niin.
+Jos seisot aivan paikallasi, pääset kuvaan!
+
+[Luuta]
+Lakaisen lehtiä. Lehdet tulevat aina takaisin.
+Hännällä pääsee nurkkiin.
+Tavarakaupan portaat ovat kylän puhtaimmat!
+
+[Pitsi]
+Tässä kirjassa kissa lentää kuuhun. Aika uskottavaa.
+Olen lukenut tämän sivun jo viisi kertaa. Nukahdan aina.
+Kun kello soi tornissa, tiedän että joku on kiivennyt ylös.
+
+[Kumu]
+Vedä narusta! Koko kylä kuulee sen.
+Täältä näkee kotisi, leikkipuiston ja myllyn.
+Minä soitan kelloa aina, kun on aika syödä. Siis usein.
+
+[Shakki]
+Tämä on kalashakkia. Kala saa hypätä, hiiri ei.
+Olen miettinyt siirtoa eilisestä asti.
+
+[Matti]
+Shakki voittaa aina. Paitsi silloin, kun minä voitan.
+Shh! Nyt hän miettii. Tai nukkuu.
+
+[Vanttu]
+Vien leipää kalakauppaan ja kalan kioskille. Vai oliko se toisin päin?
+Tämä kori ei ole raskas. Paitsi mäessä.
+Kaikki tavarat pääsevät perille, kun kävelee rauhassa.
+
+[Pisara]
+Kukat juovat aamulla, päivällä ja illalla.
+Tulppaani sanoi kiitos. Aivan hiljaa.
+Haen vettä suihkulähteestä. Se ei lopu koskaan.
+
+[Kuppi]
+Tervetuloa! Istu pöytään, niin tuon herkkuja.
+Kannan tarjotinta selässäni. En ole ikinä pudottanut mitään. Melkein.
+Mansikkakakku on tänään erityisen mansikkainen.
+
+[Taimi]
+Kaalit kasvavat paremmin, kun niille laulaa.
+Myllärin kissa ostaa kaiken, mitä pellolta nousee.
+Ota porkkana! Pupu niityllä ilahtuu siitä.
+
+[Vaahto]
+Tuuli kuivaa pyykin. Kuuntele, miten lakanat lepattavat!
+Leikkipuistossa on märkä liukumäki. Siksi pesen joka päivä.
+Yksi sukka on taas kateissa. Ehkä harakka vei sen!
+
+[Surina]
+Mehiläiset ovat kilttejä, kun kävelee hiljaa.
+Hunaja on kesää purkissa.
+Niityn kukista tulee paras hunaja.
+
+[Omppu]
+Ravista puuta, niin omena putoaa!
+Kaivossa asuu kaiku. Sano sille miau!
+Kuusimetsässä on lampi, jonka vesi on aivan musta.
+
+[Sammal]
+Metsässä kannattaa kulkea hiljaa. Silloin näkee ketun.
+Sienet nousevat yöllä, kun kukaan ei katso.
+Taikametsässä on aina ilta. Siellä kukatkin loistavat.
+Hei! Minä olen Sammal. Asun täällä ylhäällä oravien kanssa.
+Kun tuulee, talo keinuu vähän. Silloin on paras nukkua.
+Istu hiljaa karhunpesän lähellä. Joku kurkistaa sieltä.
+Köydellä pääsee lammen yli. Pidä vain lujasti kiinni!
+Vanha kuusi kaatui puron yli ennen kuin minä synnyin.
+
+[Ruusunen]
+Haista ruusua! Se tuoksuu samalta kuin eilen, vain paremmalta.
+Puistossa ui ankkoja. Ne tykkäävät leivästä.
+Joka kissalla pitäisi olla yksi oma kukka.
+
+[Tähti]
+Yöpuolella on aina pimeää. Siellä näkee kaikki tähdet.
+Laskin eilen tähtiä. Nukahdin kohdassa sata.
+Kellotornista näkee melkein koko planeetan.
+
+[Kampela]
+Järvellä asuu hauki, joka on pitempi kuin sinä!
+Verkot pitää kuivata. Ja saappaat. Ja häntä.
+Kun vesi on tyyni, kalat kuulevat ajatuksesi.
+
+[Villa-mummi]
+Istu viereen! Tästä näkee kaikki pennut.
+Neulon lapasia. Aina joku hukkaa yhden!
+Minäkin laskin raketista mahallani, kun olin pentu.
+Kivikissa nukkuu toinen silmä auki. Älä vain paina sen tassua!
+Hiekasta syntyy linna, kissa tai lohikäärme. Pennut toivovat aina lohikäärmettä.
+
+[Hilla]
+Mansikki odottaa lypsäjää navetan vieressä.
+Kanat ovat taas piilottaneet muniaan!
+Pilvellä on kuuma. Sakset ovat valmiina.
+Ravista omenapuuta, niin omenat putoavat!
+Karitsat ja vasikka juovat mielellään maitoa.
+Kasvimaalla on jo kypsää. Vedä varovasti!
+Penkit ovat tyhjiä. Kylvetäänkö jotain?
+Mansikki kiittää. Se märehtii nyt rauhassa.
+Löysit kaikki piilopesät. Kanat ihmettelevät!
+Pilvi on nyt kevyt ja iloinen.
+Olet auttanut kaikessa! Tämä hattu on sinulle, kiitos.
+
+[Kaura]
+Kaneli pitää omenista. Tarjoa sille yksi!
+Kasvimaa kasvaa, vaikka olisit poissa.
+Hyppää rohkeasti heinäkasaan!
+Traktori ei enää liiku, mutta töötätä sillä voi.
+Varsan nimi on Nöpö. Se juoksee aina emonsa mukana.
+Hyppää Kanelilla kaikki neljä estettä. Siitä saa ruusukkeen!
+Hienosti hypätty! Ruusuke sopii Kanelille.
+Heitä heinää aidan yli, niin kaikki tulevat syömään.
+Olet hyvä apulainen! Näillä saappailla tarkenee lätäkössäkin.
+
+[Jauho]
+Kun siivet pyörivät, kivet jauhavat.
+Uuni on lämmin. Mitä leivotaan?
+Jos jotain puuttuu, minä lainaan.
+
+[Kuiske]
+Hys... Kuuletko? Kivet laulavat unissaan.
+Kosketa kiviä yksi kerrallaan, koko piiri ympäri.
+Huhu tietää kaiken. Paitsi missä sen lasit ovat.
+Toivomuspuu kuulee kuiskauksenkin.
+Jos koputat oveen, muista odottaa. Pienillä on pitkä matka ovelle.
+
+[Kirjastokissa]
+Kerran kuu oli niin väsynyt, että se nukahti kesken yön.
+Taivaalla tuli pimeää, eikä yksikään siili löytänyt kotiin.
+Silloin pieni kissa kiipesi korkeimpaan koivuun ja alkoi laulaa.
+Se lauloi hiljaa, sillä kuuta ei saa säikäyttää.
+Kuu avasi toisen silmänsä, hymyili ja syttyi taas.
+Siitä lähtien kuu on joka yö kuunnellut, laulaako joku sille.
+Olipa kerran punainen saapas, joka oli hukannut parinsa.
+Yksin ei voi kävellä, ajatteli saapas. Mutta purjehtia voi!
+Se hyppäsi puroon, ja sammakko tuli sille kapteeniksi.
+He purjehtivat lammen yli, kolmen sillan ali ja järvelle asti.
+Rannalla seisoi toinen punainen saapas ja vilkutti.
+Nyt ne kävelevät yhdessä, ja sammakko saa aina kyydin.
+Karhunpentu löysi syksyn viimeisen mustikan.
+Se aikoi syödä sen heti, mutta pensaan alla istui surullinen hiiri.
+Karhu puolitti mustikan. Puolikas on aika pieni, kun on karhu.
+Hiiri kiitti ja kutsui karhun kylään. Ovesta mahtui vain karhun nenä.
+Keväällä hiiri toi karhulle korillisen mustikoita.
+Siitä tuli hyvä ystävyys ja kaksi sinistä nenää.
+
+[Huhu]
+Keltainen ja kaareva, apinan herkku. Mikä se on?
+Minulla on kuori mutta ei kantta. Sisällä asuu keltainen aurinko.
+Pieni ja sininen. Maalaan kielesi, jos syöt minut.
+Kasvan maan alla, ja vihreä tukkani heiluu tuulessa. Pupu tuntee minut.
+Minulla on yksi jalka ja keltainen hattu, mutta en osaa kävellä.
+Uin koko päivän, enkä koskaan tarvitse pyyhettä.
+Meitä on aina kaksi. Rakastamme lätäköitä.
+Minulla on selkä mutta ei jalkoja, ja paljon lehtiä mutta ei oksia.
+Minulla on neljä jalkaa, mutta en juokse koskaan. Istu syliini!
+Tanssin narun päässä ja karkaan taivaalle, jos päästät irti.
+Kun nukahdan, tulee pimeää. Kun herään, voit taas lukea.
+Istun nenällä ja pidän kiinni korvista.
+Halaan kaulaasi, kun on kylmä.
+Olen lämmin ja pullea, ja tuoksun koko kylään.
+Mehiläiset tekevät minua koko kesän.
+Valkoista, ja tulee lehmältä. Kissat pitävät minusta.
+Punainen ja pyöreä. Putoan puusta, kun olen valmis.
+Pukuni on punainen, ja siinä on sata pientä siementä.
+Minulla on kahdet sakset, mutta en leikkaa paperia. Uin takaperin.
+Nukun vieressäsi enkä koskaan puhu, mutta tiedän kaikki salaisuutesi.
+Minulla on pitkä siima ja paljon aikaa. Odotan, että joku nykäisee.
+Olen pyöreä ja pitkä yhtä aikaa. Kissa jahtaa minua lattialla.
+Kukun joka tunti, mutta en ole oikea lintu.
+Olen keltainen ja uin kylvyssä. Jos painat minua, minä vinkaisen.
+Olen kotoisin mereltä. Pane minut korvallesi, niin kuulet aallot.
+
+[Keila]
+Hieno heitto!
+Hyvä peli!
+
+[Harppu]
+Hyvä peli!
+
+[Vekkuli]
+Et saa kiinni!
+
+[Hippu]
+Missä sinä olet? Minä luovutan!
+
+[Mummo Ruusu]
+Tässä sinulle eväskori! Viltti on pohjalla.
+Levitä viltti sinne, missä on kaunista.
+Ankat tulevat, kun viltillä on leipää.
+Karhunpentu tulee, jos sinulla on hunajaa.
+Joka paikassa on omat vieraansa.
+Eväät maistuvat ulkona paremmilta.
+Voi miten kauniita! Kiitos, kultaseni.
+
+[Pauke]
+Pum! Lyö sinä kelloja, minä lyön rumpua.
+Rumpu odottaa vain, että joku aloittaa.
+Kellopelissä ei ole yhtään väärää ääntä.
+
+[Töttö]
+Töt! Se tarkoittaa hyvää päivää.
+Torvi on kuin nurinpäin oleva kello.
+Soitetaanko yhdessä?
+
+[Kilinä]
+Haitari hengittää, kun sitä soittaa.
+Minä tulen aina viimeisenä mukaan. Se on taidetta.
+
+[Nuppu]
+Löysit keskelle! Kukaan muu ei ole vielä löytänyt.
+Täällä on hiljaista lukea.
+Vinkki: ulos pääsee samaa reittiä kuin sisään.
+
+[Tuisku]
+Varpuset tietävät, mihin aikaan minä tulen.
+Tuo tuossa on Viuhti. Se syö aina ensin.
+Istu hetki. Puisto ei lopu kesken.
+
+[Vaapukka]
+Kolikot loppuivat? Tule kohta uudestaan.
+Tämän saat ihan ilmaiseksi.
+
+[Leija]
+Minun leijani näkee kylän ja kuun yhtä aikaa.
+Kun tuulee, se laulaa.
+Makaa tässä ja katso pilviä.
+
+[Huonekalukauppa]
+Tervetuloa! Tehdään kodistasi ihana.
+
+[Kalakauppa]
+Terve, kalakaveri! Mitä vapaan laitetaan?
+
+[Villa]
+Tästä tulee pitkä huivi.
+Yksi silmukka ja toinen silmukka.

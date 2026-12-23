@@ -6,6 +6,9 @@ extends PanelContainer
 ##
 ## With the controller: the arrows move, ✕ picks, △ takes the last letter away,
 ## ○ goes back. With the keyboard she simply types.
+##
+## It has a little picture of her beside the letters; but if she stands there already, big and alive
+## (ui_maker.gd), it is given that child and has no picture.
 
 ## She is ready: this is the name.
 signal done(named: String)
@@ -18,6 +21,8 @@ const Portrait := preload("res://scripts/portrait.gd")
 
 const LETTERS := ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZÅÄÖ-"]
 const READY := ["Tähti", "Kisu", "Muru", "Pilvi", "Keiju", "Salama", "Viiru", "Nekku", "Taika", "Rusina", "Pulla", "Kuu"]
+## The same for a boy: most suit both.
+const READY_BOY := ["Tähti", "Kisu", "Otso", "Viiru", "Myrsky", "Salama", "Raketti", "Nekku", "Tuisku", "Rusina", "Pulla", "Kuu"]
 const KEY := Vector2(74.0, 50.0)
 const GAP := 9
 ## After it has opened, she must let the buttons be for this long before they do
@@ -33,23 +38,31 @@ var portrait: Portrait
 ## The buttons by what they say (the letters, the names and the four at the bottom).
 var keys := {}
 
+## The child who is glad of a name: in the picture, or the big one beside this board.
+var child: Portrait.Girl
+
 var _field: Label
 var _quiet := 0.0
 var _shown_for := 0.0
 var _open := false
 var _time := 0.0
+## The names on the board: those for this child.
+var _names: Array = READY
 
 
 ## `look` is how she looks in that save, `now` the name it has ("" for none) and
 ## `taken` the names of the other saves, which are not offered.
-func _init(look: Dictionary, now: String, taken: Array) -> void:
+func _init(look: Dictionary, now: String, taken: Array, beside: Node3D = null) -> void:
 	written = now
-	offered = READY[0]
-	for named: String in READY:
+	_names = READY_BOY if look.get("look", {}).get("kind", "") == "boy" else READY
+	offered = _names[0]
+	for named: String in _names:
 		if not taken.has(named):
 			offered = named
 			break
-	portrait = Portrait.new(look)
+	child = beside
+	if beside == null:
+		portrait = Portrait.new(look)
 
 
 func _ready() -> void:
@@ -57,11 +70,13 @@ func _ready() -> void:
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 20)
 	add_child(sides)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", Style.note(12, 4.0, 4.0, Portrait.SKY))
-	frame.custom_minimum_size = Vector2(220.0, 0.0)
-	sides.add_child(frame)
-	frame.add_child(portrait)
+	if portrait != null:
+		var frame := PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", Style.note(12, 4.0, 4.0, Portrait.SKY))
+		frame.custom_minimum_size = Vector2(220.0, 0.0)
+		sides.add_child(frame)
+		frame.add_child(portrait)
+		child = portrait.girl
 
 	var board := VBoxContainer.new()
 	board.add_theme_constant_override("separation", 11)
@@ -77,7 +92,7 @@ func _ready() -> void:
 	top.add_child(_field)
 
 	var names := _grid(board, 6)
-	for named: String in READY:
+	for named: String in _names:
 		var key := _key(names, named, Vector2(0.0, 48.0), Style.SMALL, _pick.bind(named))
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var letters := _grid(board, 10)
@@ -96,7 +111,8 @@ func _ready() -> void:
 		keys[entry[0]] = key
 	_join_up()
 	keys["Valmis"].grab_focus()
-	portrait.live(true)
+	if portrait != null:
+		portrait.live(true)
 	_show()
 
 
@@ -125,8 +141,8 @@ func _key(grid: Control, text: String, big: Vector2, letters: int, action: Calla
 ## From the end of a row the arrow leads to its other end, and from the top to the bottom.
 func _join_up() -> void:
 	var rows := []
-	for at in range(0, READY.size(), 6):
-		rows.append(READY.slice(at, at + 6))
+	for at in range(0, _names.size(), 6):
+		rows.append(_names.slice(at, at + 6))
 	for row: String in LETTERS:
 		rows.append(Array(row.split("")))
 	rows.append(["Takaisin", "Väli", "Pyyhi", "Valmis"])
@@ -161,7 +177,7 @@ func erase() -> void:
 func _pick(named: String) -> void:
 	written = named
 	Sfx.play("blip", -6.0, 1.3)
-	portrait.girl.celebrate()
+	child.celebrate()
 	keys["Valmis"].grab_focus()
 	_show()
 

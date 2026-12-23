@@ -62,22 +62,34 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_sea()
+	await rest()
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
 	_build_jetty()
+	await rest()
 	_build_lighthouse()
-	_build_beach(rng)
+	await rest()
+	await _build_beach(rng)
+	await rest()
 	waves = Waves.new()
 	waves.name = "Waves"
 	waves.world = self
 	add_child(waves)
+	await rest()
 	planet.waves = waves
 	_build_boats()
+	await rest()
 	_build_rocks(rng)
+	await rest()
 	_build_gulls()
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(BubbleQuest.new(), "BubbleQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -252,7 +264,10 @@ func _build_beach(rng: RandomNumberGenerator) -> void:
 		scatter(_shell(rng), dir, rng.randf() * TAU)
 	for at in [Vector2(2.6, -8.2), Vector2(12.0, -6.4), Vector2(-9.8, 4.2), Vector2(3.6, 5.2), Vector2(-3.0, 7.0)]:
 		scatter(Decor.bush(rng), village(at), rng.randf() * TAU, 0.8)
-	_tufts(_island_spots(300, rng))
+	var tuft_spots := _island_spots(300, rng)
+	await rest()
+	_tufts(tuft_spots)
+	await rest()
 	var head := SphereMesh.new()
 	head.radius = 0.075
 	head.height = 0.1
@@ -260,6 +275,7 @@ func _build_beach(rng: RandomNumberGenerator) -> void:
 	head.rings = 4
 	for paint in [Pal.RED, Pal.WHITE, Pal.YELLOW]:
 		_carpet(head, Mat.pair(paint), _island_spots(36, rng), 0.2)
+		await rest()
 
 
 ## Random spots for small plants on the island, off the paths and the house.
@@ -422,7 +438,9 @@ func _add_life() -> void:
 	life.add_herd("crab", 3, [1, 0], village(Vector2(-9.0, -11.5)), 2.5)
 	life.add_herd("bird", 3, [1, 0], village(Vector2(3.0, -5.0)), 3.0)
 	life.add_herd("butterfly", 5, [0, 1, 2], village(Vector2(0.0, 4.0)), 5.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "water")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	var hidden := Secrets.new()
 	hidden.number = 4
 	hidden.hide_thing("shell", village(Vector2(-13.8, -6.4)))
@@ -431,6 +449,7 @@ func _add_life() -> void:
 	hidden.hide_thing("parrot", village(Vector2(12.6, -5.4)))
 	hidden.hide_thing("anchor", village(Vector2(4.4, 14.4)))
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 func may_walk(dir: Vector3) -> bool:

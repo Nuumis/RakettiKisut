@@ -332,7 +332,7 @@ static func _make(b: Dictionary) -> Dictionary:
 	arrays[Mesh.ARRAY_WEIGHTS] = skin.weights
 	arrays[Mesh.ARRAY_INDEX] = skin.corners
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], thinner(skin.points, skin.normals, skin.parts, skin.corners))
 
 	var offsets: Array[Vector3] = []
 	for i in j.size():
@@ -346,7 +346,7 @@ static func _make(b: Dictionary) -> Dictionary:
 	var back := _reach(clay["body"], at, frame.z, 0.06).distance_to(at)
 	wide.z = (front + back) * 0.5
 	var size := _head_size(b)
-	return {"numbers": b, "neck": {"at": at + frame.z * (back - front) * 0.5, "frame": frame, "wide": wide}, "joints": j, "offsets": offsets, "mesh": mesh, "head_at": _head_middle(b, j), "head_size": size,
+	return {"numbers": b, "clay": clay["near_neck"], "neck": {"at": at + frame.z * (back - front) * 0.5, "frame": frame, "wide": wide}, "joints": j, "offsets": offsets, "mesh": mesh, "head_at": _head_middle(b, j), "head_size": size,
 			"face": _face(b, j)}
 
 
@@ -430,6 +430,59 @@ static func _reach(list: Array[Lump], from: Vector3, way: Vector3, guess: float)
 		if absf(d) < 0.0002:
 			break
 	return from + way * r
+
+
+## The same skin with fewer triangles, for a cat that is far away (it is about 30 pixels high then, and its shadow
+## less): points that lie close together become one. Godot takes these by itself when a step of `size` metres is
+## less than a pixel. `kinds`: only points of one kind are put together (parts of the cat, colours of a cloth).
+static func thinner(points: PackedVector3Array, normals: PackedVector3Array, kinds: Variant, corners: PackedInt32Array) -> Dictionary:
+	var lods := {}
+	var full := corners.size()
+	for step: Array in [[0.017, 0.011], [0.030, 0.021], [0.050, 0.042]]:
+		var cell: float = step[0]
+		var boxes := {}
+		for i in points.size():
+			var n := normals[i]
+			var side := (1 if n.x > 0.35 else (2 if n.x < -0.35 else 0)) + (3 if n.y > 0.35 else (6 if n.y < -0.35 else 0))
+			var at := (points[i] / cell).round()
+			var key := [int(at.x), int(at.y), int(at.z), kinds[i], side]
+			if boxes.has(key):
+				boxes[key].append(i)
+			else:
+				boxes[key] = PackedInt32Array([i])
+		var one := PackedInt32Array()
+		one.resize(points.size())
+		for key: Array in boxes:
+			var many: PackedInt32Array = boxes[key]
+			var middle := Vector3.ZERO
+			for i in many:
+				middle += points[i]
+			middle /= many.size()
+			var best := many[0]
+			for i in many:
+				if points[i].distance_squared_to(middle) < points[best].distance_squared_to(middle):
+					best = i
+			for i in many:
+				one[i] = best
+		var less := PackedInt32Array()
+		var there := {}
+		for k in range(0, corners.size(), 3):
+			var a := one[corners[k]]
+			var b := one[corners[k + 1]]
+			var c := one[corners[k + 2]]
+			if a == b or b == c or a == c:
+				continue
+			# (each triangle once)
+			var low := mini(a, mini(b, c))
+			var name := Vector3i(a, b, c) if a == low else (Vector3i(b, c, a) if b == low else Vector3i(c, a, b))
+			if there.has(name):
+				continue
+			there[name] = true
+			less.append_array([a, b, c])
+		if less.size() < full * 0.8 and less.size() > 30:
+			lods[step[1]] = less
+			full = less.size()
+	return lods
 
 
 ## Pulls a point onto the surface where all parts are melted together. A point

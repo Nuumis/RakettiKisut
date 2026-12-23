@@ -184,7 +184,7 @@ func _steering() -> Vector3:
 		# but not while she still holds the stick from before, or has a fish on the way.
 		if wish == Vector3.ZERO:
 			_may_reel_in = true
-		elif _may_reel_in and fishing.state != Fishing.State.REEL and fishing.state != Fishing.State.FIGHT:
+		elif _may_reel_in and fishing.lets_go(wish, get_physics_process_delta_time()):
 			fishing.stop()
 		if fishing.is_active():
 			return Vector3.ZERO

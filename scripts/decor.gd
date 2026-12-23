@@ -167,8 +167,8 @@ static func rocket() -> Node3D:
 	return load("res://scripts/rocket_model.gd").whole()
 
 
-## What each kind of fish looks like: body, belly, stripes (or none), fins,
-## and how long it is compared with a perch.
+## The colours of the flat fish that icon.gd draws: body, belly, stripes (or none), fins,
+## and how long it is compared with a perch. (The models are in fish_models.gd.)
 const FISH_LOOKS := {
 	"fish": [["3d8b68", "226f54"], ["87c38f", "549971"], ["2e7d5c", "1a5a44"], ["da2c38", "a31f33"], 1.0],
 	"roach": [["c9ccc0", "9a9d92"], ["f4f0bb", "d9c88f"], [], ["da2c38", "a31f33"], 0.9],
@@ -188,39 +188,13 @@ const FISH_LOOKS := {
 }
 
 
-## A fish of kind `id` (see FISH_LOOKS), nose toward -Z. A perch is about 38 cm long.
+## A fish of kind `id` (see fishes.gd), nose toward -Z, somewhere between 0.3 and 0.6 m long; "cooked_fish" is one from
+## the campfire. In its right size, golden or longer: FishModels.make() in fish_models.gd.
 static func fish(id := "fish") -> Node3D:
-	var look: Array = FISH_LOOKS.get(id, FISH_LOOKS["fish"])
-	var f := Node3D.new()
-	var body: Material = Mat.cel(Color(look[0][0]), Color(look[0][1]))
-	var fins := Mat.cel(Color(look[3][0]), Color(look[3][1]))
-	if id in ["glowfish", "neonfish"]:
-		body = Mat.glow(Color(look[0][0]))
-	Build.sphere(f, 0.1, body, Vector3.ZERO, Vector3(0.75, 1.0, 1.9), 10)
-	Build.sphere(f, 0.085, Mat.cel(Color(look[1][0]), Color(look[1][1])), Vector3(0.0, -0.03, -0.01), Vector3(0.62, 0.7, 1.7), 8)
-	if not look[2].is_empty():
-		for z in [-0.05, 0.03, 0.1]:
-			Build.sphere(f, 0.102, Mat.cel(Color(look[2][0]), Color(look[2][1])), Vector3(0.0, 0.012, z), Vector3(0.76, 0.9, 0.13), 8)
-	var tail := Build.cylinder(f, 0.0, 0.1, 0.13, fins, Vector3(0.0, 0.0, 0.235), Vector3(-90.0, 0.0, 0.0), 4)
-	tail.scale = Vector3(0.3, 1.0, 1.0)
-	var fin := Build.cylinder(f, 0.0, 0.06, 0.09, fins, Vector3(0.0, 0.115, 0.0), Vector3.ZERO, 4)
-	fin.scale = Vector3(0.3, 1.0, 1.4)
-	if id == "trout":
-		for spot in [Vector3(0.07, 0.03, -0.04), Vector3(-0.07, 0.04, 0.03), Vector3(0.07, -0.01, 0.07)]:
-			Build.sphere(f, 0.012, Mat.pair(Pal.RED), spot, Vector3.ONE, 5)
-	if id == "piranha":
-		# Two little teeth in a smile.
-		for side: float in [-1.0, 1.0]:
-			Build.cylinder(f, 0.011, 0.0, 0.026, Mat.pair(Pal.WHITE), Vector3(0.022 * side, -0.045, -0.165), Vector3.ZERO, 4)
-	for side in [-1.0, 1.0]:
-		Build.sphere(f, 0.017, Mat.glow(Pal.COFFEE), Vector3(0.06 * side, 0.025, -0.115), Vector3.ONE, 6)
-	f.scale = Vector3(1.0, 1.0, float(look[4])) * (0.85 + 0.15 * float(look[4]))
-	if id == "flounder":
-		f.scale *= Vector3(0.5, 1.7, 1.15)  # flat and broad
-	elif id == "piranha":
-		f.scale *= Vector3(0.9, 1.35, 0.95)  # short and high
-	Build.no_shadows(f)
-	return f
+	var models: GDScript = load("res://scripts/fish_models.gd")
+	if id == "cooked_fish":
+		return models.sized("fish", 0.38, "fried")
+	return models.sized(id, 0.38 if id == "fish" else clampf(models.metres(id), 0.30, 0.62))
 
 
 ## A fishing rod with its line and float, about 1.4 m: the goods shop's sign.
@@ -251,6 +225,10 @@ static func lollipop() -> Node3D:
 ## A small model of an item for her to hold in her hand, about 15 cm big.
 ## It hangs from the hand, so it points down (-Y) from its origin.
 static func held(id: String) -> Node3D:
+	if preload("res://scripts/treats.gd").TREATS.has(id):
+		var treat: Node3D = load("res://scripts/treat_models.gd").held(id)  # (herkut) it stays upright by itself
+		Build.no_shadows(treat)
+		return treat
 	var h := Node3D.new()
 	match id:
 		"banana":
@@ -267,6 +245,10 @@ static func held(id: String) -> Node3D:
 			var gun := Guns.model(id)
 			gun.position = Vector3(0.0, 0.022, -0.016)
 			h.add_child(gun)
+		"spade":  # (aarteet)
+			h.add_child(load("res://scripts/treasure/tools.gd").spade_in_hand())
+		"map_case":  # (aarteet)
+			h.add_child(load("res://scripts/treasure/tools.gd").map_in_hand())
 		"rover_remote":
 			# A little box with a big red button and a feeler.
 			Build.box(h, Vector3(0.1, 0.035, 0.15), Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, -0.05), Vector3(14.0, 0.0, 0.0))
@@ -301,7 +283,7 @@ static func held(id: String) -> Node3D:
 		"candy":
 			Build.sphere(h, 0.035, Mat.pair(Pal.RED), Vector3(0.0, -0.03, 0.0), Vector3.ONE, 8)
 		"fish", "cooked_fish":
-			var little := fish()
+			var little := fish(id)
 			little.scale = Vector3.ONE * 0.45
 			little.position = Vector3(0.0, -0.06, 0.0)
 			little.rotation_degrees = Vector3(90.0, 0.0, 0.0)

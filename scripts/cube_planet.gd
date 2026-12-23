@@ -68,25 +68,35 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_ground()
+	await rest()
 	_build_house()
+	await rest()
 	house.planet_radius = 4000.0  # the ground is flat under it
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
 	_plant(rng)
+	await rest()
 	blocks = Blocks.new()
 	blocks.name = "Blocks"
 	blocks.world = self
 	add_child(blocks)
+	await rest()
 	_build_model()
+	await rest()
 	for entry in [[LANDING_AT, 5.0], [house_at, 7.0], [PALIKKA_AT, 0.7]]:
 		blocks.close_off(0, entry[0], entry[1])
 	blocks.restore(_wild(rng))
+	await rest()
 	_build_clouds(rng)
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(CubeQuest.new(), "CubeQuest")
+	await rest()
 	build_mode = BuildMode.new()
 	build_mode.quest = quest
 	add_part(build_mode, "BuildMode")
+	built = true
 
 
 func _process(delta: float) -> void:
@@ -319,6 +329,7 @@ func _add_life() -> void:
 	life.add_herd("cube_pig", 3, [0], on_side(4, Vector2(2.0, 4.0)), 6.0)
 	life.add_herd("cube_chick", 3, [0], on_side(5, Vector2(0.0, 2.0)), 5.0)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	# The hidden things, one on every side but the first. (Nothing can be built on them.)
 	var hidden := Secrets.new()
 	hidden.number = 10
@@ -328,3 +339,4 @@ func _add_life() -> void:
 		var spot: Vector2 = [Vector2(-13.2, 11.0), Vector2(8.6, -13.4), Vector2(-15.4, -8.8), Vector2(13.3, 13.2), Vector2(-6.6, 15.3)][k - 1]
 		hidden.hide_thing(id, on_side(k, spot))
 	secrets = add_part(hidden, "Secrets")
+	await rest()

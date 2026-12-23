@@ -102,9 +102,12 @@ float pale(vec3 at, vec3 h, float wave) {
 	float bow = clamp((at.z - chest_z - 0.012) / (0.088 * size - chest_z), 0.0, 1.0);
 	bow = 4.0 * bow * (1.0 - bow);
 	float line = mix(belly_y - 0.062 + 0.034 * bow, back_y + 0.02, ahead) + bib * 0.035 * (1.0 - ahead) + wave * 0.006;
+	// It goes on between the hind legs: a cat that sits up shows all of its belly.
+	float seat = smoothstep(0.040 * size, 0.070 * size, at.z) * (1.0 - smoothstep(0.140 * size, 0.165 * size, at.z));
+	line = max(line, belly_y - 0.080 + 0.052 * seat + wave * 0.004);
 	// Between the front legs it ends in a point.
 	float shield = smoothstep(belly_y - 0.045, belly_y + 0.035, at.y);
-	float wide = mix(mix(0.016, 0.09, between), (0.052 + bib * 0.03) * shield - 0.004, ahead) + wave * 0.005;
+	float wide = mix(max(mix(0.016, 0.09, between), 0.060 * seat), (0.052 + bib * 0.03) * shield - 0.004, ahead) + wave * 0.005;
 	float under = min(line - at.y, wide - abs(at.x));
 	// On the outside it stops at the thigh.
 	under = min(under, at.y - belly_y * 0.36);
@@ -217,6 +220,15 @@ void fragment() {
 		float how = cover(toe, px) * 0.75;
 		lit = mix(lit, ink.rgb, how * 0.8);
 		shade = mix(shade, ink.rgb, how * 0.8);
+	}
+
+	// The pads under its paws: one big and four small ones.
+	if ((part == P_FORELEG || part == P_HINDLEG) && at.y < 0.0045) {
+		vec2 q = part == P_FORELEG ? vec2(abs(at.x) - paws.x, at.z - paws.y - 0.004) : vec2(abs(at.x) - paws.z, at.z - paws.w - 0.006);
+		float pad = (1.0 - length((q - vec2(0.0, 0.0085)) / vec2(0.0125, 0.0090))) * 0.0090;
+		pad = max(pad, (1.0 - length((vec2(abs(q.x), q.y) - vec2(0.0058, -0.0130)) / vec2(0.0043, 0.0062))) * 0.0043);
+		pad = max(pad, (1.0 - length((vec2(abs(q.x), q.y) - vec2(0.0152, -0.0045)) / vec2(0.0040, 0.0058))) * 0.0040);
+		lay(PINK, cover(pad, px), lit, shade);
 	}
 
 	if (folded > 0.0 && (part == P_BODY || part == P_HINDLEG)) {

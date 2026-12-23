@@ -98,23 +98,35 @@ func _ready() -> void:
 	track.world = self
 	track.prepare(SIZE)
 	_build_jungle()
+	await rest()
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7070
 	add_child(track)
+	await track.build()
+	await rest()
 	bike = DirtBike.new()
 	bike.name = "DirtBike"
 	bike.world = self
 	bike.track = track
 	track.bike = bike
 	add_child(bike)
+	await rest()
 	_build_huts()
+	await rest()
 	_build_temple(rng)
+	await rest()
 	_build_falls(rng)
+	await rest()
 	_hidden_at = [village(Vector2(-9.5, -19.5)), track.place(track.length * 0.5, 15.5), village(Vector2(-10.0, -44.0)), night(Vector2(-4.0, -6.0))]
-	_build_plants(rng)
-	_add_life()
+	await _build_plants(rng)
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(JungleQuest.new(), "JungleQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -445,13 +457,21 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 	# A few of each plant are made, and copied all over the planet.
 	var plants := Plants.new(rng)
 	var giants := plants.copies("giant", 5)
+	await rest()
 	var palms := plants.copies("palm", 5)
+	await rest()
 	var banana_plants := plants.copies("banana_plant", 4)
+	await rest()
 	var bamboos := plants.copies("bamboo", 4)
+	await rest()
 	var ferns := plants.copies("fern", 5)
+	await rest()
 	var bushes := plants.copies("bush", 6)
+	await rest()
 	var rocks := plants.copies("rock", 4)
+	await rest()
 	var lamps := plants.copies("lamp_flower", 3)
+	await rest()
 	# Some by hand round the village, so that it lies in a clearing.
 	for at in [Vector2(-7.5, 10.5), Vector2(7.0, 10.0), Vector2(-19.5, 5.0), Vector2(10.5, -9.0), Vector2(-8.0, -17.5), Vector2(0.0, -19.5),
 			Vector2(9.5, -17.0), Vector2(22.5, 3.0), Vector2(-16.0, 13.5), Vector2(13.0, 13.5), Vector2(-13.0, -27.5), Vector2(-31.0, -11.5)]:
@@ -472,14 +492,23 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 			_trees.append(dir)
 		var plant: Callable = palms if which < 0.34 else (giants if which < 0.5 else (bamboos if which < 0.62 else (banana_plants if which < 0.78 else bushes)))
 		scatter(plant.call(), dir, rng.randf() * TAU, rng.randf_range(0.8, 1.15))
-	_sprinkle(GIANTS, rng, giants, 24.0, 6.5, true)
-	_sprinkle(PALMS, rng, palms, 21.0, 4.0, true)
-	_sprinkle(BAMBOOS, rng, bamboos, 20.0, 5.0, true)
-	_sprinkle(BANANA_PLANTS, rng, banana_plants, 15.0, 4.0, false)
-	_sprinkle(BUSHES, rng, bushes, 12.0, 2.6, false)
-	_sprinkle(ROCKS, rng, rocks, 14.0, 3.0, false)
+		if i % 25 == 24:
+			await rest()
+	await _sprinkle(GIANTS, rng, giants, 24.0, 6.5, true)
+	await rest()
+	await _sprinkle(PALMS, rng, palms, 21.0, 4.0, true)
+	await rest()
+	await _sprinkle(BAMBOOS, rng, bamboos, 20.0, 5.0, true)
+	await rest()
+	await _sprinkle(BANANA_PLANTS, rng, banana_plants, 15.0, 4.0, false)
+	await rest()
+	await _sprinkle(BUSHES, rng, bushes, 12.0, 2.6, false)
+	await rest()
+	await _sprinkle(ROCKS, rng, rocks, 14.0, 3.0, false)
+	await rest()
 	_by_track = 8.6
-	_sprinkle(FERNS, rng, ferns, 10.0, 2.0, false)
+	await _sprinkle(FERNS, rng, ferns, 10.0, 2.0, false)
+	await rest()
 	_by_track = 11.6
 	for k in 26:
 		# Where it is dark, plants glow.
@@ -489,7 +518,10 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 			scatter(lamps.call(), dir, rng.randf() * TAU, rng.randf_range(0.8, 1.3))
 	plants.free_molds()
 
-	_tufts_in(_spots(TUFTS, rng, 0.0, 1.2), Mat.cel(Color("5aa653"), Color("2f7a4c")))
+	var tuft_spots := _spots(TUFTS, rng, 0.0, 1.2)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("5aa653"), Color("2f7a4c")))
+	await rest()
 	var stem := CylinderMesh.new()
 	stem.top_radius = 0.015
 	stem.bottom_radius = 0.018
@@ -505,7 +537,9 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 		var spots := _spots(300, rng, 0.0, 1.4)
 		spots.append_array(_spots(50, rng, 20.0, 1.4))
 		_carpet(stem, Mat.pair(Plants.DEEP), spots, 0.14)
+		await rest()
 		_carpet(head, Mat.pair(petals), spots, 0.31)
+		await rest()
 	var bud := SphereMesh.new()
 	bud.radius = 0.075
 	bud.height = 0.2
@@ -517,7 +551,9 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 			if (spot[0] as Vector3).dot(sun_dir) < -0.12 and lights.size() < int(paint[1]):
 				lights.append(spot)
 		_carpet(stem, Mat.pair(Plants.TEAL), lights, 0.14)
+		await rest()
 		_carpet(bud, Mat.glow(paint[0]), lights, 0.34)
+		await rest()
 
 
 ## True if something big stands nearer than `metres` to this place already.
@@ -547,7 +583,9 @@ func _add_life() -> void:
 	life.add_herd("frog", 4, [2, 1], night(NIGHT_POOL_AT + Vector2(8.5, 0.0)), 2.5)
 	life.add_herd("snail", 4, [0, 1])
 	life.add_herd("ladybug", 6, [0, 1])
+	preload("res://scripts/critters/more_life.gd").add(life, self, "jungle")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 
 	var hidden := Secrets.new()
 	hidden.number = 7
@@ -557,6 +595,7 @@ func _add_life() -> void:
 	hidden.hide_thing("carved_cat", _hidden_at[3])
 	hidden.hide_thing("coconut")
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 ## The rocket does not come down on the track or on the temple.

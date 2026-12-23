@@ -12,7 +12,9 @@ extends Node3D
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
+const Painted := preload("res://scripts/painted.gd")
 const Build := preload("res://scripts/build.gd")
+const Kiosk := preload("res://scripts/night/moon_kiosk.gd")
 const HALO_SHADER := preload("res://shaders/halo.gdshader")
 
 enum State { HIDDEN, FLYING, FALLING, CRASHED }
@@ -118,7 +120,7 @@ func _process(delta: float) -> void:
 	match state:
 		State.FLYING:
 			_angle = fposmod(_angle + TAU / LAP * delta, TAU)
-			global_position = _over(_angle) * (world.planet.RADIUS + HEIGHT + 0.4 * sin(_time * 0.9))
+			global_position = _over(_angle) * (world.planet.ground_radius + HEIGHT + 0.4 * sin(_time * 0.9))
 			_rock.rotation += Vector3(0.5, 0.8, 0.3) * delta
 		State.FALLING:
 			var k := minf(_time / FALL_TIME, 1.0)
@@ -225,16 +227,11 @@ func interact(_who: Node) -> void:
 
 func _build() -> void:
 	_rock = Build.pivot(self)
-	# Red hot all over, in the same colours by day and night, so it stands out in the dark sky.
-	var stone := Mat.cel(Color("d9603a"), Color("8c3328"), false)
-	Build.sphere(_rock, 1.2, stone, Vector3.ZERO, Vector3(1.0, 0.85, 0.95), 12)
-	for bump in [Vector3(0.7, 0.4, 0.3), Vector3(-0.5, -0.5, 0.6), Vector3(0.1, 0.7, -0.7), Vector3(-0.8, 0.2, -0.3)]:
-		Build.sphere(_rock, 0.5, stone, bump, Vector3.ONE, 8)
-	# Glowing cracks.
-	var hot := Mat.glow(Color("ffb050"))
-	for crack in [Vector3(1.05, 0.1, 0.2), Vector3(-0.3, 0.95, 0.3), Vector3(0.2, -0.6, 0.9), Vector3(-0.9, -0.2, -0.5),
-			Vector3(0.6, -0.75, -0.4), Vector3(0.35, 0.45, 1.0), Vector3(0.5, 0.3, -1.0), Vector3(-0.85, 0.45, 0.5)]:
-		Build.sphere(_rock, 0.34, hot, crack, Vector3(1.0, 0.5, 1.0), 6)
+	# A hot ball, and round it a crust that has cracked into plates: the heat shines between them. All of it is in
+	# colours that shine by themselves, for it must stand out in the dark sky.
+	var wood := Painted.new()
+	_stone(wood, Transform3D.IDENTITY, [Color("ffb650")], [[Color("b04a35")], [Color("8d3833")], [Color("c65b3a")], [Color("9c4034")]])
+	_rock.add_child(wood.shown(false))
 	# A ring of light round it.
 	_halo = MeshInstance3D.new()
 	var square := QuadMesh.new()
@@ -278,6 +275,26 @@ func _build() -> void:
 	Build.no_shadows(self)
 
 
+## The meteor itself, a metre big: its core, and the plates of crust round it in four colours.
+static func _stone(to: Painted, at: Transform3D, core: Array, crust: Array) -> void:
+	to.add(Painted.ball(1.0, 18, 12), at * Transform3D(Basis.from_scale(Vector3(1.05, 0.96, 1.0)), Vector3.ZERO), core)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 30:
+		var up := 1.0 - (i + 0.5) * 2.0 / 30.0
+		var way := Vector3(cos(i * 2.39996) * sqrt(1.0 - up * up), up, sin(i * 2.39996) * sqrt(1.0 - up * up))
+		way = (way + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.10).normalized()
+		var big := rng.randf_range(0.72, 1.45)
+		var line := []
+		var corners := 5 + i % 3
+		for k in corners:
+			line.append(Vector2.from_angle(-TAU * (k + rng.randf_range(-0.22, 0.22)) / corners) * rng.randf_range(0.20, 0.34) * big)
+		var thick := rng.randf_range(0.14, 0.52)
+		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
+		line.reverse()
+		to.add(Painted.plate(line, thick, 0.05), at * Transform3D(Basis(side, way.cross(side), way).orthonormalized(), way * Vector3(1.05, 0.96, 1.0) * 1.0), crust[(i * 3) % 4])
+
+
 func _set_visible(on: bool) -> void:
 	_rock.visible = on
 	_halo.visible = on
@@ -292,45 +309,118 @@ func _take_prize_away() -> void:
 	_prize = null
 
 
+## The ground is seldom level: the crater leans as the ground does, and is lifted so that no grass comes through its floor.
+func _lie_flat(it: Node3D) -> void:
+	var frame := it.transform
+	var rim: Array[Vector3] = []
+	for k in 8:
+		rim.append(world.planet.ground_point((frame * (Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0)) * 1.2)).normalized()))
+	var up := Vector3.ZERO
+	for k in 4:
+		up += (rim[(k + 2) % 8] - rim[(k + 6) % 8]).cross(rim[k] - rim[k + 4]).normalized()
+	up = up.normalized()
+	if up.dot(frame.basis.y) < 0.0:
+		up = -up
+	var ahead := (frame.basis.z - up * frame.basis.z.dot(up)).normalized()
+	it.basis = Basis(up.cross(ahead), up, ahead)
+	var lift := 0.0
+	rim.append(world.planet.ground_point(frame.origin.normalized()))
+	for k in 5:
+		rim.append(world.planet.ground_point((frame * (Vector3(cos(TAU * k / 5.0), 0.0, sin(TAU * k / 5.0)) * 0.6)).normalized()))
+	for p in rim:
+		lift = maxf(lift, (p - frame.origin).dot(up))
+	it.position += up * minf(lift, 0.22)
+
+
 func _make_crater() -> void:
 	_take_prize_away()
 	_crater = Node3D.new()
 	world.stand(_crater, _lies_at, world.night(Vector2.ZERO) if _lies_at.distance_to(world.night(Vector2.ZERO)) > 0.01
 			else world.night(world.STATION_AT))
-	var dark := Mat.pair(Pal.DARK)
-	Build.cylinder(_crater, CRATER - 0.15, CRATER, 0.08, dark, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, 14)
-	for k in 8:
-		var a := k * TAU / 8.0
-		Build.sphere(_crater, 0.35, Mat.pair(Pal.ROCK), Vector3(cos(a) * CRATER, 0.05, sin(a) * CRATER), Vector3(1.2, 0.6, 1.0), 6)
-	# The cooled meteor, half sunk into the ground.
-	var cold := Mat.cel(Color("6a4a3a"), Color("45302a"))
-	Build.sphere(_crater, 0.8, cold, Vector3(0.6, 0.1, 0.4), Vector3(1.0, 0.7, 0.9), 10)
+	_lie_flat(_crater)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var earth := [Color("8a6450"), Color("5f4340")]
+	var burnt := [Color("5c4442"), Color("3f2e35")]
+	var to := Painted.new()
+	# The hollow it made: burnt earth, a soft lip of what was thrown up, clods of it all round and turf hanging over.
+	to.add(Painted.lathe([Vector2(CRATER + 0.12, -0.25), Vector2(CRATER + 0.02, 0.03), Vector2(CRATER - 0.16, 0.12), Vector2(CRATER - 0.36, 0.10),
+			Vector2(CRATER - 0.62, 0.035), Vector2(CRATER - 0.95, 0.022), Vector2(0.0, 0.020)], 26), Transform3D.IDENTITY, burnt, 0.5)
+	for k in 19:
+		var a := (k + rng.randf_range(-0.3, 0.3)) * TAU / 19.0
+		var big := rng.randf_range(0.17, 0.34)
+		var at := Vector3(cos(a), 0.0, sin(a)) * (CRATER + rng.randf_range(-0.16, 0.10)) + Vector3(0.0, 0.04, 0.0)
+		to.add(Painted.ball(1.0, 8, 5), Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(big * 1.25, big * 0.62, big)), at), earth if k % 3 != 0 else burnt, 0.4)
+	for k in 9:
+		# Clods that flew further, smaller and smaller.
+		var a := rng.randf() * TAU
+		var far := rng.randf_range(0.35, 1.3)
+		var big := rng.randf_range(0.06, 0.13) * (1.5 - far * 0.6)
+		to.add(Painted.ball(1.0, 7, 4), Transform3D(Basis(Vector3.UP, a * 3.0) * Basis.from_scale(Vector3(big * 1.3, big * 0.8, big)), Vector3(cos(a), 0.0, sin(a)) * (CRATER + far) + Vector3(0.0, big * 0.3, 0.0)), earth)
+	# Rays of heat still shine in the cracks of the ground.
+	for k in 9:
+		var a := (k + 0.35 * sin(k * 5.0)) * TAU / 9.0
+		var long := rng.randf_range(0.45, 0.85)
+		var line := [Vector2(-0.045, 0.0), Vector2(0.01, long * 0.45), Vector2(-0.05, long), Vector2(0.045, long * 0.52), Vector2(0.05, 0.0)]
+		to.add(Painted.plate(line, 0.016, 0.004), Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.35, 0.026, 0.25) + Basis(Vector3.UP, a) * Vector3(0.0, 0.0, -0.38)), [Color("ff9d4a")])
+	# The stone, cold now, half sunk into the ground; deep in its cracks it still glows a little.
+	var crust := [[Color("7a5a58"), Color("51404c")], [Color("6a4c4e"), Color("463743")], [Color("8a6a62"), Color("5c4851")], [Color("715260"), Color("4b3a4a")]]
+	_stone(to, Transform3D(Basis(Vector3(0.4, 0.7, 0.2).normalized(), 1.1) * Basis.from_scale(Vector3.ONE * 0.62), Vector3(0.6, 0.12, 0.4)), [Color("f27d40")], crust)
+	_crater.add_child(to.shown(false))
 	var smoke := CPUParticles3D.new()
 	var puff := SphereMesh.new()
-	puff.radius = 0.3
-	puff.height = 0.6
-	puff.radial_segments = 6
-	puff.rings = 3
+	puff.radius = 0.17
+	puff.height = 0.34
+	puff.radial_segments = 9
+	puff.rings = 5
+	var swell := Curve.new()
+	swell.add_point(Vector2(0.0, 0.25))
+	swell.add_point(Vector2(0.35, 1.0))
+	swell.add_point(Vector2(1.0, 0.0))
+	smoke.scale_amount_curve = swell
+	smoke.scale_amount_min = 0.7
 	smoke.mesh = puff
 	smoke.add_to_group("loose_smoke")
 	smoke.material_override = Mat.pair(Pal.GREY)
-	smoke.amount = 10
-	smoke.lifetime = 3.0
+	smoke.amount = 7
+	smoke.lifetime = 3.2
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smoke.direction = Vector3.UP
 	smoke.spread = 15.0
 	smoke.gravity = Vector3.ZERO
 	smoke.initial_velocity_min = 0.4
 	smoke.initial_velocity_max = 0.8
-	smoke.position = Vector3(0.6, 0.6, 0.4)
+	smoke.position = Vector3(0.6, 0.72, 0.4)
 	_crater.add_child(smoke)
 	# The prize: a glowing crystal (story) or a little heap of stardust.
 	_prize = Node3D.new()
 	_prize.position = Vector3(-0.5, 0.25, -0.3)
 	_crater.add_child(_prize)
 	if story:
-		var crystal := Mat.glow(Color("8ff0ff"))
-		Build.cylinder(_prize, 0.0, 0.2, 0.5, crystal, Vector3(0.0, 0.25, 0.0), Vector3.ZERO, 6)
-		Build.cylinder(_prize, 0.2, 0.0, 0.25, crystal, Vector3(0.0, -0.12, 0.0), Vector3.ZERO, 6)
+		# A cluster of crystals, each with a lit side, a dark side and a bright edge.
+		var gem := Painted.new()
+		for one: Array in [[0.0, 0.0, 0.62, 0.13], [0.42, 0.7, 0.40, 0.085], [0.50, 2.6, 0.34, 0.075], [0.38, 4.4, 0.44, 0.09], [0.75, 5.6, 0.24, 0.055]]:
+			var lean := Basis(Vector3.UP, one[1]) * Basis(Vector3.RIGHT, one[0])
+			var tall: float = one[2]
+			var wide: float = one[3]
+			for k in 6:
+				var u := Vector2.from_angle(TAU * k / 6.0) * wide
+				var v := Vector2.from_angle(TAU * (k + 1) / 6.0) * wide
+				var foot := [Vector3(u.x * 0.7, -0.22, u.y * 0.7), Vector3(v.x * 0.7, -0.22, v.y * 0.7)]
+				var belly := [Vector3(u.x, tall * 0.62, u.y), Vector3(v.x, tall * 0.62, v.y)]
+				var tip := Vector3(0.0, tall, 0.0)
+				var tone: Color = [Color("8ff0ff"), Color("5fc9ea"), Color("c9fbff"), Color("7ddcf5"), Color("49b0dc"), Color("a9f5ff")][k]
+				var out := (lean * Vector3(u.x + v.x, 0.0, u.y + v.y)).normalized()
+				var list := PackedVector3Array()
+				for p: Vector3 in [foot[0], belly[0], foot[1], belly[0], belly[1], foot[1], belly[0], tip, belly[1]]:
+					list.append(lean * p)
+				var normals := PackedVector3Array()
+				normals.resize(9)
+				normals.fill(out)
+				var along := PackedVector2Array()
+				along.resize(9)
+				gem.raw(list, normals, along, PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]), [tone])
+		_prize.add_child(gem.shown(false))
 		var glow := OmniLight3D.new()
 		glow.light_color = Color(0.6, 0.95, 1.0)
 		glow.light_energy = 1.5
@@ -338,6 +428,10 @@ func _make_crater() -> void:
 		glow.position = Vector3(0.0, 0.4, 0.0)
 		_prize.add_child(glow)
 	else:
-		for k in 6:
-			Build.sphere(_prize, 0.07, Mat.glow(Pal.GOLD), Vector3(randf_range(-0.2, 0.2), 0.05, randf_range(-0.2, 0.2)),
-					Vector3.ONE, 5)
+		# A little heap of stars.
+		var heap := Painted.new()
+		for k in 9:
+			var lie := Basis(Vector3.UP, k * 2.4) * Basis(Vector3.RIGHT, -1.25 + 0.5 * sin(k * 3.0))
+			Kiosk.star(heap, Transform3D(lie, Vector3(cos(k * 2.4) * 0.17, 0.02 + 0.05 * (k % 3), sin(k * 2.4) * 0.17) * (1.0 if k < 7 else 0.4) + Vector3(0.0, 0.10 if k >= 7 else 0.0, 0.0)),
+					0.10 + 0.02 * (k % 3), [Color("ffd75e") if k % 2 == 0 else Color("ffeaa0")], 0.05)
+		_prize.add_child(heap.shown(false))

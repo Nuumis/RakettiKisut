@@ -56,7 +56,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_rug()
+	await rest()
 	_build_house()
+	await rest()
 	_clear = [[village(LANDING_AT), 7.0], [village(house_at), House.SIZE + 1.0], [village(LESSON_AT), 6.0], [village(TASSU_HOME), 2.5], [village(GIANT_AT), 9.0]]
 	for at in TOWERS:
 		_clear.append([village(at), 7.0])
@@ -68,15 +70,26 @@ func _ready() -> void:
 		var tower := _put(makers[i].call(), village(TOWERS[i]))
 		towers.append(tower)
 		bells.append(_hang_bell(tower, 1.0))
+		await rest()
 	giant = _put(_giant_tower(), village(GIANT_AT))
+	await rest()
 	golden = _hang_bell(giant, 1.35)
 	golden.rung = true
-	_plant_small_trees(rng)
+	await _plant_small_trees(rng)
+	await rest()
 	_scatter_toys(rng)
-	_tufts_in(_spots(700, rng, 0.0, 0.5), Mat.cel(Color("e2d6f4"), Color("a596d4")))
-	_paw_rugs(rng)
-	_add_life()
+	await rest()
+	var tuft_spots := _spots(700, rng, 0.0, 0.5)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("e2d6f4"), Color("a596d4")))
+	await rest()
+	await _paw_rugs(rng)
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(ClimbQuest.new(), "ClimbQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -103,7 +116,7 @@ func may_fly() -> bool:
 ## The rocket goes round the tall trees.
 func push_out(at: Vector3) -> Vector3:
 	for tree in [lesson, giant] + towers:
-		var up: Vector3 = tree.global_basis.y.normalized()
+		var up: Vector3 = tree.basis.y.normalized()
 		var top: float = planet.ground_radius + tree.high + 5.0
 		var high := at.dot(up)
 		if high < 0.0 or high > top:
@@ -119,7 +132,7 @@ func push_out(at: Vector3) -> Vector3:
 
 func may_walk(dir: Vector3) -> bool:
 	for tree in trees:
-		if tree.wide > 0.0 and planet.arc(dir, tree.global_position.normalized()) < tree.wide + 0.5:
+		if tree.wide > 0.0 and planet.arc(dir, tree.position.normalized()) < tree.wide + 0.5:
 			return false
 	return super(dir)
 
@@ -439,16 +452,18 @@ func _plant_small_trees(rng: RandomNumberGenerator) -> void:
 			continue
 		var near := false
 		for tree in trees:
-			if planet.arc(dir, tree.global_position.normalized()) < 7.4:
+			if planet.arc(dir, tree.position.normalized()) < 7.4:
 				near = true
 				break
 		if near:
 			continue
 		_put(_small_tree(rng, count % 6), dir, rng.randf() * TAU)
 		count += 1
+		if count % 4 == 0:
+			await rest()
 	# And one more beside every tree that stands alone.
 	for tree in trees.duplicate():
-		var dir: Vector3 = tree.global_position.normalized()
+		var dir: Vector3 = tree.position.normalized()
 		if _nearest_tree(dir, tree) < 15.0:
 			continue
 		var side := dir.cross(Vector3(0.31, 0.2, 0.93)).normalized()
@@ -464,7 +479,7 @@ func _nearest_tree(dir: Vector3, but: CatTree) -> float:
 	var best := INF
 	for tree in trees:
 		if tree != but:
-			best = minf(best, planet.arc(dir, tree.global_position.normalized()))
+			best = minf(best, planet.arc(dir, tree.position.normalized()))
 	return best
 
 
@@ -481,7 +496,7 @@ func _scatter_toys(rng: RandomNumberGenerator) -> void:
 			for other in placed:
 				near = near or planet.arc(dir, other) < 6.0
 			for tree in trees:
-				near = near or planet.arc(dir, tree.global_position.normalized()) < tree.wide + 2.2
+				near = near or planet.arc(dir, tree.position.normalized()) < tree.wide + 2.2
 			if near:
 				continue
 			var node: Node3D = [_yarn_ball, _toy_mouse, _box, _feather_wand, _food_bowl][k % 5].call(rng)
@@ -613,7 +628,9 @@ func _paw_rugs(rng: RandomNumberGenerator) -> void:
 			var dir: Vector3 = (planet.ground_point(spot[0]) + frame * Vector3(sin(a) * 0.78, 0.0, -cos(a) * 0.78)).normalized()
 			toes.append([dir, 1.0, spot[2]])
 	_carpet(pad, Mat.cel(Color("f3e7fb"), Color("c3b3e2")), pads, 0.01)
+	await rest()
 	_carpet(toe, Mat.cel(Color("f3e7fb"), Color("c3b3e2")), toes, 0.01)
+	await rest()
 
 
 func _add_life() -> void:
@@ -626,8 +643,10 @@ func _add_life() -> void:
 	life.add_herd("bird", 4, [1, 0], village(Vector2(-20.0, -14.0)), 6.0)
 	life.add_herd("rabbit", 3, [1, 1, 0], village(Vector2(14.0, 14.0)), 4.0)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	var hidden := Secrets.new()
 	hidden.number = 11
 	for id in ["golden_claw", "cat_scroll", "nap_box", "wind_up_mouse", "tiny_ninja"]:
 		hidden.hide_thing(id)
 	secrets = add_part(hidden, "Secrets")
+	await rest()

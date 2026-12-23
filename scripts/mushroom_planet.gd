@@ -61,21 +61,29 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_mushroom_planet()
+	await rest()
 	_build_house()
+	await rest()
 	var stall := Shop.new()
 	stall.kind = "shroom"
 	stand(stall, village(STALL_AT), planet.plaza_dir)
+	await rest()
 	stall.keeper.look_target = player
 	shops["shroom"] = stall
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
-	_build_mushrooms(rng)
-	_build_plants(rng)
+	await _build_mushrooms(rng)
+	await rest()
+	await _build_plants(rng)
+	await rest()
 	for child in get_children():
 		if child.has_meta("top"):
 			tops.append((child as Node3D).transform * Vector3(0.0, child.get_meta("top"), 0.0))
-	_add_life()
+	await _add_life()
+	await rest()
 	quest = add_part(MushroomQuest.new(), "MushroomQuest")
+	await rest()
+	built = true
 
 
 func _add_life() -> void:
@@ -90,12 +98,15 @@ func _add_life() -> void:
 	life.add_herd("capybara", 3, [0], village(Vector2(6.5, 13.0)), 2.5)
 	life.add_herd("capybara", 2, [0], night(Vector2(0.5, 8.5)), 2.0)
 	life.add_herd("duck", 3, [1, 0], village(Vector2(-34.0, 16.0)), 4.5)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "mushroom")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	var hidden := Secrets.new()
 	hidden.number = 2
 	for id in ["shroom_house", "snail_post", "crystal", "frog_king", "star_jar"]:
 		hidden.hide_thing(id)
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 ## Animals keep clear of the thick stems of the huge ones too.
@@ -151,15 +162,18 @@ func _build_mushroom_planet() -> void:
 func _build_mushrooms(rng: RandomNumberGenerator) -> void:
 	# The huge ones first, far apart; then smaller ones in the gaps between them.
 	# None may be taller than 12 metres: the rocket flies over them (rocket.gd, HOVER).
-	_sprinkle(HUGE, rng, func() -> Node3D:
+	await _sprinkle(HUGE, rng, func() -> Node3D:
 		return _mushroom(rng, rng.randf_range(5.5, 7.0), rng.randf_range(2.8, 4.2), _any_color(rng), true, 0.0),
 		9.0, 11.0, true)
-	_sprinkle(MIDDLE, rng, func() -> Node3D:
+	await rest()
+	await _sprinkle(MIDDLE, rng, func() -> Node3D:
 		return _mushroom(rng, rng.randf_range(2.2, 3.6), rng.randf_range(1.2, 1.9), _any_color(rng), false, 0.75),
 		8.0, 5.5, true)
-	_sprinkle(BOUNCY, rng, func() -> Node3D:
+	await rest()
+	await _sprinkle(BOUNCY, rng, func() -> Node3D:
 		return _mushroom(rng, rng.randf_range(0.45, 0.6), rng.randf_range(0.9, 1.25), _any_color(rng), false, 0.95),
 		7.0, 4.0, true)
+	await rest()
 	# Small glowing ones everywhere, each colour drawn in one batch.
 	var stem := CylinderMesh.new()
 	stem.top_radius = 0.035
@@ -175,7 +189,9 @@ func _build_mushrooms(rng: RandomNumberGenerator) -> void:
 	for which in ["pink", "gold", "blue"]:
 		var spots := _spots(SMALL, rng, 0.0, 0.0)
 		_carpet(stem, Mat.cel(Color("fff0cc"), Color("d9c9a0")), spots, 0.1)
+		await rest()
 		_carpet(cap, _cap_material(which), spots, 0.22)
+		await rest()
 
 
 func _any_color(rng: RandomNumberGenerator) -> String:
@@ -290,9 +306,14 @@ func _mushroom(rng: RandomNumberGenerator, height: float, wide: float, which: St
 # ------------------------------------------------------------ everything else
 
 func _build_plants(rng: RandomNumberGenerator) -> void:
-	_sprinkle(BUSHES, rng, func() -> Node3D: return _bush(rng), 6.0, 2.5, false)
-	_sprinkle(STONES, rng, func() -> Node3D: return _stone(rng), 5.0, 2.5, false)
-	_tufts_in(_spots(TUFTS, rng, 0.0, 0.0), Mat.cel(EMERALD.lerp(GOLD, 0.45), EMERALD.lerp(OCEAN, 0.55)))
+	await _sprinkle(BUSHES, rng, func() -> Node3D: return _bush(rng), 6.0, 2.5, false)
+	await rest()
+	await _sprinkle(STONES, rng, func() -> Node3D: return _stone(rng), 5.0, 2.5, false)
+	await rest()
+	var tuft_spots := _spots(TUFTS, rng, 0.0, 0.0)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(EMERALD.lerp(GOLD, 0.45), EMERALD.lerp(OCEAN, 0.55)))
+	await rest()
 
 
 ## A round bush with berries: pink with gold ones, or gold with pink ones.

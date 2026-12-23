@@ -45,10 +45,13 @@ func _ready() -> void:
 	_mamma = add_friend("Mamma Manka", mother, world.village(MAMMA_AT), world.village(Vector2.ZERO), _talk_mamma, 1.75, "monkey")
 	mother.scale = Vector3.ONE * 1.6
 	# A flower behind her ear.
+	# (elaimet1: on her head, so that it goes along when she looks round.)
+	var flower := Node3D.new()
 	for n in 5:
 		var a := n * TAU / 5.0
-		Build.sphere(mother, 0.028, Mat.pair(Pal.ROSE), Vector3(0.16 + cos(a) * 0.03, 0.6 + sin(a) * 0.03, -0.07), Vector3(1.0, 1.0, 0.5), 6)
-	Build.sphere(mother, 0.02, Mat.pair(Pal.YELLOW), Vector3(0.16, 0.6, -0.085), Vector3.ONE, 6)
+		Build.sphere(flower, 0.028, Mat.pair(Pal.ROSE), Vector3(cos(a) * 0.03, sin(a) * 0.03, 0.0), Vector3(1.0, 1.0, 0.5), 6)
+	Build.sphere(flower, 0.02, Mat.pair(Pal.YELLOW), Vector3(0.0, 0.0, -0.015), Vector3.ONE, 6)
+	mother.put_on_head.call_deferred(flower, Vector3(0.105, 0.540, -0.225))
 	_baby = _little_one("sit")
 	_baby.voice = "Pikku-Uu"
 	add_child(_baby)

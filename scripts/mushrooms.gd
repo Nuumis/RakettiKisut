@@ -1,37 +1,45 @@
 extends Node3D
-## Mushrooms to pick. They grow in little patches all over the planet, away
-## from the towns. Three kinds:
-##   - chanterelle (kantarelli): good to eat, sell or cook
-##   - false chanterelle (valevahvero): looks almost the same, only a touch
-##     more orange and with a thinner stem, but it gives her a tummy ache
-##   - magic mushroom (taikasieni): purple with pale spots; it makes her glow
-## A picked mushroom grows back after a while.
+## Mushrooms to pick. They grow in rings and in rows, each kind where it feels at home:
+##   - chanterelle (kantarelli): good to eat, sell or cook. Under birches and in the moss of the spruce forest.
+##   - false chanterelle (valevahvero): looks almost the same, only more orange and thinner, but it gives her a tummy ache.
+##     In the dark, by old stumps.
+##   - magic mushroom (taikasieni): purple with a pale rim; it makes her glow. In the magic forest and in lonely places.
+## A picked place grows back after a while.
 ##
 ## world.gd makes this part, sets `world` and adds it to the world.
 
-const Pal := preload("res://scripts/pal.gd")
-const Mat := preload("res://scripts/mat.gd")
-const Build := preload("res://scripts/build.gd")
+const Garden := preload("res://scripts/garden.gd")
+const Gesture := preload("res://scripts/woods/gesture.gd")
 
 ## How many places mushrooms grow, and how many of those are near the day town.
 const PATCHES := 34
-const NEAR_TOWN := 10
-## How often each kind grows (they add up to 1).
+const NEAR_TOWN := 8
+## How often each kind grows outside the forests (they add up to 1).
 const CHANCE_FALSE := 0.35
 const CHANCE_MAGIC := 0.18
+## Those in the forests: which wood, metres east and south of its middle, what, and how they stand: "ring" or "bow".
+const IN_WOODS := [
+	["SPRUCES_AT", 2.6, 8.6, "chanterelle", "bow"], ["SPRUCES_AT", 5.9, -9.0, "chanterelle", "ring"], ["SPRUCES_AT", -5.4, 2.6, "false_chanterelle", "bow"],
+	["SPRUCES_AT", -8.6, -7.4, "chanterelle", "bow"], ["SPRUCES_AT", 9.0, 2.4, "false_chanterelle", "ring"],
+	["BIRCHES_AT", -3.4, 3.4, "chanterelle", "ring"], ["BIRCHES_AT", 3.4, -5.6, "chanterelle", "bow"], ["BIRCHES_AT", 7.4, 1.6, "false_chanterelle", "bow"],
+	["MAGIC_AT", 3.6, 5.2, "magic_mushroom", "ring"], ["MAGIC_AT", -7.6, 3.0, "magic_mushroom", "bow"], ["MAGIC_AT", 1.6, -7.6, "magic_mushroom", "ring"]]
 ## How close she must be to pick one, in metres.
 const PICK_REACH := 1.6
-## How long a picked mushroom takes to grow back, in seconds.
+## How long a picked place takes to grow back, in seconds.
 const REGROW := 120.0
 
-const CAP_GOOD := [Color("f2b33d"), Color("cf8e26")]
-const CAP_FALSE := [Color("f0a032"), Color("cc7a1f")]
-const CAP_MAGIC := [Color("9b5fc0"), Color("6f3f92")]
+const GOOD := {}
+const FALSE := {"cap": [Color("f0872f"), Color("bf5a24")], "stalk": [Color("f3a75a"), Color("b9713a")]}
+const MAGIC := {"cap": [Color("a868d8"), Color("a868d8")], "rim": [Color("f4e6ff"), Color("f4e6ff")], "stalk": [Color("e9dcf4"), Color("9d86bd")]}
+## The model of each kind, its colours, how big (from, to), and how tall and thin it is besides.
+const LOOKS := {
+	"chanterelle": ["chanterelles", GOOD, 1.7, 2.4, 1.0], "false_chanterelle": ["chanterelles", FALSE, 1.5, 2.1, 1.35],
+	"magic_mushroom": ["glow_caps", MAGIC, 0.55, 0.95, 0.9]}
 
 ## Set by world.gd before this part is added to the world.
 var world
 
-var _patches: Array[Dictionary] = []  # {id, node, regrow}
+var _patches: Array[Dictionary] = []  # {id, dir, node, regrow}
 var _nearest := -1
 
 
@@ -39,14 +47,20 @@ func _ready() -> void:
 	add_to_group("interactable")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
+	for it: Array in IN_WOODS:
+		if world.get(it[0]) != null:
+			var place: Vector3 = world.around(world.get(it[0]), Vector2(it[1], it[2]))
+			_grow(it[3], place, it[4], rng)
+			world.note_thing(place, 0.9 if it[4] == "ring" else 0.35)  # (outside the forests they leave the rabbits their way)
+	var here := _patches.size()
 	var tries := 0
 	while _patches.size() < PATCHES and tries < 4000:
 		tries += 1
 		var dir: Vector3
-		if _patches.size() < NEAR_TOWN:
+		if _patches.size() - here < NEAR_TOWN:
 			# A few close to the day town, so she finds some early on.
 			var bearing := rng.randf() * TAU
-			dir = world.village(Vector2(cos(bearing), sin(bearing)) * rng.randf_range(12.0, 24.0))
+			dir = world.village(Vector2(cos(bearing), sin(bearing)) * rng.randf_range(world.DAY_TOWN_SIZE, world.DAY_TOWN_SIZE + 20.0))
 		else:
 			dir = Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
 		if not world.is_free(dir, 10.0, 1.5):
@@ -64,9 +78,34 @@ func _ready() -> void:
 			id = "magic_mushroom"
 		elif roll < CHANCE_MAGIC + CHANCE_FALSE:
 			id = "false_chanterelle"
-		var node := _model(id, rng)
-		world.scatter(node, dir, rng.randf() * TAU)
-		_patches.append({"id": id, "dir": dir, "node": node, "regrow": 0.0})
+		_grow(id, dir, "bow", rng)
+
+
+## One place: a fairy ring one can stand in, or a bow of them. All in one draw.
+func _grow(id: String, dir: Vector3, how: String, rng: RandomNumberGenerator) -> void:
+	var look: Array = LOOKS[id]
+	var node := MultiMeshInstance3D.new()
+	world.scatter(node, dir, rng.randf() * TAU)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = Garden.mesh(look[0], look[1])
+	var ring := how == "ring"
+	many.instance_count = 11 if ring else 4
+	for k in many.instance_count:
+		var a := TAU * k / 11.0 + rng.randf_range(-0.12, 0.12)
+		var out := rng.randf_range(0.82, 0.96) if ring else rng.randf_range(0.95, 1.1)
+		if not ring:
+			a = (k - 1.5) * 0.42 + rng.randf_range(-0.08, 0.08)
+		var foot := Vector3(cos(a) * out - (0.0 if ring else 1.0), 0.0, sin(a) * out)
+		foot = node.to_local(world.planet.ground_point(node.to_global(foot).normalized()))
+		var size: float = rng.randf_range(look[2], look[3]) * (0.72 if k % 3 == 1 else 1.0)
+		var lean := Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.UP, rng.randf() * TAU)
+		many.set_instance_transform(k, Transform3D(lean.scaled_local(Vector3(size / sqrt(look[4]), size * look[4], size / sqrt(look[4]))), foot))
+	node.multimesh = many
+	node.material_override = Garden.paint("near")
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 45.0
+	_patches.append({"id": id, "dir": dir, "node": node, "regrow": 0.0})
 
 
 func _process(delta: float) -> void:
@@ -76,8 +115,8 @@ func _process(delta: float) -> void:
 			if patch["regrow"] <= 0.0:
 				var node: Node3D = patch["node"]
 				node.visible = true
-				node.scale = Vector3.ONE * 0.1
-				create_tween().tween_property(node, "scale", Vector3.ONE, 0.6)
+				var full: Basis = node.basis.orthonormalized()
+				create_tween().tween_method(func(k: float) -> void: node.basis = full.scaled_local(Vector3(k, k, k)), 0.05, 1.0, 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ------------------------------------------------------------ picking
@@ -107,52 +146,17 @@ func interact(_who: Node) -> void:
 	var patch := _patches[_nearest]
 	patch["regrow"] = REGROW
 	var node: Node3D = patch["node"]
+	var full: Basis = node.basis.orthonormalized()
 	var shrink := create_tween()
-	shrink.tween_property(node, "scale", Vector3.ONE * 0.05, 0.2)
-	shrink.tween_callback(node.hide)
+	shrink.tween_method(func(k: float) -> void: node.basis = full.scaled_local(Vector3(k, k, k)), 1.0, 0.05, 0.2)
+	shrink.tween_callback(func() -> void:
+		node.hide()
+		node.basis = full)
+	# She stoops for them.
+	world.player.face_toward(patch["dir"])
+	Gesture.gesture(world.player, func(t: float, _girl: Node3D) -> Dictionary:
+		var up := smoothstep(0.35, 0.75, t)
+		return {"pose": [1.0, 1.0, 1.7, 1.7, 0.3, 1.0 + up * 0.7, 0.2, 0.05, 0.4, 0.2, 0.05, -0.25 + up * 0.2], "up": -0.15 * (1.0 - up * 0.6), "head": Vector3(-0.35 + 0.35 * up, 0.0, 0.0)}, 0.95)
 	Game.add(patch["id"])
-	Sfx.play("blip")
+	Sfx.play("pop", -8.0, 0.9)
 	Game.toast.emit("Poimit sienen: " + String(Game.Items.ITEMS[patch["id"]]["name"]).to_lower() + ".")
-
-
-# ------------------------------------------------------------ looks
-
-## A little group of two or three mushrooms of one kind.
-func _model(id: String, rng: RandomNumberGenerator) -> Node3D:
-	var group := Node3D.new()
-	var count := rng.randi_range(2, 3)
-	for i in count:
-		var at := Vector3(rng.randf_range(-0.25, 0.25), 0.0, rng.randf_range(-0.25, 0.25)) if i > 0 else Vector3.ZERO
-		# Big enough to spot from a few steps away, like toadstools in a picture book.
-		var size := rng.randf_range(1.5, 1.9) * (1.0 if i == 0 else 0.75)
-		var one := Build.pivot(group, at, Vector3(rng.randf_range(-8, 8), rng.randf_range(0, 360), rng.randf_range(-8, 8)))
-		one.scale = Vector3.ONE * size
-		match id:
-			"magic_mushroom":
-				_magic(one)
-			"false_chanterelle":
-				_funnel(one, CAP_FALSE, 0.016)
-			_:
-				_funnel(one, CAP_GOOD, 0.024)
-	Build.no_shadows(group)
-	return group
-
-
-## A chanterelle shape: a stem widening into a wavy funnel-shaped cap.
-func _funnel(parent: Node3D, cap: Array, stem_width: float) -> void:
-	var colour := Mat.pair(cap)
-	Build.cylinder(parent, stem_width * 1.6, stem_width, 0.1, colour, Vector3(0.0, 0.05, 0.0), Vector3.ZERO, 7)
-	Build.cylinder(parent, 0.085, stem_width * 1.6, 0.06, colour, Vector3(0.0, 0.12, 0.0), Vector3.ZERO, 9)
-	# Little bumps round the rim make it wavy.
-	for k in 5:
-		var a := k * TAU / 5.0
-		Build.sphere(parent, 0.028, colour, Vector3(cos(a) * 0.075, 0.15, sin(a) * 0.075), Vector3(1.0, 0.5, 1.0), 6)
-
-
-## The magic mushroom: a round purple cap with pale spots, which glow a little.
-func _magic(parent: Node3D) -> void:
-	Build.cylinder(parent, 0.03, 0.035, 0.12, Mat.pair(Pal.CREAM), Vector3(0.0, 0.06, 0.0), Vector3.ZERO, 7)
-	Build.sphere(parent, 0.09, Mat.pair(CAP_MAGIC), Vector3(0.0, 0.13, 0.0), Vector3(1.0, 0.65, 1.0), 10)
-	for k in 5:
-		var a := k * TAU / 5.0 + 0.3
-		Build.sphere(parent, 0.017, Mat.glow(Pal.LEMON), Vector3(cos(a) * 0.055, 0.17, sin(a) * 0.055), Vector3.ONE, 5)

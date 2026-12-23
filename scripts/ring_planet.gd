@@ -77,15 +77,24 @@ func _ready() -> void:
 	_ring_start = (sun_dir - axis * sun_dir.dot(axis)).normalized()
 	_ring_side = axis.cross(_ring_start)
 	_build_red_planet()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
 	_build_house()
+	await rest()
 	_build_ring()
+	await rest()
 	_build_ring_scenery(rng)
+	await rest()
 	_build_station()
-	_build_red_nature(rng)
+	await rest()
+	await _build_red_nature(rng)
+	await rest()
 	quest = add_part(RaceQuest.new(), "RaceQuest")
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
+	built = true
 
 
 func _add_life() -> void:
@@ -101,7 +110,9 @@ func _add_life() -> void:
 	life.add_herd("doe", 3, [1, 1, 0], village(Vector2(6.0, -30.0)), 5.0)
 	life.add_herd("bird", 4, [1, 0], village(Vector2(2.0, 8.0)), 5.0)
 	life.add_herd("bird", 4, [0, 1], night(Vector2(0.0, 0.0)), 8.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "ring")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 	var hidden := Secrets.new()
 	hidden.number = 3
 	hidden.hide_thing("telescope", village(Vector2(5.0, -13.0)))
@@ -110,6 +121,7 @@ func _add_life() -> void:
 	hidden.hide_thing("snow_globe")
 	hidden.hide_thing("meteorite", night(Vector2(-6.0, 5.0)))
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 func may_walk(dir: Vector3) -> bool:
@@ -439,17 +451,24 @@ func _build_station() -> void:
 
 
 func _build_red_nature(rng: RandomNumberGenerator) -> void:
-	_sprinkle(85, rng, func() -> Node3D: return _frosty_pine(rng), 9.0, 4.0, true)
-	_sprinkle(70, rng, func() -> Node3D: return _red_rock(rng), 8.0, 2.5, false)
-	_sprinkle(16, rng, func() -> Node3D: return snow_cat(), 6.0, 7.0, false)
-	_sprinkle(70, rng, func() -> Node3D:
+	await _sprinkle(85, rng, func() -> Node3D: return _frosty_pine(rng), 9.0, 4.0, true)
+	await rest()
+	await _sprinkle(70, rng, func() -> Node3D: return _red_rock(rng), 8.0, 2.5, false)
+	await rest()
+	await _sprinkle(16, rng, func() -> Node3D: return snow_cat(), 6.0, 7.0, false)
+	await rest()
+	await _sprinkle(70, rng, func() -> Node3D:
 		# A patch of snow, nearly flat.
 		var patch := Node3D.new()
 		var wide := rng.randf_range(0.9, 2.6)
 		Build.sphere(patch, wide, Mat.pair(Pal.WHITE), Vector3(0.0, -0.03, 0.0), Vector3(1.0, 0.07, rng.randf_range(0.6, 1.0)), 14)
 		Build.no_shadows(patch)
 		return patch, 6.0, 4.5, false)
-	_tufts_in(_spots(1500, rng, 0.0, 1.2), Mat.cel(Color("f08a7c"), Color("c24a52")))
+	await rest()
+	var tuft_spots := _spots(1500, rng, 0.0, 1.2)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("f08a7c"), Color("c24a52")))
+	await rest()
 
 
 func _frosty_pine(rng: RandomNumberGenerator) -> Node3D:

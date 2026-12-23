@@ -426,13 +426,18 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------ building
 
-func _ready() -> void:
-	_build_ground()
+## Makes everything, with a pause here and there (world.gd, rest()).
+func build() -> void:
+	await _build_ground()
+	await world.rest()
 	_build_muds()
 	_build_boosts()
 	_build_bananas()
+	await world.rest()
 	_build_start()
+	await world.rest()
 	_build_posts()
+	await world.rest()
 	for i in 4:
 		_puffs.append(_make_puff())
 	riders = MonkeyRiders.new()
@@ -480,6 +485,7 @@ func _build_ground() -> void:
 		_add_mesh(points, normals, corners, Mat.pair(strip[1]))
 		for c in corners:
 			solid.append(points[c])
+		await world.rest()
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var faces := ConcavePolygonShape3D.new()

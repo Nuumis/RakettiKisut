@@ -67,14 +67,22 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_sakura_planet()
+	await rest()
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3939
 	_build_places(rng)
-	_build_forest(rng)
-	_build_small(rng)
-	_add_life()
+	await rest()
+	await _build_forest(rng)
+	await rest()
+	await _build_small(rng)
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(FawnQuest.new(), "FawnQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -329,7 +337,8 @@ func _build_forest(rng: RandomNumberGenerator) -> void:
 	var blossoms := [PINK, PALE, SNOW, PINK, PALE, [Color("f294b4"), Color("c4638a")]]
 	for k in 12:
 		_molds.append(_cherry(rng, 1.0, blossoms[k % blossoms.size()], false))
-	_sprinkle(TREES, rng, func() -> Node3D: return _molds[rng.randi() % _molds.size()].duplicate(), 9.0, 3.5, true)
+	await _sprinkle(TREES, rng, func() -> Node3D: return _molds[rng.randi() % _molds.size()].duplicate(), 9.0, 3.5, true)
+	await rest()
 	for mold in _molds:
 		mold.free()
 	_molds.clear()
@@ -382,9 +391,14 @@ func _cherry(rng: RandomNumberGenerator, size: float, blossom: Array, big: bool)
 # ------------------------------------------------------------ small things
 
 func _build_small(rng: RandomNumberGenerator) -> void:
-	_sprinkle(BUSHES, rng, func() -> Node3D: return _bush(rng), 8.0, 2.4, false)
-	_sprinkle(STONES, rng, func() -> Node3D: return _stone(rng), 7.0, 3.0, false)
-	_tufts_in(_spots(TUFTS, rng, 0.0, 0.6), Mat.cel(Color("fde9ee"), Color("cf97ad")))
+	await _sprinkle(BUSHES, rng, func() -> Node3D: return _bush(rng), 8.0, 2.4, false)
+	await rest()
+	await _sprinkle(STONES, rng, func() -> Node3D: return _stone(rng), 7.0, 3.0, false)
+	await rest()
+	var tuft_spots := _spots(TUFTS, rng, 0.0, 0.6)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("fde9ee"), Color("cf97ad")))
+	await rest()
 	# Petals lying on the ground, thickest of all round the biggest tree.
 	var petal := SphereMesh.new()
 	petal.radius = 0.06
@@ -393,11 +407,13 @@ func _build_small(rng: RandomNumberGenerator) -> void:
 	petal.rings = 2
 	for pair in [PINK, SNOW]:
 		_carpet(petal, Mat.pair(pair), _spots(FALLEN, rng, 0.0, -3.0), 0.03)
+		await rest()
 	var close := []
 	for k in 260:
 		var bearing := rng.randf() * TAU
 		close.append([night(Vector2(cos(bearing), sin(bearing)) * sqrt(rng.randf()) * 9.0), rng.randf_range(0.8, 1.4), rng.randf() * TAU])
 	_carpet(petal, Mat.pair(PINK), close, 0.03)
+	await rest()
 	# Petals and lily leaves floating on the ponds.
 	for pool in planet._pools:
 		var middle: Vector3 = pool[0]
@@ -452,12 +468,14 @@ func _add_life() -> void:
 	life.add_herd("rabbit", 8, [2, 3, 2])
 	life.add_herd("crane", 2, [0], village(POND_PLACE + Vector2(-6.4, 1.5)), 2.5)
 	life.add_herd("crane", 2, [0], village(Vector2(34.0, 28.5)), 2.5)
-	life.add_herd("bird", 9, [2, 3])
+	life.add_herd("bird", 9, [4, 5])  # (area elaimet2: white long-tailed ones and rosy ones)
 	life.add_herd("butterfly", 12, [3, 1])
 	life.add_herd("duck", 2, [2], village(POND_PLACE), 3.0)
 	life.add_herd("duck", 2, [2, 1], village(Vector2(-36.0, 8.0)), 3.0)
 	life.add_herd("frog", 3, [2, 0], village(POND_PLACE + Vector2(0.0, 6.6)), 2.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "sakura")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 
 	var hidden := Secrets.new()
 	hidden.number = 5
@@ -467,6 +485,7 @@ func _add_life() -> void:
 	hidden.hide_thing("daruma")
 	hidden.hide_thing("teapot", village(TEAHOUSE_AT + Vector2(3.4, 1.2)))
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 ## True if a big thing may stand at `dir`: not on the open places, the paths or

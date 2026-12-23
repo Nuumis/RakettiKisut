@@ -12,6 +12,7 @@ const Planet := preload("res://scripts/planet.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const Girl := preload("res://scripts/girl.gd")
+const Look := preload("res://scripts/look.gd")
 const Jetpack := preload("res://scripts/jetpack.gd")
 const Wings := preload("res://scripts/wings.gd")
 const Rover := preload("res://scripts/rover.gd")
@@ -45,6 +46,8 @@ var space
 var here := false
 
 var _girl: Girl
+## What the other child looks like (Look.pack()), and what is worn.
+var _who := ""
 var _name: Label3D
 var _light: OmniLight3D
 var _flames: Array[Node3D] = []
@@ -69,6 +72,7 @@ func _ready() -> void:
 	process_priority = 5
 	visible = false
 	_girl = Girl.new()
+	_girl.look = Look.of()  # (until the first message tells)
 	add_child(_girl)
 	_name = Label3D.new()
 	_name.text = NAME
@@ -183,6 +187,10 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 
 func _dress(state: Dictionary) -> void:
 	var glow: float = state["glow"]
+	var who: String = state.get("look", "")
+	if _who != who:
+		_who = who
+		_girl.set_look(Look.unpack(who))
 	if _wear != state["wear"]:
 		_wear = (state["wear"] as Dictionary).duplicate()
 		_girl.set_outfit(_wear)

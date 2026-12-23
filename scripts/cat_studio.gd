@@ -9,7 +9,16 @@ extends Node3D
 ##   --sheet=steps     eight moments of one step (--pace=M: how fast)
 ##   --sheet=coats     all the cats of the game side by side
 ##   --sheet=builds    the five builds
+##   --sheet=gear      things to wear: --list=straw_red,chef+apron_white (+ puts several on one cat); --builds
 ##   --sheet=face      faces close up, with their moods
+##   --sheet=paws      the poses with free front paws; with --builds one of them (--pose=NAME) for all five builds
+##   --sheet=works     cats at work: every work once, or with --work=sweep (--act=stroke) one of them moment by
+##                     moment: --frames=8 --every=0.15 --from=0 --across=8 --views=side,front,over,back
+##                     --seat=chair --slope=0.5 --build=NAME, or --builds for one moment of all five;
+##                     --rows=water:pour:0.55:0.3,fish:bite:0.7:0.6:chair  several works in one picture, eight
+##                     moments of each (work:act:every:from:seat)
+##                     --hello=0.1: it is greeting, from that moment on
+##   --gear=scarf_red  puts these on (cat_gear.gd)
 ##   --shade           black shapes only; --night: in moonlight; --plain: without the picture book lines
 ##   --time            print how long it takes to make the cats
 
@@ -23,6 +32,7 @@ const CELL := Vector2(0.70, 0.64)
 
 var _args := {}
 var _cats: Array = []
+var _cell := CELL
 
 
 func _ready() -> void:
@@ -37,11 +47,14 @@ func _ready() -> void:
 					made["mesh"].surface_get_array_index_len(0), made["mesh"].surface_get_array_len(0)])
 	match _args.get("sheet", "turn"):
 		"turn": _turn_sheet()
+		"gear": _gear_sheet()
 		"poses": _pose_sheet()
 		"steps": _step_sheet()
 		"coats": _coat_sheet()
 		"builds": _build_sheet()
 		"face": _face_sheet()
+		"paws": _paw_sheet()
+		"works": _work_sheet()
 	_finish()
 
 
@@ -65,6 +78,8 @@ func _cat(look: Dictionary, at: Vector2, turned: float, pose := "stand", tipped 
 		cat.set(part, look[part])
 	if _args.has("build") and not look.has("build"):
 		cat.build = _args["build"]
+	if _args.has("gear"):
+		cat.gear = _args["gear"]
 	cat.sitting = pose != "stand" and pose != "walk"
 	cat.rest = pose if cat.sitting else "sit"
 	var holder := Node3D.new()
@@ -89,6 +104,23 @@ func _cat(look: Dictionary, at: Vector2, turned: float, pose := "stand", tipped 
 	cat._bend()
 	_cats.append(cat)
 	return cat
+
+
+## Things to wear (--sheet=gear --list=straw_red,chef+apron_white): each from ahead, from behind and on a standing
+## cat; with --builds on all five builds.
+func _gear_sheet() -> void:
+	var things := String(_args["list"]).split(",")
+	var builds: Array = WalkingCat.Shape.BUILDS.keys() if _args.has("builds") else []
+	var each := 5 if not builds.is_empty() else 3
+	var across: int = maxi(1, 9 / each) * each
+	for i in things.size():
+		for k in each:
+			var n := i * each + k
+			var look := {"gear": String(things[i]).replace("+", ",")}
+			if not builds.is_empty():
+				look["build"] = builds[k]
+			var pose: String = "sit" if not builds.is_empty() or k < 2 else "stand"
+			_cat(look, Vector2((n % across) * CELL.x, -(n / across) * CELL.y), [PI * 0.82, PI * 0.18, PI * 0.62][k] if builds.is_empty() else PI * 0.82, pose)
 
 
 ## Camera at +z looking at -z: a cat turned by PI shows its face, by -PI/2 it walks to the right.
@@ -161,6 +193,179 @@ func _face_sheet() -> void:
 			cat._bend()
 
 
+## The poses of cats that use their paws: from the side, from ahead and from three quarters.
+func _paw_sheet() -> void:
+	var poses: Array = String(_args.get("pose", "upright,standing,chair,back_flat,back_steep,peek")).split(",")
+	var builds := ["cat"]
+	if _args.has("builds"):
+		builds = WalkingCat.Shape.BUILDS.keys()
+	var column := 0
+	for pose: String in poses:
+		for build: String in builds:
+			for row in 4:
+				var turned: float = [PI * 0.5, PI * 0.80, PI, 0.0][row]
+				var cat := _cat({"build": build}, Vector2(column * CELL.x, -row * CELL.y * 1.24), turned, pose)
+				_seat(cat, pose)
+				if row == 0 and _args.has("numbers"):
+					var breast: Transform3D = cat.breast()
+					var skull: Transform3D = cat.skull()
+					print("%-10s %-7s breast %s up %s  shoulder %s  skull %s  jaw %s  hips %s  tail %s  arm %.3f" % [pose, build, breast.origin, breast.basis.y,
+							cat._places[WalkingCat.Bone.ARM_R], skull.origin, skull * (Vector3(0.0, -0.046, -0.104) * cat._head.scale.x), cat._places[0], cat._places[WalkingCat.Bone.TAIL],
+							cat._offsets[WalkingCat.Bone.FOREARM_L].length() + cat._offsets[WalkingCat.Bone.HAND_L].length()])
+			column += 1
+
+
+## Cats at work.
+const VIEWS := {"side": [PI * 0.5, 0.0], "front": [PI * 0.80, 0.16], "face": [PI, 0.16], "over": [PI * 0.86, 0.42], "back": [PI * 0.15, 0.30], "left": [-PI * 0.80, 0.16]}
+## The act and the moment in it that shows each work best.
+const BEST := {"wave": ["wave", 0.62], "sweep": ["stroke", 0.62], "knit": ["knit", 1.0], "read": ["read", 1.6], "paint": ["dab", 1.2], "drink": ["hold", 1.0],
+	"accordion": ["play", 2.3], "stir": ["stir", 1.0], "throw": ["swing", 1.02], "lounge": ["lie", 2.0], "peek": ["look", 1.3],
+	"hold": ["show", 1.5], "knead": ["knead", 0.9], "bake": ["out", 2.2], "sack": ["carry", 0.9],
+	"water": ["pour", 2.4], "feed": ["throw", 1.4], "laundry": ["hang", 1.2], "tray": ["stand", 1.2], "sell": ["show", 1.4],
+	"fish": ["bite", 3.0], "roast": ["hold", 1.2], "sauna": ["whisk", 1.5], "telescope": ["look", 3.0], "snooze": ["nap", 2.0],
+	"chess": ["move", 1.9], "kite": ["hold", 1.0], "pram": ["rock", 1.0], "cheer": ["hurrah", 1.0], "dance": ["kick", 1.2],
+	"box": ["sit", 1.0], "push": ["push", 3.2], "tail": ["chase", 1.0], "claw": ["pull", 1.2],
+	"lantern": ["light", 2.0], "bubbles": ["blow", 2.6], "pounce": ["leap", 0.55], "fiddle": ["play", 2.0], "pass": ["pass", 1.8]}
+
+
+func _work_sheet() -> void:
+	_cell = Vector2(float(_args.get("cell", "0.86")), 0.84)
+	var views: Array = String(_args.get("views", "side,front")).split(",")
+	var jobs := []
+	var across := int(_args.get("across", "8"))
+	if _args.has("rows"):
+		_args["work"] = ""
+		for row: String in String(_args["rows"]).split(","):
+			var said := row.split(":")
+			for i in 8:
+				jobs.append([said[0], said[1], float(said[3]) + i * float(said[2]), {}, 0.0, said[4] if said.size() > 4 else ""])
+	elif _args.has("work"):
+		var what: String = _args["work"]
+		var best: Array = BEST.get(what, ["", 1.0])
+		if _args.has("builds"):
+			for build: String in WalkingCat.Shape.BUILDS:
+				jobs.append([what, _args.get("act", best[0]), float(_args.get("from", str(best[1]))), {"build": build}])
+			across = 5
+		else:
+			for i in int(_args.get("frames", "8")):
+				# With --hello the act stands still where it is, and the greeting goes on.
+				var later := i * float(_args.get("every", "0.15"))
+				jobs.append([what, _args.get("act", best[0]), float(_args.get("from", "0")) + (0.0 if _args.has("hello") else later), {}, later])
+	else:
+		var cast := Cast.NAMED.values()
+		for what: String in BEST:
+			var look: Dictionary = (cast[(jobs.size() * 3) % cast.size()] as Dictionary).duplicate()
+			look.erase("rest")
+			jobs.append([what, BEST[what][0], BEST[what][1], look])
+		across = 6
+		for i in jobs.size():
+			var name_ := Label3D.new()
+			name_.text = jobs[i][0]
+			name_.font_size = 60
+			name_.pixel_size = 0.0011
+			name_.outline_size = 0
+			name_.modulate = Pal.COFFEE
+			name_.position = Vector3((i % across) * _cell.x, -((i / across + 1) * views.size() - 1) * _cell.y - 0.118, 0.6)
+			add_child(name_)
+	for i in jobs.size():
+		for v in views.size():
+			var row := (i / across) * views.size() + v
+			_worker(jobs[i], Vector2((i % across) * _cell.x, -row * _cell.y), VIEWS[views[v]])
+
+
+## One cat at one moment of its work.
+func _worker(job: Array, at: Vector2, view: Array) -> void:
+	seed(4)
+	var cat := WalkingCat.new()
+	var look: Dictionary = job[3]
+	for part: String in look:
+		cat.set(part, look[part])
+	if _args.has("build") and not look.has("build"):
+		cat.build = _args["build"]
+	if _args.has("gear"):
+		cat.gear = _args["gear"]
+	if _args.has("coat"):
+		var coat: Dictionary = _cast()[int(_args["coat"])]
+		for part: String in coat:
+			cat.set(part, coat[part])
+	cat.seat = "back" if job[0] in ["lounge", "snooze"] else ("peek" if job[0] == "peek" else String(_args.get("seat", job[5] if job.size() > 5 else "")))
+	cat.slope = float(_args.get("slope", "0.0"))
+	if _args.has("kind"):
+		cat.tool_kind = _args["kind"]
+	cat.work = job[0]
+	var holder := Node3D.new()
+	holder.position = Vector3(at.x, at.y, 0.0)
+	holder.rotation = Vector3(view[1], 0.0, 0.0)
+	add_child(holder)
+	cat.rotation.y = view[0]
+	holder.add_child(cat)
+	cat.set_process(false)
+	cat._handed = 1.0
+	if job[0] == "hold":
+		cat.hold(preload("res://scripts/decor.gd").held("lollipop"), WalkingCat.RIGHT, Transform3D(Basis(Vector3.UP, 0.3).scaled(Vector3.ONE * 1.1), Vector3.ZERO))
+	var doing: WalkingCat.Work = cat._doing
+	doing.dice.seed = 3
+	doing.tempo = 1.0
+	doing.time = 10.0
+	if job[1] != "":
+		doing.go(job[1])
+		doing._mix = 1.0
+	for k in int(job[2] * 30.0):
+		cat._live(1.0 / 30.0)
+		cat._bend()
+	if _args.has("hello"):
+		cat.greet()
+		for k in int((float(_args["hello"]) + (job[4] if job.size() > 4 else 0.0)) * 30.0):
+			cat._live(1.0 / 30.0)
+			cat._bend()
+	_cats.append(cat)
+	var ground := MeshInstance3D.new()
+	ground.mesh = CylinderMesh.new()
+	ground.mesh.top_radius = _cell.x * 0.52
+	ground.mesh.bottom_radius = _cell.x * 0.52
+	ground.mesh.height = 0.02
+	ground.mesh.radial_segments = 40
+	ground.material_override = WalkingCat.Mat.pair(Pal.GRASS)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ground.position.y = -0.010
+	if _args.has("shade"):
+		ground.scale.y = 0.2
+	if cat.seat == "chair":
+		ground.position.y -= 0.12
+		_seat(cat, "chair")
+		cat.position.y -= 0.10
+	elif cat.seat == "peek":
+		_seat(cat, "peek")
+	holder.add_child(ground)
+
+
+## What it sits on or looks over.
+func _seat(cat: Node3D, pose: String) -> void:
+	if not pose in ["chair", "back_steep", "peek"]:
+		return
+	var bench := MeshInstance3D.new()
+	bench.mesh = BoxMesh.new()
+	bench.material_override = WalkingCat.Mat.pair(Pal.WOOD)
+	cat.add_child(bench)
+	match pose:
+		"chair":
+			bench.mesh.size = Vector3(0.34, 0.05, 0.24)
+			bench.position = Vector3(0.0, -0.025, 0.0)
+			cat.position.y += 0.10
+		"peek":
+			# (As high as it is from its hind feet to where its paws lie.)
+			var deep: float = -cat._poses["peek"][WalkingCat.Poses.K.FOOT_LY] if cat.is_node_ready() else 0.45
+			bench.mesh.size = Vector3(0.50, deep, 0.05)
+			bench.position = Vector3(0.0, -deep * 0.5, 0.0)
+			cat.position.y += deep
+		"back_steep":
+			# The cloth of a deck chair.
+			bench.mesh.size = Vector3(0.36, 0.02, 0.36)
+			bench.position = Vector3(0.0, 0.12, 0.17)
+			bench.rotation.x = -deg_to_rad(57.0)
+			cat.position.y += 0.05
+
+
 func _finish() -> void:
 	var low := Vector2(INF, INF)
 	var high := -low
@@ -168,8 +373,9 @@ func _finish() -> void:
 		var at: Vector3 = cat.get_parent().position
 		low = low.min(Vector2(at.x, at.y))
 		high = high.max(Vector2(at.x, at.y))
-	low -= Vector2(CELL.x * 0.6, 0.36 if _args.get("sheet", "turn") == "poses" else 0.06)
-	high += Vector2(CELL.x * 0.5, CELL.y - 0.02)
+	var sheet_: String = _args.get("sheet", "turn")
+	low -= Vector2(_cell.x * (0.6 if sheet_ != "works" else 0.5), 0.36 if sheet_ == "poses" else (0.06 if sheet_ != "works" else (0.15 if _args.has("work") else 0.24)))
+	high += Vector2(_cell.x * 0.5, _cell.y - 0.02 if sheet_ != "paws" else CELL.y * 1.22)
 	var wide := high - low
 	var scaled := 2000.0 / wide.x
 	var window := get_window()

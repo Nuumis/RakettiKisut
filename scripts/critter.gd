@@ -1,15 +1,16 @@
 extends Node3D
-## One wild animal, built from simple shapes and moved in code. It faces -Z and
-## its feet are on this node's position. This is only the body: where it goes is
-## decided by whoever owns it (wildlife.gd, or a story), which sets `pace`,
-## `watching` and `watch_point` while the game runs.
+## One animal. It faces -Z and its feet are on this node's position. This is only
+## the body: where it goes is decided by whoever owns it (wildlife.gd, or a story),
+## which sets `pace`, `mood`, `watching` and `watch_point` while the game runs.
 ##
-## Set `species` (see _ready) and `variant` (which coat) before adding it.
+## Set `species` (see NAMES) and `variant` (which coat) before adding it.
+##
+## What each looks like and how it moves is in the folder critters/, in a script
+## named after the species. Those that have none yet are built here, from simple shapes.
 
 const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
-const Monkey := preload("res://scripts/monkey.gd")
 const HALO_SHADER := preload("res://shaders/halo.gdshader")
 
 ## What she reads on the button when she may pet one: what it is called.
@@ -29,6 +30,35 @@ const GAITS := {
 }
 ## These take off when she comes running, and fly a little way (wildlife.gd).
 const FLIERS := ["bird", "parrot"]
+## These have the script of another in the folder critters/.
+const KIN := {"doe": "deer", "fawn": "deer", "lamb": "sheep", "shorn_sheep": "sheep", "calf": "cow", "piglet": "pig", "foal": "pony"}
+
+static var _facts := {}
+
+
+## What the body script of a species tells about it: one of its constants (NAME, HABIT, VOICE, FOOD, FLIES ..., see
+## wildlife.gd), or `otherwise`. A dictionary with the species' name in it gives what stands there.
+static func fact(kind: String, what: String, otherwise: Variant = null) -> Variant:
+	if not _facts.has(kind):
+		var file := "res://scripts/critters/%s.gd" % KIN.get(kind, kind)
+		_facts[kind] = {}
+		# (With what it has from the scripts it is made on: the bumblebee lives like the bee.)
+		var script: Script = load(file) if ResourceLoader.exists(file) else null
+		while script != null:
+			(_facts[kind] as Dictionary).merge(script.get_script_constant_map())
+			script = script.get_base_script()
+	var found: Variant = _facts[kind].get(what, otherwise)
+	return found[kind] if found is Dictionary and (found as Dictionary).has(kind) else found
+
+
+static func name_of(kind: String) -> String:
+	return NAMES.get(kind, str(fact(kind, "NAME", "eläin")))
+
+
+static func flies(kind: String) -> bool:
+	return kind in FLIERS or fact(kind, "FLIES", false)
+
+
 ## Every kind of animal is only built once. The next ones are copies of it.
 static var _molds := {}
 
@@ -44,6 +74,16 @@ var watching := false
 var watch_point := Vector3.ZERO
 ## True while it is up in the air on its wings (birds).
 var flying := false
+## How fast it turns to the left, in radians per second.
+var turning := 0.0
+## What it does while it stands still: "" (it looks about), "eat", "drink", "sit",
+## "lie", "sleep" or "alert". An animal that cannot do that does something like it.
+var mood := ""
+## True while it floats in the water.
+var swimming := false
+
+## Its body, if the folder critters/ has one for it (critters/body.gd).
+var own: Node3D
 
 var _body: Node3D
 var _head: Node3D
@@ -59,6 +99,12 @@ var _next_peck := 3.0
 
 
 func _ready() -> void:
+	var file := "res://scripts/critters/%s.gd" % KIN.get(species, species)
+	if ResourceLoader.exists(file):
+		own = load(file).new()
+		own.critter = self
+		add_child(own)
+		return
 	var key := "%s %d" % [species, variant]
 	if not _molds.has(key):
 		_build()
@@ -95,7 +141,6 @@ func _build() -> void:
 		"capybara": _capybara()
 		"seal": _seal()
 		"dolphin": _dolphin()
-		"monkey": _monkey()
 		"parrot": _parrot()
 		"cube_sheep", "cube_chick", "cube_pig": _cube_animal()
 	Build.bake(_body)
@@ -131,9 +176,14 @@ func _give_owner(node: Node) -> void:
 ## A happy little hop, for when she pets it.
 func wiggle() -> void:
 	_joy = 1.0
+	if own != null:
+		own.joy()
 
 
 func _process(delta: float) -> void:
+	if own != null:
+		own.live(delta)
+		return
 	_time += delta
 	_joy = move_toward(_joy, 0.0, delta * 1.4)
 	var gait: String = GAITS[species]
@@ -440,17 +490,6 @@ func _bird() -> void:
 	Build.sphere(_head, 0.05, Mat.pair(look[1]), Vector3(0.0, 0.015, 0.0), Vector3.ONE, 8)
 	Build.cylinder(_head, 0.0, 0.014, 0.04, Mat.pair(Pal.GINGER), Vector3(0.0, 0.01, -0.06), Vector3(-90.0, 0.0, 0.0), 5)
 	_eyes(_head, Vector3(0.03, 0.025, -0.036), 0.009)
-
-
-## Their body is the same as that of the monkeys that talk and race (monkey.gd).
-func _monkey() -> void:
-	var joints := Monkey.body(_body, variant, "stand")
-	_head = joints["head"]
-	_tail = joints["tail"]
-	# The arms swing with the legs, each with the leg on the other side.
-	_legs.append_array(joints["legs"])
-	_legs.append(joints["arms"][0])
-	_legs.append(joints["arms"][1])
 
 
 ## A big bright parrot with a long tail.

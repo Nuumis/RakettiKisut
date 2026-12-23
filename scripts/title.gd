@@ -4,15 +4,16 @@ extends Control
 ## rocket flies by her side (intro.gd). It is drawn in the look she has chosen
 ## for the game. Any button goes on to the six save slots. Each is a card with the name of the
 ## game and a picture of her as she is there (portrait.gd). Choosing one starts
-## the game; an empty one starts a new game, which first gets a name
+## the game; an empty one starts a new game: first the child is made, a girl or a boy
+## (ui_maker.gd), and then the game gets a name beside that child
 ## (name_board.gd). A game can also get another name, or be emptied after an
 ## "are you sure" question. Under the cards is the button for two players: it
 ## starts a second copy of the game on the other screen (twin.gd).
 ##
 ## main.gd shows this before building the world, and listens for `chosen`.
 
-## Play in this slot: an empty one becomes a new game called `named`.
-signal chosen(slot: int, named: String)
+## Play in this slot: an empty one becomes a new game called `named`, with the child `look` (look.gd; {} otherwise).
+signal chosen(slot: int, named: String, look: Dictionary)
 
 const Style := preload("res://scripts/ui_style.gd")
 const Intro := preload("res://scripts/intro.gd")
@@ -20,6 +21,7 @@ const Logo := preload("res://scripts/logo.gd")
 const Looks := preload("res://scripts/looks.gd")
 const Portrait := preload("res://scripts/portrait.gd")
 const NameBoard := preload("res://scripts/name_board.gd")
+const Maker := preload("res://scripts/ui_maker.gd")
 
 ## The "press a button" line is shown this long after the logo is there, in seconds.
 const ASK_AFTER := 0.4
@@ -45,6 +47,7 @@ var cards: Array[Dictionary] = []
 var _marked := -1  # the card she is on
 var _players: HBoxContainer
 var _board: NameBoard  # open while a game gets its name, otherwise null
+var _maker: Maker  # open while a new child is made and named, otherwise null
 var _board_place: CenterContainer
 var _naming := -1  # the slot that gets it
 var _loading: Control
@@ -370,11 +373,14 @@ func _on_friend_changed() -> void:
 		return
 	if _sure >= 0 and Twin.has_taken(_sure):
 		_sure = -1
+	if _maker != null and Twin.has_taken(_naming):
+		_close_maker()  # the other player was quicker
+		return
 	if _board != null and Twin.has_taken(_naming):
-		_close_board()  # the other player was quicker
+		_close_board()  # (the same)
 		return
 	_fill()
-	if not _open or _board != null:
+	if not _open or _board != null or _maker != null:
 		return
 	var at := get_viewport().gui_get_focus_owner()
 	if at == null or (at is Button and (at as Button).disabled):
@@ -394,12 +400,12 @@ func _choose(which: int) -> void:
 		Sfx.play("nope")
 		return
 	if Game.slot_summary(which).is_empty():
-		_name_it(which)  # a new game gets a name first
+		_make_one(which)  # a new game begins with a child, who then gets a name
 	else:
 		_start(which, "")
 
 
-func _start(which: int, named: String) -> void:
+func _start(which: int, named: String, look := {}) -> void:
 	Sfx.play("open")
 	# The other copy hears at once that this slot is taken.
 	Game.slot = which
@@ -408,6 +414,7 @@ func _start(which: int, named: String) -> void:
 	# the screen until the game is there.
 	_slots_box.visible = false
 	_loading.visible = true
+	move_child(_loading, -1)
 	for i in 3:
 		await get_tree().process_frame
 	if Twin.role == Twin.Role.SECOND and Twin.has_taken(which):
@@ -415,10 +422,63 @@ func _start(which: int, named: String) -> void:
 		Game.slot = -1
 		Twin.say_busy(false)
 		_loading.visible = false
+		if _maker != null:
+			_close_maker()
 		_slots_box.visible = true
 		_on_friend_changed()
 		return
-	chosen.emit(which, named)
+	chosen.emit(which, named, look)
+
+
+# ------------------------------------------------------------ a new child
+
+## Opens the page where a girl or a boy is made, for the empty slot `which`.
+func _make_one(which: int) -> void:
+	Sfx.play("open")
+	_naming = which
+	_slots_box.visible = false
+	_logo.visible = false
+	_maker = Maker.new()
+	_maker.rests = [_intro]
+	_maker.done.connect(_on_made)
+	_maker.left.connect(_close_maker)
+	add_child(_maker)
+
+
+## The child is ready: now it gets a name, on a board beside it.
+func _on_made(look: Dictionary) -> void:
+	var others := []
+	for i in Game.SLOTS:
+		if i != _naming:
+			others.append(Game.slot_name(i, Game.slot_summary(i)))
+	var maker := _maker
+	await get_tree().create_timer(0.55).timeout  # (first she jumps for joy)
+	if _maker != maker or maker == null:
+		return
+	_board = NameBoard.new({"look": look, "wearing": {}, "rod": "", "held": ""}, "", others, _maker.stage.hero())
+	_board.done.connect(func(named: String) -> void:
+		_board.get_parent().visible = false
+		_maker.stage.cheer()
+		_start(_naming, named, look))
+	_board.left.connect(func() -> void:
+		_board = null
+		_maker.take_board_away())
+	_maker.show_board(_board)
+
+
+## Back to the cards.
+func _close_maker() -> void:
+	_board = null
+	_maker.queue_free()
+	_maker = null
+	_logo.visible = true
+	_slots_box.visible = true
+	_fill()
+	RenderingServer.global_shader_parameter_set(&"world_tint", Intro.TINT)
+	if (cards[_naming]["play"] as Button).disabled:
+		_focus_free()
+	else:
+		(cards[_naming]["play"] as Button).grab_focus()
 
 
 # ------------------------------------------------------------ names, and emptying a slot

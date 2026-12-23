@@ -29,6 +29,7 @@ const GUIDES := {
 	"surf": [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_square", "pois laudalta"]],
 	"rover": [["ps_stick_l", "ohjaa"], ["ps_circle", "nopeammin"], ["ps_cross", "hyppää"], ["ps_triangle", "tööttää"], ["ps_square", "nouse pois"]],
 	"bike": [["ps_stick_l", "ohjaa"], ["ps_circle", "kovempaa"], ["ps_cross", "hyppää"], ["ps_triangle", "voltti ilmassa"], ["ps_square", "nouse pois"]],
+	"pony": [["ps_stick_l", "ohjaa"], ["ps_circle", "laukkaa"], ["ps_cross", "hyppää"], ["ps_square", "alas selästä"]],  # (maatila)
 	"my_bike": [["ps_stick_l", "ohjaa"], ["ps_circle", "kovempaa"], ["ps_cross", "hyppää"], ["ps_triangle", "temppu"], ["ps_square", "nouse pois"]],
 	"build": [["ps_l1", ""], ["ps_r1", "valitse"], ["ps_square", "laita"], ["ps_triangle", "väri"], ["ps_up", "lopeta"]],
 }
@@ -48,6 +49,7 @@ const STOPPING := ["pause", "book", "lures", "graphics", "keys"]
 var _root: Control
 ## What is there while she plays, and goes away behind windows and talk.
 var _notes: Control
+var ceremony := false  # (area aarteet) while something solemn is shown all notes, hints and tasks are gone
 var _effects: HBoxContainer
 var _coins: Counter
 var _fish: Counter
@@ -64,6 +66,7 @@ var _window: Control
 var _window_kind := ""
 var _shelves: Shelves
 var _menu: Menu
+var _page: Control       # a window with a script of its own (open_page)
 var _from_pause := ""    # which button of the pause menu it was opened with
 var _greeting: AudioStream  # what the shopkeeper says when the shop opens
 var _shop_kind := ""
@@ -131,6 +134,7 @@ func _ready() -> void:
 	Game.toast.connect(show_toast)
 	Game.prompt_changed.connect(_set_prompt)
 	Game.shop_requested.connect(open_shop)
+	Game.page_requested.connect(open_page)
 	_refresh()
 	_refresh_effects()
 	if _helps("foot"):
@@ -139,7 +143,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_notes.visible = _window == null and not _talk_box.visible
+	_notes.visible = _window == null and not _talk_box.visible and not ceremony
 	if _notes.visible:
 		_place(delta)
 	if _talk_box.visible:
@@ -207,11 +211,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("pause"):
 			open_pause()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("lures") and _may_change_treat():
+			open_page("res://scripts/ui_treats.gd")
+			get_viewport().set_input_as_handled()
 		elif not Game.building and event.is_action_pressed("lures") and _may_change_lure():
 			open_lures()
 			get_viewport().set_input_as_handled()
 		return
 	var turn := int(event.is_action_pressed("bar_next")) - int(event.is_action_pressed("bar_prev"))
+	if _page != null and turn != 0 and _page.has_method("turn"):
+		_page.turn(turn)
+		get_viewport().set_input_as_handled()
+		return
+	if _page != null and event.is_action_pressed("eat") and _page.has_method("also"):
+		_page.also()
+		get_viewport().set_input_as_handled()
+		return
 	if _window_kind == "keys":
 		turn += _sideways(event)
 	if event.is_action_pressed("pause") and not event is InputEventKey:
@@ -228,7 +243,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var chosen := get_viewport().gui_get_focus_owner()
 		if chosen is Shelves.Tile and chosen.also_do.is_valid():
 			chosen.also_do.call()
-	elif _shelves != null and event is InputEventKey and event.is_action_pressed("interact"):
+	elif (_shelves != null or _page != null) and event is InputEventKey and event.is_action_pressed("interact"):
 		# The buttons here say □, and that is E on the keyboard.
 		var chosen := get_viewport().gui_get_focus_owner() as Button
 		if chosen != null and not chosen.disabled:
@@ -470,6 +485,28 @@ func open_shop(kind: String) -> void:
 		Sfx.speak(_greeting, Voices.pitch(keeper))
 
 
+## Any script can put a window of its own on the screen:
+##
+##     Game.page_requested.emit("res://scripts/ui_map.gd", {"map": 3})
+##
+## The script extends Control and fills the screen. `hud` and `info` are set on it before
+## it is added. The world waits while it is open (and stands quite still if info has
+## "stops": true). ○ and Esc close it, and so does hud.close_window(). If it has these
+## functions they are called: turn(step) for L1 and R1, also() for △, leaving() when it is
+## shut, and may_close() -> bool, which can keep it open.
+func open_page(file: String, info := {}) -> void:
+	if _window != null or _talk_box.visible:
+		return
+	var page: Control = load(file).new()
+	page.set("hud", self)
+	page.set("info", info)
+	_page = page
+	_open_window("page")
+	if info.get("stops", false):
+		get_tree().paused = true
+		Game.set_prompt("")
+
+
 ## `at` is the picture to start from when she comes back there from another window.
 func open_pause(at := "") -> void:
 	if _window != null:
@@ -571,13 +608,14 @@ func _may_leave(button: Button, anyway: String) -> bool:
 	return false
 
 
-## The fish book: every kind of fish, how many she has caught and where it
-## lives. Kinds she has not caught yet are a mystery.
+## The fish book (ui_fishbook.gd): every kind of fish, how many she has caught and where it
+## lives. Kinds she has not caught yet are only shapes.
 func open_book() -> void:
 	if _window != null:
 		return
+	_page = load("res://scripts/ui_fishbook.gd").new()
+	_page.hud = self
 	_open_window("book")
-	_shelves.open_book()
 
 
 ## The lures she owns: she picks the one on her line, or takes it off. Opened
@@ -616,6 +654,15 @@ func _may_change_lure() -> bool:
 	return space != null and space.fishing.state in [space.fishing.State.IDLE, space.fishing.State.WAIT]
 
 
+## With a treat chosen in the action bar the same button shows all the others she has
+## (treats.gd), except at the water, where it is for the lures.
+func _may_change_treat() -> bool:
+	if Game.building or not _bar.visible or get_tree().paused or _prompt_more.visible or Game.treats().size() < 2 or Game.bar_selected() != Game.treat_now():
+		return false
+	var space := get_tree().root.find_child("Space", true, false)
+	return space != null and not space.fishing.is_active()
+
+
 ## What each button does. It begins from what she is doing just now.
 func open_keys() -> void:
 	if _window != null:
@@ -639,9 +686,11 @@ func open_graphics() -> void:
 func close_window() -> void:
 	if _window == null:
 		return
+	if _page != null and _page.has_method("may_close") and not _page.may_close():
+		return
 	Sfx.cut_short(_greeting)
 	_greeting = null
-	if _window_kind in STOPPING:
+	if _window_kind in STOPPING or _page != null:
 		get_tree().paused = false
 	_shut_window()
 	Game.set_ui_open(false)
@@ -650,6 +699,9 @@ func close_window() -> void:
 
 
 func _shut_window() -> void:
+	if _page != null and _page.has_method("leaving"):
+		_page.leaving()
+	_page = null
 	_window.queue_free()
 	_window = null
 	_shelves = null
@@ -679,10 +731,13 @@ func _open_window(kind: String) -> void:
 		_window.add_child(veil)
 		veil.modulate.a = 0.0
 		veil.create_tween().tween_property(veil, "modulate:a", 1.0, Style.COME)
-	if kind in ["shop", "book", "lures"]:
+	if kind in ["shop", "lures"]:
 		_shelves = Shelves.new()
 		_shelves.hud = self
 		_window.add_child(_shelves)
+	elif _page != null:
+		_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_window.add_child(_page)
 	else:
 		_menu = Menu.new()
 		_menu.hud = self

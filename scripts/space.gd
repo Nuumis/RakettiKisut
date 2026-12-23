@@ -16,6 +16,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const World := preload("res://scripts/world.gd")
+const HomePlanet := preload("res://scripts/home_planet.gd")
 const MushroomPlanet := preload("res://scripts/mushroom_planet.gd")
 const RingPlanet := preload("res://scripts/ring_planet.gd")
 const WaterPlanet := preload("res://scripts/water_planet.gd")
@@ -42,13 +43,14 @@ const SKY_SHADER := preload("res://shaders/sky.gdshader")
 const DUST_SHADER := preload("res://shaders/stardust.gdshader")
 const GLITTER_SHADER := preload("res://shaders/glitter.gdshader")
 const MagicDust := preload("res://scripts/magic_dust.gd")
+const FarShape := preload("res://scripts/far_shape.gd")
 
 ## Every planet: [its script, its name in the scene tree, which way it lies
 ## from home, how far away its middle is]. A saved game remembers the planet by
 ## its number (1 is the first), so add new ones at the end.
 ## No two may be nearer to each other than about 340 metres.
 const LANDS := [
-	[World, "World", Vector3.ZERO, 0.0],
+	[HomePlanet, "World", Vector3.ZERO, 0.0],
 	[MushroomPlanet, "MushroomPlanet", Vector3(-0.62, 0.55, -0.56), 360.0],
 	[RingPlanet, "RingPlanet", Vector3(0.3, 0.17, -0.94), 380.0],
 	[WaterPlanet, "WaterPlanet", Vector3(-0.28, -0.37, -0.62), 380.0],
@@ -67,6 +69,10 @@ const SPACE_BEGINS := 22.0
 ## It is never darker than this in her home, whatever the planet outside.
 const ROOM_TINT := Vector3(0.46, 0.42, 0.6)
 const SPACE_FULL := 85.0
+## A planet nearer to the camera than this (metres from its middle) is the real one, one further away than the second its
+## far shape (far_shape.gd). From the ground of one planet all the others are further away.
+const REAL_WITHIN := 225.0
+const FAR_BEYOND := 240.0
 ## Specks of stardust that show how fast the rocket is going: how many, and the
 ## size of the box round the camera they are in, in metres.
 const DUST_COUNT := 220
@@ -80,8 +86,15 @@ const GLITTER_BOX := 84.0
 const PETALS := 320
 
 var lands: Array[World] = []
+## What each of them looks like from far away (null: it has no such shape, and the real one is always drawn).
+var fars: Array = []
+var _was_eye := Vector3.INF
 ## The first planet, where the story happens.
 var home: World
+## While this is true, a far planet that is being built stops after each piece of work and waits for the signal.
+var slowly := false
+signal next_piece
+var longest_piece := 0  # in microseconds
 ## The planet she is on (or nearest to): the one whose centre is at (0, 0, 0).
 var here: World
 
@@ -113,6 +126,7 @@ var _petals: CPUParticles3D
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
 ## Which way along the ground the low sun lies from her, on a planet with one.
+var _sun_place := Vector3.ZERO  # where the sun is now, unless it follows her
 var _sunward := Vector3.RIGHT
 var _dust: MultiMeshInstance3D
 var _dust_material: ShaderMaterial
@@ -133,15 +147,24 @@ func _ready() -> void:
 	room.name = "Home"
 	room.space = self
 	add_child(room)
-	for entry in LANDS:
+	for entry in _lands_to_build():
 		var land: World = entry[0].new()
 		land.name = entry[1]
-		lands.append(land)
-		_add_planet(land)
 		land.position = (entry[2] as Vector3).normalized() * float(entry[3])
-		if lands.size() > 1:
-			land.process_mode = Node.PROCESS_MODE_DISABLED
+		land.space = self
+		land.player = player
+		land.rig = rig
+		land.fishing = fishing
+		lands.append(land)
+		fars.append(null if "--nofars" in OS.get_cmdline_user_args() or "--fars" in _words() else FarShape.of_land(land))
+		if fars[-1] != null:
+			add_child(fars[-1])
 	home = lands[0]
+	add_child(home)
+	_spare_far_details.call_deferred(home)  # when everything on it is there
+	if at_once():
+		for land in lands.slice(1):
+			finish(land)
 	here = home
 	Planet.under = here.planet
 	room.settle()
@@ -192,21 +215,137 @@ func _ready() -> void:
 		rocket.put_back()
 		if home.planet.arc(player.global_position.normalized(), rocket.global_position.normalized()) < 3.5:
 			player.place(rocket.beside(), home.planet.plaza_dir)  # it stands where she would start
+		_free_the_rocket()
 	_say_hello.call_deferred()
+	_build_the_rest()
 
 
-func _add_planet(land: World) -> void:
-	land.space = self
-	land.player = player
-	land.rig = rig
-	land.fishing = fishing
+## The words the game was started with, without what comes after "=".
+static func _words() -> Array:
+	return Array(OS.get_cmdline_user_args()).map(func(word: String) -> String: return word.get_slice("=", 0))
+
+
+## The planets she is not on are not there at all until the rocket takes off: from here one sees only their far shapes. Then
+## they are built piece by piece in a few pictures each, the one she flies toward first. (One without a far shape
+## is built soon after the start, for it would be missing in the sky.)
+func _build_the_rest() -> void:
+	await get_tree().create_timer(1.0).timeout
+	while true:
+		var land := _next_to_build()
+		if land == null:
+			if not lands.any(func(one: World) -> bool: return not one.built):
+				return
+			await get_tree().process_frame
+			continue
+		slowly = true
+		var began := Time.get_ticks_usec()
+		if land.is_inside_tree():
+			next_piece.emit()
+		else:
+			_begin(land)
+		slowly = false
+		var took := Time.get_ticks_usec() - began
+		longest_piece = maxi(longest_piece, took)
+		if (all_soon or "--lazy" in OS.get_cmdline_user_args()) and took > 20000:
+			print("  a piece of %s took %d ms, up to %s" % [land.name, took / 1000, rested])
+		if land.built:
+			_come_out(land)
+		# (Long pieces are further apart. When she is nearly there, there is no more time to lose.)
+		var hurry := land.position.distance_to(rig.camera.global_position) < FAR_BEYOND + 40.0
+		for i in 1 if hurry else clampi(took / 8000, 2, 6):
+			await get_tree().process_frame
+
+
+## The planet that should be built next, or null when there is no hurry with any.
+func _next_to_build() -> World:
+	var best: World = null
+	var nearest := INF
+	var flying := rocket.in_flight()
+	for k in lands.size():
+		var land := lands[k]
+		if land.built or not (flying or fars[k] == null or all_soon):
+			continue
+		var away := land.position - rocket.global_position
+		var aim := 1.0 - rocket.global_basis.y.normalized().dot(away.normalized())
+		if rocket.mode == Rocket.Mode.FLYING and aim > 0.3 and away.length() > FAR_BEYOND + 40.0 and fars[k] != null and not all_soon:
+			continue  # she is not going there
+		var turn := away.length() * (0.3 + aim) if flying else float(k)
+		if land.is_inside_tree():
+			turn *= 0.5  # (it was begun already)
+		if turn < nearest:
+			nearest = turn
+			best = land
+	return best
+
+
+## Where the piece that was built last ended (world.gd, rest(); only for --slowly and --lazy).
+var rested := ""
+## Tests can ask for all of them although she does not fly.
+var all_soon := "--slowly" in OS.get_cmdline_user_args()
+
+
+## Shows each planet either as it is or by its far shape, by how far away it is.
+func _tend_fars(delta: float) -> void:
+	var eye := get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else rig.camera.global_position
+	var jumped := eye.distance_to(_was_eye) > 25.0
+	_was_eye = eye
+	for k in lands.size():
+		var far: FarShape = fars[k]
+		if far == null:
+			continue
+		var land := lands[k]
+		var real := land.built and (land == here or eye.distance_to(land.position) < (FAR_BEYOND if far.real else REAL_WITHIN))
+		if real != far.real:
+			far.real = real
+			if real:
+				land.visible = true
+		elif far.here == (0.0 if real else 1.0):
+			continue
+		if far.give_way(delta, jumped) and not real:
+			land.visible = false
+
+
+## All of the planets; with the developer flag --only just the first one, which starts much faster.
+func _lands_to_build() -> Array:
+	return LANDS.slice(0, 1) if "--only" in OS.get_cmdline_user_args() else LANDS
+
+
+## The far planets are built piece by piece after the start, so that she can begin to play sooner. A test, a picture and a
+## game for two (which counts things in the same order in both copies) have them all at once.
+func at_once() -> bool:
+	# (--slowly: all of them after the start, one by one; --lazy: as in the real game, when she takes off.)
+	if "--slowly" in OS.get_cmdline_user_args() or "--lazy" in OS.get_cmdline_user_args():
+		return false
+	return Controls.testing or Twin.role != Twin.Role.ALONE or not OS.get_cmdline_user_args().is_empty()
+
+
+## Builds `land` to the end now, if it is not there yet.
+func finish(land: World) -> void:
+	slowly = false
+	if not land.is_inside_tree():
+		_begin(land)
+	while not land.built:
+		next_piece.emit()
+	_come_out(land)
+
+
+func _come_out(land: World) -> void:
+	if not land.has_meta(&"out"):
+		land.set_meta(&"out", true)
+		_spare_far_details.call_deferred(land)
+	if fars[lands.find(land)] == null:
+		land.visible = true  # (otherwise _tend_fars() shows it when it is near)
+
+
+func _begin(land: World) -> void:
+	land.process_mode = Node.PROCESS_MODE_DISABLED
+	land.visible = false  # it can be seen in the sky, so it comes out only when it is ready
 	add_child(land)
-	_spare_far_details.call_deferred(land)  # when everything on it is there
 
 
 ## Small things are not drawn when they are so far away that they would be less
 ## than a dot on the screen. That saves a lot of work, as all the planets are
-## always there.
+## there while she flies.
 func _spare_far_details(node: Node) -> void:
 	for child in node.get_children():
 		_spare_far_details(child)
@@ -231,6 +370,14 @@ func _say_hello() -> void:
 	_greeted = true
 
 
+## Nothing of `land` is hidden behind its own round edge any more (far_maker.gd draws it from all sides).
+func show_whole(land: World) -> void:
+	if land.get("horizon") != null:
+		for node: Variant in land.horizon._nodes:
+			if is_instance_valid(node):
+				(node as Node3D).visible = true
+
+
 # ------------------------------------------------------------ which planet
 
 ## The number of the planet she is on: 1 for the first, and so on.
@@ -243,10 +390,14 @@ func planet_number() -> int:
 func _change_planet(land: World) -> void:
 	if land == here:
 		return
+	finish(land)
 	here.left()
 	var shift := -land.position
 	for other in lands:
 		other.position += shift
+	for far: FarShape in fars:
+		if far != null:
+			far.position = far.land.position if far.land != land else Vector3.ZERO
 	land.position = Vector3.ZERO
 	player.global_position += shift
 	rocket.global_position += shift
@@ -313,6 +464,7 @@ func bike() -> Node3D:
 # ------------------------------------------------------------ every frame
 
 func _process(delta: float) -> void:
+	_tend_fars(delta)
 	var at := player.global_position
 	var up := Planet.up(at)
 	# Her room at home floats far out, but it is not a place to see stars from.
@@ -321,7 +473,10 @@ func _process(delta: float) -> void:
 	var day := smoothstep(-0.3, 0.25, up.dot(here.sun_dir)) * here.most_day
 	if here.always >= 0.0:
 		day = here.always
-	_place_sun(up)
+	_place_sun(up, delta)
+	# Far round on the night side the planet itself is before the sun, whatever one looks at: without its shadows
+	# (everything is drawn once more for them) the night town costs a good third less.
+	_sun.visible = here.always >= 0.0 or spaceness > 0.0 or sled != null or up.dot(here.sun_dir) > -0.42
 	if sled != null:
 		# On the ring: sunshine, and stars all round.
 		up = sled.up()
@@ -377,8 +532,13 @@ func _process(delta: float) -> void:
 ## The sun stands still, so one side of each planet has day and the other night.
 ## Only where it is always twilight does it follow her about, low over the edge
 ## of the world. High up in space it is back in its own place.
-func _place_sun(up: Vector3) -> void:
-	var toward := World.SUN_DIR.normalized()
+func _place_sun(up: Vector3, delta: float) -> void:
+	# (Not every planet has it in quite the same place. It moves there while she flies.)
+	if _sun_place == Vector3.ZERO or _sun_place.dot(here.sun_dir) > 0.99999:
+		_sun_place = here.sun_dir
+	else:
+		_sun_place = _sun_place.slerp(here.sun_dir, 1.0 - exp(-0.8 * delta)).normalized()
+	var toward := _sun_place
 	if here.always >= 0.0:
 		_sunward -= up * _sunward.dot(up)
 		if _sunward.length() < 0.01:
@@ -417,7 +577,7 @@ func _build_girl() -> void:
 
 
 func _build_light_and_sky() -> void:
-	var sun_dir := World.SUN_DIR.normalized()
+	var sun_dir := here.sun_dir if here != null else World.SUN_DIR.normalized()
 	# No ambient light: the two-tone materials decide their own shade colour.
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -476,6 +636,11 @@ func _build_light_and_sky() -> void:
 func _dress_sky() -> void:
 	for part in here.sky:
 		_sky.set_shader_parameter(part, here.sky[part])
+	_sky.set_shader_parameter("great_night", 0.0 if here.night_sky.is_empty() else 1.0)
+	if not here.night_sky.is_empty():
+		_sky.set_shader_parameter("moon_way", here.night_sky["moon"])
+		_sky.set_shader_parameter("lights_way", here.night_sky["lights"])
+		_sky.set_shader_parameter("milky_axis", here.night_sky["milky"])
 	if _motes != null:
 		_motes.material_override = Mat.glow(here.mote_color)
 
@@ -634,6 +799,23 @@ func _build_glitter() -> void:
 
 
 # ------------------------------------------------------------ open ground
+
+## In a game saved before the home planet was built anew, the rocket may have been left where a house or a tree stands now:
+## then it comes to the nearest open place.
+func _free_the_rocket() -> void:
+	for i in 3:
+		await get_tree().physics_frame  # (before that nothing is solid yet)
+	if here != home or rocket.in_flight():
+		return
+	var dir: Vector3 = rocket.global_position.normalized()
+	if home.planet.arc(dir, home.rocket_home()) < 1.0:
+		return
+	var spot := open_ground(dir, 1.3, 40.0)
+	if spot == Vector3.ZERO:
+		spot = home.rocket_home()
+	if home.planet.arc(spot, dir) > 0.5:
+		rocket.stand_at(spot)
+
 
 ## A place on the ground of the planet she is on, at `dir` or as near to it as
 ## possible, with nothing solid within `radius` metres, no water, no railway

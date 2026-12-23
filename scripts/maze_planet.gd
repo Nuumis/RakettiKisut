@@ -60,7 +60,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_ground()
+	await rest()
 	_build_house()
+	await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 606
 	hedges = Hedges.new()
@@ -68,11 +70,18 @@ func _ready() -> void:
 	hedges.planet = planet
 	hedges.maze = maze
 	add_child(hedges)
-	_build_garden(rng)
+	await rest()
+	await _build_garden(rng)
+	await rest()
 	_build_heart(rng)
+	await rest()
 	_build_topiary(rng)
-	_add_life()
+	await rest()
+	await _add_life()
+	await rest()
 	quest = add_part(MazeQuest.new(), "MazeQuest")
+	await rest()
+	built = true
 
 
 func rocket_home() -> Vector3:
@@ -181,9 +190,14 @@ func _build_garden(rng: RandomNumberGenerator) -> void:
 		Decor.solid_cylinder(figure, 0.7, 2.0)
 		stand(figure, village(entry[1]), village(LANDING_AT))
 		_things.append(village(entry[1]))
-	_sprinkle(15, rng, func() -> Node3D: return _rose_tree(rng), 12.0, 4.5, true)
-	_sprinkle(16, rng, func() -> Node3D: return _bush(rng), 9.0, 3.0, false)
-	_tufts_in(_garden_spots(900, rng), Mat.cel(Color("8dc96b"), Color("559a58")))
+	await _sprinkle(15, rng, func() -> Node3D: return _rose_tree(rng), 12.0, 4.5, true)
+	await rest()
+	await _sprinkle(16, rng, func() -> Node3D: return _bush(rng), 9.0, 3.0, false)
+	await rest()
+	var tuft_spots := _garden_spots(900, rng)
+	await rest()
+	_tufts_in(tuft_spots, Mat.cel(Color("8dc96b"), Color("559a58")))
+	await rest()
 	var flower := SphereMesh.new()
 	flower.radius = 0.07
 	flower.height = 0.09
@@ -191,6 +205,7 @@ func _build_garden(rng: RandomNumberGenerator) -> void:
 	flower.rings = 3
 	for pair in [ROSE, YELLOW_ROSE, STONE]:
 		_carpet(flower, Mat.pair(pair), _garden_spots(180, rng), 0.12)
+		await rest()
 
 
 ## Spots for small plants on the lawn, as _spots() gives them.
@@ -495,7 +510,9 @@ func _add_life() -> void:
 	rng.seed = 91
 	for k in 9:
 		life.add_herd(["rabbit", "snail", "ladybug"][k % 3], 2, [k % 2, 1], maze.place(rng.randi_range(1, maze.outside - 1)), 2.0)
+	preload("res://scripts/critters/more_life.gd").add(life, self, "maze")  # (area elaimet2)
 	wildlife = add_part(life, "Wildlife")
+	await rest()
 
 	var hidden := Secrets.new()
 	hidden.number = 8
@@ -504,6 +521,7 @@ func _add_life() -> void:
 	for k in 4:
 		hidden.hide_thing(["bee_house", "watering_can", "chess_cat", "giant_carrot"][k], maze.place(ends[k * ends.size() / 4]))
 	secrets = add_part(hidden, "Secrets")
+	await rest()
 
 
 # ------------------------------------------------------------ looking over the hedges

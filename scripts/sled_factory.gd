@@ -306,8 +306,8 @@ func add_workers() -> void:
 		var worker := Critter.new()
 		worker.species = "penguin"
 		worker.variant = _workers.size() % 2
-		var dir := (global_transform * place).normalized()
-		world.stand(worker, dir, (global_transform * Vector3(BELT_X, 0.0, place.z)).normalized())
+		var dir := (transform * place).normalized()
+		world.stand(worker, dir, (transform * Vector3(BELT_X, 0.0, place.z)).normalized())
 		worker.scale = Vector3.ONE * 1.35
 		helmet(worker)
 		_workers.append(worker)
