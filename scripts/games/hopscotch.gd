@@ -90,6 +90,7 @@ func _ready() -> void:
 	stance.world = world
 	stance.may_turn = false
 	stance.jump_leaves = false
+	stance.any_way = true
 	stance.pressed.connect(_press)
 	stance.gone.connect(_leave)
 	add_child(stance)

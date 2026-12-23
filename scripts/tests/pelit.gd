@@ -530,11 +530,15 @@ func _test_hopscotch(dev: Node, player: CharacterBody3D, it: Node) -> void:
 		await dev.get_tree().physics_frame
 	Input.action_release("interact")
 	dev._check(it.round_now == 1 and it.sways == 0, "hopscotch: there and back in time with the rings")
-	Input.action_press("move_back")
-	await _steps(dev, 0.8)
-	Input.action_release("move_back")
-	await _steps(dev, 0.4)
-	dev._check(not player.riding and it.phase == "rest", "hopscotch: she walks away when she likes")
+	for way: String in ["move_left", "move_right", "move_forward", "move_back"]:
+		if it.phase == "rest":
+			it.begin()
+			await _steps(dev, 1.2)
+		Input.action_press(way)
+		await _steps(dev, 0.5)
+		Input.action_release(way)
+		await _steps(dev, 0.4)
+		dev._check(not player.riding and it.phase == "rest", "hopscotch: she walks away when she likes (%s)" % way)
 
 
 func _test_hide(dev: Node, player: CharacterBody3D, it: Node) -> void:

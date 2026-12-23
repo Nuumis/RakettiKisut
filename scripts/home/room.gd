@@ -853,7 +853,8 @@ static func threes(face: Array) -> PackedInt32Array:
 func _solid_wall(wall: Dictionary) -> void:
 	var frame: Transform3D = wall["frame"]
 	var half: float = wall["long"] * 0.5
-	var tall := high + 1.6
+	# (Where stairs go up through the ceiling the walls end at the floor above, or they would stand in that room.)
+	var tall := high + (1.6 if ceiling_hole.is_empty() else 0.2)
 	var from := -half - 0.2
 	for opening: Dictionary in wall["openings"]:
 		var left: float = opening["u"] - opening["wide"] * 0.5
@@ -863,7 +864,8 @@ func _solid_wall(wall: Dictionary) -> void:
 		_solid_part(frame, left, right, opening["top"] - 0.1, tall)
 		if opening["kind"] == "window" or opening["low"] > 0.0:
 			_solid_part(frame, left, right, 0.0, opening["low"])
-			_solid_part(frame, left, right, 0.0, tall, opening["deep"])
+			if opening["kind"] == "window":  # (the slide comes through the other one)
+				_solid_part(frame, left, right, 0.0, tall, opening["deep"])
 		elif not opening["door"].get("walk", true):
 			_solid_part(frame, left, right, 0.0, tall)
 		from = right
@@ -1152,7 +1154,8 @@ func _solid_floor() -> void:
 		_solid_slab(ground - 0.4, ground)
 	else:
 		var faces := PackedVector3Array()
-		for face: Array in grid(9.0, 9.0, floor_hole):
+		# (In squares smaller than the hole: one that has all of it inside would come back whole.)
+		for face: Array in grid(0.9, 0.9, floor_hole):
 			for k: int in threes(face):
 				faces.append(Vector3(face[k].x, ground, face[k].y))
 		solid_faces(faces)

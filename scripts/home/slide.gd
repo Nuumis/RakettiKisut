@@ -99,7 +99,24 @@ func build(paint: Paint) -> void:
 	for side: float in [-1.0, 1.0]:
 		var end := _frame(_line.size() - 5).origin
 		paint.put(Paint.block(Vector3(0.07, 0.16, 0.26), 0.02), Vector3(end.x + side * 0.24, room.ground + 0.08, end.z), RIM)
+	# From the floor of the tower room she walks onto it without a step, and is on her way.
+	var first := _frame(0)
+	var foot_low := [first * Vector3(-0.30, -0.08, 0.34), first * Vector3(0.30, -0.08, 0.34), first * Vector3(0.30, 0.03, 0.0), first * Vector3(-0.30, 0.03, 0.0)]
+	faces.append_array([foot_low[0], foot_low[1], foot_low[2], foot_low[0], foot_low[2], foot_low[3]])
 	room.solid_faces(faces)
+	var begins := Area3D.new()
+	begins.collision_layer = 0
+	begins.collision_mask = room.home.space.player.collision_layer
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.5, 0.6, 0.2)
+	shape.shape = box
+	begins.add_child(shape)
+	begins.position = Vector3(MIDDLE.x - ROUND, TOP + 0.4, -1.80)
+	begins.body_entered.connect(func(who: Node3D) -> void:
+		if who == room.home.space.player:
+			go.call_deferred(who))
+	add_child(begins)
 	room.solid_round(0.10, 4.2, foot)
 
 

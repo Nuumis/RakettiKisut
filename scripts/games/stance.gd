@@ -20,6 +20,8 @@ var turning := 0.75
 var may_leave := true
 ## False: ✕ belongs to the game too, as □ does.
 var jump_leaves := true
+## True: she walks away whichever way the stick is pushed (for a game that has no other use for it).
+var any_way := false
 ## False: the stick turns nothing just now.
 var may_turn := true
 
@@ -106,8 +108,8 @@ func _physics_process(delta: float) -> void:
 	if may_turn:
 		yaw = clampf(yaw - stick.x * absf(stick.x) * turning * delta, -widest, widest)
 	global_basis = _frame.basis * Basis(Vector3.UP, yaw)
-	_pull = _pull + delta if stick.y > 0.75 and absf(stick.x) < 0.4 else 0.0
-	if may_leave and _fresh <= 0.0 and (_pull > 0.55 or jump_leaves and Input.is_action_just_pressed("jump")):
+	_pull = _pull + delta if stick.y > 0.75 and absf(stick.x) < 0.4 or any_way and stick.length() > 0.6 else 0.0
+	if may_leave and _fresh <= 0.0 and (_pull > (0.3 if any_way else 0.55) or jump_leaves and Input.is_action_just_pressed("jump")):
 		stop()
 		gone.emit()
 	elif not jump_leaves and _fresh <= 0.0 and Input.is_action_just_pressed("jump"):

@@ -54,6 +54,17 @@ func run(dev, space) -> void:
 		Input.action_release("jump")
 		await tree.create_timer(1.3).timeout
 		dev._check(not player.riding and home.now == place[0] and player.is_on_floor(), "%s: she stands on the floor again after %s (%s)" % [place[0], place[3], home.now])
+	# Up the stairs of the tower on her own feet, and to the slide.
+	put(home, Vector3(8.2, Plan.FLOORS["leikkihuone"] + 0.05, 0.4), 0.0)
+	await tree.create_timer(0.5).timeout
+	var way: Array[Vector3] = [Vector3(8.2, 0.0, -1.4), Vector3(8.2, 0.0, -2.75)]
+	for k in 21:
+		way.append(preload("res://scripts/home/portaat.gd").on_stairs(k / 20.0, 1.85))
+	await _walk(dev, space, home, way)
+	dev._check(home.now == "tornihuone", "she walks up to the tower room (%s)" % home.now)
+	await _walk(dev, space, home, [Vector3(8.75, 0.0, -2.5), Vector3(8.75, 0.0, -1.4)] as Array[Vector3])
+	await tree.create_timer(6.0).timeout
+	dev._check(not player.riding and home.now == "leikkihuone", "she walks onto the slide and is down in the playroom (%s)" % home.now)
 	# Down the slide.
 	put(home, Vector3(8.75, Plan.FLOORS["tornihuone"] + 0.05, -2.6), PI)
 	await tree.create_timer(0.5).timeout
@@ -104,6 +115,22 @@ func run(dev, space) -> void:
 
 
 ## The cases of the treasures, the great crown, the album of the picnics and the vase.
+## She walks along these places with the real stick.
+func _walk(dev, space, home, way: Array[Vector3]) -> void:
+	var tree: SceneTree = dev.get_tree()
+	var p = space.player
+	Input.action_press("move_forward")
+	for goal in way:
+		var n := 0
+		while n < 150:
+			var at: Vector3 = home._room.global_transform.affine_inverse() * p.global_position
+			if Vector2(at.x - goal.x, at.z - goal.z).length() < 0.25: break
+			p.rig.look_toward(home._room.global_transform * Vector3(goal.x, at.y, goal.z))
+			await tree.physics_frame
+			n += 1
+	Input.action_release("move_forward")
+
+
 func _memories(dev, space) -> void:
 	var tree: SceneTree = dev.get_tree()
 	var home = space.room
@@ -285,7 +312,7 @@ func _samples(dev, space) -> void:
 const GOODS := [["tupa", 3.35, 2.5, "Soita", "Soita"], ["tupa", 4.2, 3.4, "levy"], ["tupa", -0.6, 1.15, "Keinu", "Nouse"], ["tupa", -3.35, 3.2, "Kukkuu"], ["tupa", -1.5, -3.0, "Silit"], ["tupa", 2.1, -3.2, "tel"],
 		["tupa", 3.35, 2.6, "Maalaa"], ["makuuhuone", -6.42, 5.5, "Halaa"], ["makuuhuone", -9.0, 8.6, "tähdet"], ["makuuhuone", -4.1, 9.75, "Lue"], ["makuuhuone", -8.95, 6.0, "Ravista"], ["makuuhuone", -8.85, 5.4, "Silit"],
 		["kylpyhuone", -10.3, 0.75, "kuplia"], ["kylpyhuone", -10.0, 2.0, "ankk"], ["kylpyhuone", -7.4, 3.2, "keksi"], ["kylpyhuone", -10.8, 3.2, "kala"], ["leikkihuone", 7.2, 3.6, "Keinu", "Nouse"],
-		["leikkihuone", 7.4, -0.3, "teelle", "Juo teetä"], ["leikkihuone", 11.9, 3.2, "väriä"], ["tornihuone", 8.0, -6.7, "Silit"], ["tornihuone", 9.3, -3.0, "Kastele"], ["kokoelmahuone", -7.5, -3.2, "Terve"],
+		["leikkihuone", 7.4, -0.3, "teelle", "Juo teetä"], ["leikkihuone", 11.9, 3.2, "väriä"], ["tornihuone", 7.2, -6.4, "Silit"], ["tornihuone", 9.3, -3.0, "Kastele"], ["kokoelmahuone", -7.5, -3.2, "Terve"],
 		["kokoelmahuone", -10.7, -2.4, "Katsele", "Nouse"], ["vaatehuone", 2.75, 8.8, "Silit"], ["vaatehuone", -0.6, 5.9, "Tuoks"]]
 
 

@@ -75,7 +75,7 @@ func _sell() -> void:
 	await home.breathe()
 	offer("furn_cactus", on_wall(7, 0.0, 0.8, -0.13), preload("res://scripts/home/goods/cactus.gd"))
 	await home.breathe()
-	offer("furn_nest", on_wall(4, 0.0, 0.62), preload("res://scripts/home/goods/nest.gd"))
+	offer("furn_nest", on_wall(4, -0.80, 0.62), preload("res://scripts/home/goods/nest.gd"))
 	await home.breathe()
 
 
