@@ -10,7 +10,8 @@ extends RefCounted
 ## Whoever is making one asks Look.of(): it fills in what is missing (today's girl, so that the saves from
 ## before there were looks show her as she always was) and puts right what does not fit together.
 ##
-## Every choice has a "name" (short and warm, in Finnish) and, if it is only for one of the two, "for".
+## A choice has a "name" (short, in Finnish) and, if it is only for one of the two, "for". A plain colour
+## (skin, hair, eyes) has no name and never gets one: she sees the colour, and nobody's skin is named.
 ## Look.choices("hair", "boy") gives the ids that a boy may have, in the order they are shown.
 
 const Items := preload("res://scripts/items.gd")
@@ -69,38 +70,38 @@ const CURLS := {
 }
 
 const HAIR_COLORS := {
-	"black": {"name": "Lakritsi", "color": [Color("40384a"), Color("29232f")], "gleam": [Color("716a88"), Color("4f4863")]},
-	"brown": {"name": "Kaakao", "color": [Color("4c2f25"), Color("352018")], "gleam": [Color("7d5645"), Color("583a2f")]},
-	"chestnut": {"name": "Kastanja", "color": [Color("5a3a2c"), Color("43291f")], "gleam": [Color("8a5f49"), Color("6a4434")]},
-	"nut": {"name": "Pähkinä", "color": [Color("91643f"), Color("6c462b")], "gleam": [Color("bd8f62"), Color("946844")]},
-	"honey": {"name": "Hunaja", "color": [Color("dba756"), Color("b47e3b")], "gleam": [Color("f3d08b"), Color("cda05c")]},
-	"vanilla": {"name": "Vanilja", "color": [Color("f2e0ae"), Color("d2b880")], "gleam": [Color("fff8de"), Color("e8d6a6")]},
-	"carrot": {"name": "Porkkana", "color": [Color("e2843c"), Color("b55c2b")], "gleam": [Color("f8b06f"), Color("cf7f45")]},
-	"maple": {"name": "Vaahtera", "color": [Color("a64730"), Color("7c3125")], "gleam": [Color("d07553"), Color("9f4f3b")]},
-	"rose": {"name": "Vadelma", "color": [Color("ef92a8"), Color("cb6881")], "gleam": [Color("fdc0cc"), Color("df90a3")]},
-	"sea": {"name": "Meri", "color": [Color("4f91a9"), Color("356b83")], "gleam": [Color("8ac3d3"), Color("5c96aa")]},
+	"black": {"color": [Color("40384a"), Color("29232f")], "gleam": [Color("716a88"), Color("4f4863")]},
+	"brown": {"color": [Color("4c2f25"), Color("352018")], "gleam": [Color("7d5645"), Color("583a2f")]},
+	"chestnut": {"color": [Color("5a3a2c"), Color("43291f")], "gleam": [Color("8a5f49"), Color("6a4434")]},
+	"nut": {"color": [Color("91643f"), Color("6c462b")], "gleam": [Color("bd8f62"), Color("946844")]},
+	"honey": {"color": [Color("dba756"), Color("b47e3b")], "gleam": [Color("f3d08b"), Color("cda05c")]},
+	"vanilla": {"color": [Color("f2e0ae"), Color("d2b880")], "gleam": [Color("fff8de"), Color("e8d6a6")]},
+	"carrot": {"color": [Color("e2843c"), Color("b55c2b")], "gleam": [Color("f8b06f"), Color("cf7f45")]},
+	"maple": {"color": [Color("a64730"), Color("7c3125")], "gleam": [Color("d07553"), Color("9f4f3b")]},
+	"rose": {"color": [Color("ef92a8"), Color("cb6881")], "gleam": [Color("fdc0cc"), Color("df90a3")]},
+	"sea": {"color": [Color("4f91a9"), Color("356b83")], "gleam": [Color("8ac3d3"), Color("5c96aa")]},
 }
 
 ## From very light to very dark; each with a blush, lips and freckles that suit it.
 const SKINS := {
-	"dawn": {"name": "Aamurusko", "color": [Color("fce8d8"), Color("eac0ab")], "blush": [Color("f8b6b0"), Color("e08f90")], "lips": Color("b8444f"), "dots": Color("d9977b")},
-	"sunray": {"name": "Päivänsäde", "color": [Color("f8dcb8"), Color("e3ae8d")], "blush": [Color("f4b0a4"), Color("d98982")], "lips": Color("b03a45"), "dots": Color("cf8a66")},
-	"beach": {"name": "Hiekkaranta", "color": [Color("f0cb9f"), Color("d39d75")], "blush": [Color("ec9e88"), Color("cd7b6a")], "lips": Color("a8383f"), "dots": Color("bd7c50")},
-	"amber": {"name": "Meripihka", "color": [Color("e0ae7e"), Color("bd825a")], "blush": [Color("dc8a70"), Color("b8664f")], "lips": Color("9f3538"), "dots": Color("a5683f")},
-	"autumn": {"name": "Syysilta", "color": [Color("c88f60"), Color("a16a44")], "blush": [Color("c9735a"), Color("a15140")], "lips": Color("93302f"), "dots": Color("8c5533")},
-	"copper": {"name": "Kupari", "color": [Color("a76f47"), Color("7f4f31")], "blush": [Color("b0604a"), Color("8a4537")], "lips": Color("83292b"), "dots": Color("70432a")},
-	"oak": {"name": "Tammi", "color": [Color("845334"), Color("603921")], "blush": [Color("98523e"), Color("733829")], "lips": Color("742629"), "dots": Color("55311d")},
-	"night": {"name": "Tähtiyö", "color": [Color("5f3d2b"), Color("442a1d")], "blush": [Color("83493a"), Color("5f3128")], "lips": Color("96433f"), "dots": Color("3c2418")},
+	"dawn": {"color": [Color("fce8d8"), Color("eac0ab")], "blush": [Color("f8b6b0"), Color("e08f90")], "lips": Color("b8444f"), "dots": Color("d9977b")},
+	"sunray": {"color": [Color("f8dcb8"), Color("e3ae8d")], "blush": [Color("f4b0a4"), Color("d98982")], "lips": Color("b03a45"), "dots": Color("cf8a66")},
+	"beach": {"color": [Color("f0cb9f"), Color("d39d75")], "blush": [Color("ec9e88"), Color("cd7b6a")], "lips": Color("a8383f"), "dots": Color("bd7c50")},
+	"amber": {"color": [Color("e0ae7e"), Color("bd825a")], "blush": [Color("dc8a70"), Color("b8664f")], "lips": Color("9f3538"), "dots": Color("a5683f")},
+	"autumn": {"color": [Color("c88f60"), Color("a16a44")], "blush": [Color("c9735a"), Color("a15140")], "lips": Color("93302f"), "dots": Color("8c5533")},
+	"copper": {"color": [Color("a76f47"), Color("7f4f31")], "blush": [Color("b0604a"), Color("8a4537")], "lips": Color("83292b"), "dots": Color("70432a")},
+	"oak": {"color": [Color("845334"), Color("603921")], "blush": [Color("98523e"), Color("733829")], "lips": Color("742629"), "dots": Color("55311d")},
+	"night": {"color": [Color("5f3d2b"), Color("442a1d")], "blush": [Color("83493a"), Color("5f3128")], "lips": Color("96433f"), "dots": Color("3c2418")},
 }
 
 ## The iris, and the light at its foot.
 const EYES := {
-	"hazel": {"name": "Pähkinä", "color": [Color("a5633a"), Color("dc9959")]},
-	"cocoa": {"name": "Kaakao", "color": [Color("6b402b"), Color("a06a45")]},
-	"gold": {"name": "Kulta", "color": [Color("c88a22"), Color("f7d368")]},
-	"forest": {"name": "Metsä", "color": [Color("41845a"), Color("97cd7b")]},
-	"lake": {"name": "Järvi", "color": [Color("3a7ba9"), Color("8dcfe6")]},
-	"violet": {"name": "Orvokki", "color": [Color("7858a8"), Color("bb9edb")]},
+	"hazel": {"color": [Color("a5633a"), Color("dc9959")]},
+	"cocoa": {"color": [Color("6b402b"), Color("a06a45")]},
+	"gold": {"color": [Color("c88a22"), Color("f7d368")]},
+	"forest": {"color": [Color("41845a"), Color("97cd7b")]},
+	"lake": {"color": [Color("3a7ba9"), Color("8dcfe6")]},
+	"violet": {"color": [Color("7858a8"), Color("bb9edb")]},
 }
 
 ## [how thick, how much they arch, how much the outer ends drop], in metres on the face.

@@ -705,6 +705,9 @@ static func _bend(list: Array, bones: Array[Transform3D], falls := 0.0) -> Packe
 
 ## The tables of look.gd hold together, and nothing strange in a save does harm.
 func _test_looks(dev: Node) -> void:
+	# A plain colour is only seen: above all, nobody's skin is ever given a name.
+	for part: String in ["skin", "hair_color", "eyes"]:
+		dev._check(Look.TABLES[part].values().all(func(one: Dictionary) -> bool: return not one.has("name")), "no names for the colours: %s" % part)
 	dev._check(Look.of() == Look.TODAY and Look.of(null) == Look.TODAY and Look.of({"hair": "nothing", "skin": 5}) == Look.TODAY,
 			"who has no look in the save is the girl there always was")
 	dev._check(Look.of({"kind": "boy", "hair": "bunches", "own": "red_dress"}) == Look.HIM, "a boy gets nothing that is only for girls")

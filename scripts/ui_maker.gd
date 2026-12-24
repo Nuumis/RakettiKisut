@@ -639,10 +639,10 @@ func _mark() -> void:
 		focus.release_focus()
 	var part := _part_of(_line)
 	if at is Choice and part != "" and part != "start":
-		_name.text = Look.TABLES[part][at.id]["name"]
+		_name.text = Look.TABLES[part][at.id].get("name", "")  # (a colour has none)
 	elif page != "kind":
 		var first: String = SHELVES[page][0][0]
-		_name.text = Look.TABLES[first][look[first]]["name"]
+		_name.text = Look.TABLES[first][look[first]].get("name", "")
 	if NEAR.has(part):
 		stage.view(NEAR[part])
 	stage.from_behind = part == "tail"
