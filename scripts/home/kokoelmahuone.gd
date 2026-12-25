@@ -25,7 +25,7 @@ const SWIMMERS := 8
 const BUBBLES := 14
 ## The fish on the wall: a board for each water, with so many places side by side, in rows that
 ## begin at this height. Every place is as big as PLACE.
-const BOARDS := [[2.37, [["pond", 4], ["lake", 5], ["river", 4]]], [1.53, [["forest", 3], ["sea", 7], ["night", 3]]], [0.69, [["magic", 3], ["mars", 3], ["jungle", 3]]]]
+const BOARDS := [[2.37, [["pond", 5], ["lake", 5], ["river", 4]]], [1.53, [["forest", 4], ["sea", 7], ["night", 3]]], [0.69, [["magic", 3], ["mars", 3], ["jungle", 3]]]]
 const PLACE := Vector2(0.455, 0.350)
 const BETWEEN := 0.15
 ## The lowest shelf for what she has to remember the planets by.

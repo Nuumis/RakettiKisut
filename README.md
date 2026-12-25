@@ -22,7 +22,7 @@ Windows may warn about an unknown app: choose *More info → Run anyway*.
 | Juokse | ○ | Shift |
 | Syö valittu tai kutsu se luokse | △ | F |
 | Valitse | L1 / R1 | Q / R |
-| Ammu (lelupyssy, lumitykki, tarttumakoukku) | R2 tai △ | hiiren vasen nappi tai F |
+| Ammu (lelupyssy, lumitykki, tähtitykki, tarttumakoukku) | R2 tai △ | hiiren vasen nappi tai F |
 | Tähtää | pidä L2 pohjassa | pidä hiiren oikea nappi pohjassa |
 | Ilmassa: kuperkeikka ylöspäin | ✕ uudestaan | välilyönti uudestaan |
 | Ilmassa: syöksy eteenpäin | ○ | Shift |
@@ -116,7 +116,7 @@ mouse belong to whichever window was clicked last. Trains, cats and animals are 
 A story: the old rocket is broken, and cat friends help fix it. Mirri swaps the engine and the window for any
 two fish, and Unikki gives her a toy blaster for shooting down a meteor, which has a magic stone inside.
 Signs show the way through this first story; on the other planets one only comes to help after a long search.
-Then she can fly the rocket herself, round the planet or through space to ten others. On each of them somebody needs help,
+Then she can fly the rocket herself, round the planet or through space to twelve others. On each of them somebody needs help,
 and helping them gives her something new:
 
 - **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
@@ -166,6 +166,12 @@ and helping them gives her something new:
   takes hold of edges, walls and golden rings, and pulls her there. It works on every planet. Five tall trees
   have a bell to ring, each with a different way up, and the tallest tree needs the hook. At the top she gets the
   **clothes of a ninja**, and after that the bells can be rung against the clock. The jetpack does not work here.
+- **Lampiplaneetta and Metsäplaneetta**, the lake planet and the forest planet: two that hang so close together that a jump
+  from the clearing of one ends on the other, feet first, with the whole world turning over on the way. One has green
+  meadows, birches, willows and water everywhere; on the other it is always autumn, with spruces, mushrooms and a bear.
+  Both are good for fishing. Tuike, who looks at the stars, gives her a **star cannon** for six small meteors that have lost
+  their way, three round each planet. Then comes one that is big and fast, and it leaves a **flying stone**. The stone goes
+  into the jetpack, and with it she can fly as far as she likes, also through space to the other planets. The rocket comes after her.
 
 On every planet there are wild animals to pet and five small hidden things to find. On all of them one can dig: four
 places a day have something in the ground, and each planet has a find of its own. And there are small places to stop at:

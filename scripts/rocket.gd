@@ -93,6 +93,12 @@ var _spot := Vector3.ZERO
 var _look_again := 0.0
 var _told_edge := -100.0
 var _landed_at := -REST
+## Coming after her by itself: how many seconds are left, on which planet, and where it will stand.
+const COME_TIME := 4.0
+const COME_FROM := 45.0
+var _coming := 0.0
+var _lands_on: Node3D
+var _lands_at := Transform3D.IDENTITY
 var _power := 0.0
 
 
@@ -122,8 +128,38 @@ func put_back() -> void:
 func stand_at(dir: Vector3) -> void:
 	mode = Mode.PARKED
 	velocity = Vector3.ZERO
+	_coming = 0.0
+	_flame.visible = false
 	global_transform = Transform3D(space.here.planet.upright_basis(dir, space.here.planet.plaza_dir),
 			space.here.planet.ground_point(dir))
+
+
+## She has flown to this planet by herself, with the jetpack: the rocket comes after her and lands at `dir`.
+func come_to(dir: Vector3) -> void:
+	stand_at(dir)
+	_lands_on = space.here
+	_lands_at = global_transform
+	_coming = COME_TIME
+	_come_down(0.0)
+
+
+func is_coming() -> bool:
+	return _coming > 0.0
+
+
+func _come_down(delta: float) -> void:
+	_coming = maxf(0.0, _coming - delta)
+	if _lands_on != space.here:
+		_coming = 0.0  # (she is off again already)
+		global_transform = _lands_at.translated(_lands_on.position)
+	else:
+		var left := _coming / COME_TIME
+		global_transform = _lands_at.translated(_lands_at.basis.y.normalized() * COME_FROM * left * left)
+	_flame.visible = _coming > 0.0
+	_flame.scale = Vector3(1.0, 0.8 + 0.12 * sin(_time * 40.0), 1.0)
+	_puffs.emitting = _coming > 0.0 and _coming < 1.6
+	if _coming <= 0.0 and _lands_on == space.here:
+		Sfx.play("land", -8.0, 0.7)
 
 
 ## A place to stand right beside it.
@@ -182,7 +218,7 @@ func set_mark(text: String) -> void:
 
 
 func reach_distance(from: Vector3) -> float:
-	if in_flight() or Engine.get_physics_frames() - _landed_at < REST:
+	if in_flight() or is_coming() or Engine.get_physics_frames() - _landed_at < REST:
 		return INF
 	return from.distance_to(global_position) - 0.6
 
@@ -211,11 +247,16 @@ func interact(_who: Node) -> void:
 
 ## What pointer.gd shows: where the rocket is, if she has left it somewhere and walked off.
 func pointer_info() -> Dictionary:
-	if in_flight() or not Game.extra.get("rocket_fixed", false) or space.player.indoors \
+	if in_flight() or is_coming() or not Game.extra.get("rocket_fixed", false) or space.player.indoors \
 			or (space.player.riding and space.player.boat == null and space.vehicle() == null):
 		return {}
 	var dir := global_position.normalized()
 	var planet: Planet = space.here.planet
+	if space.rocket_land() != space.here:
+		# On the planet next door: the way there is to the clearing.
+		if space.here.neighbour == null or space.here.by_the_clearing(space.player.global_position):
+			return {}
+		return {"point": planet.ground_point(space.here.clearing()) + space.here.clearing() * 4.5, "text": "Raketti", "color": Pal.SCARLET, "on_ground": true, "rocket": true}
 	var up := planet.up_at(global_position)
 	if space.here == space.home and planet.arc(dir, space.home.rocket_home()) < 4.0:
 		return {}  # it stands where it always has
@@ -282,7 +323,8 @@ func fly(delta: float) -> void:
 	if mode == Mode.PARKED:
 		return  # it has just touched down and she has climbed out
 
-	space.check_planet()
+	if mode != Mode.LANDING:
+		space.check_planet()  # (the place it lands on is on this planet)
 	up = Planet.up(global_position)
 	height = _height()
 	_mark_spot(delta, height)
@@ -403,7 +445,7 @@ func _land(delta: float, blocked: bool, up: Vector3, height: float) -> void:
 		aside = along.length()
 	var across := along.normalized() * minf(aside * 1.5, SLOW_SPEED) if along.length() > 0.00001 else Vector3.ZERO
 	# Down to a hover first; the rest of the way once it is upright and over its spot.
-	var floor_height := 0.0 if upright and aside < 0.4 else HOVER
+	var floor_height := 0.0 if upright and aside < 0.4 else _hover(up)
 	var down := clampf((height - floor_height) * BRAKING, -4.0, 14.0)
 	if floor_height == 0.0:
 		down = maxf(down, 1.1)
@@ -413,6 +455,15 @@ func _land(delta: float, blocked: bool, up: Vector3, height: float) -> void:
 	var allowed := 1.1 + maxf(0.0, height - floor_height) * 1.6
 	if inward > allowed:
 		velocity += up * (inward - allowed)
+
+
+## How high it goes over to its spot: lower between two planets that hang close together.
+func _hover(up: Vector3) -> float:
+	var next: Node3D = space.here.neighbour
+	if next == null:
+		return HOVER
+	var along := up.dot(next.position.normalized())
+	return HOVER if along < 0.3 else clampf(next.position.length() * 0.5 / along - space.here.planet.ground_radius - 1.0, 2.5, HOVER)
 
 
 ## Moves the rocket one step, turning about its middle, and never into the ground.
@@ -483,6 +534,7 @@ func _touch_down() -> void:
 	_pilot = null
 	Game.extra["planet"] = space.planet_number()
 	Game.extra["rocket_at"] = [dir.x, dir.y, dir.z]
+	Game.extra.erase("rocket_planet")
 	Game.save_game()
 	quests.has_landed(space.planet_number())
 
@@ -526,6 +578,8 @@ func _show_power(delta: float, height: float) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if is_coming():
+		_come_down(delta)
 	_mark.position.y = 5.9 + sin(_time * 3.0) * 0.08
 	# Out in space the magic stone colours the fire and leaves a trail of glitter.
 	var magic: float = space.spaceness if in_flight() else 0.0

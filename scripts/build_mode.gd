@@ -376,7 +376,7 @@ static func _ghostly(paint: Color) -> ShaderMaterial:
 
 
 func _process(delta: float) -> void:
-	if on and (world.player.riding or world.player.indoors or world.space.rocket.in_flight() or not Game.has("builder_hammer")):
+	if on and (world.player.riding or world.player.indoors or world.space.in_flight() or not Game.has("builder_hammer")):
 		stop()
 	var want := 1.0 if on else 0.0
 	if _grid != want or on:

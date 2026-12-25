@@ -14,7 +14,7 @@ const WOOD := [Color("a86f45"), Color("764a33")]
 const LEAF := [Color("5fa35f"), Color("3d7552")]
 
 ## Under which name the step of the story is saved, and at which step it is done.
-const STORIES := [["rocket_fixed", 1], ["snail", 3], ["race", 3], ["seal", 2], ["fawn", 3], ["mars", 4], ["jungle", 4], ["maze", 3], ["winter", 3], ["cube", 5], ["climb", 3]]
+const STORIES := [["rocket_fixed", 1], ["snail", 3], ["race", 3], ["seal", 2], ["fawn", 3], ["mars", 4], ["jungle", 4], ["maze", 3], ["winter", 3], ["cube", 5], ["climb", 3], ["sky", 6]]
 
 
 ## Which of them she has.
@@ -23,7 +23,7 @@ static func hers() -> Array:
 
 
 static func paint(p: Paint, k: int) -> void:
-	[_rocket, _snail, _sled, _seal, _antlers, _rover, _banana, _maze, _tree, _house, _bell][k].call(p)
+	[_rocket, _snail, _sled, _seal, _antlers, _rover, _banana, _maze, _tree, _house, _bell, _stone][k].call(p)
 
 
 static func _at(x: float, y: float, z: float, turn := Vector3.ZERO, size := Vector3.ONE) -> Transform3D:
@@ -38,6 +38,14 @@ static func _rocket(p: Paint) -> void:
 		p.add(Paint.plate([Vector2(0.040, 0.10), Vector2(0.040, 0.03), Vector2(0.095, 0.0), Vector2(0.085, 0.055)], 0.014, 0.004), Transform3D(Basis(Vector3.UP, -a), Vector3.ZERO), RED)
 	p.add(Paint.hoop(0.022, 0.006, 16, 6), _at(0.0, 0.150, 0.060), GOLD)
 	p.add(Paint.plate(Paint.round_edge(0.021, 14), 0.006, 0.002), _at(0.0, 0.150, 0.059), [Color("8fd0e6"), Color("5c9ab6")])
+
+
+## The flying stone of the two planets side by side, on a little foot, with two meteors.
+static func _stone(p: Paint) -> void:
+	p.add(Paint.lathe([Vector2(0.0, 0.0), Vector2(0.062, 0.0), Vector2(0.056, 0.016), Vector2(0.022, 0.026), Vector2(0.026, 0.050), Vector2(0.0, 0.050)], 16), Transform3D.IDENTITY, GOLD)
+	p.add(Paint.lathe([Vector2(0.0, 0.045), Vector2(0.050, 0.115), Vector2(0.044, 0.155), Vector2(0.0, 0.225)], 6), Transform3D.IDENTITY, [Color("a884e6"), Color("7250b4")])
+	for side: float in [-1.0, 1.0]:
+		p.add(Paint.ball(0.020, 7, 5), _at(0.088 * side, 0.020, 0.02), [Color("e07a3a"), Color("a14a2c")])
 
 
 static func _snail(p: Paint) -> void:

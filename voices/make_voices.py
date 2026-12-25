@@ -145,6 +145,12 @@ VOICES = {
     "Glögi": ["Eric"],
     "Pakkanen": ["Bill"],
     "Tuikku": ["Bella"],
+    "Tuike": ["Alice"],  # the lake planet and the forest planet
+    "Koho": ["Bill"],
+    "Airo": ["Liam"],
+    "Kanerva": ["Matilda"],
+    "Kelo": ["George"],
+    "Hämy": ["River"],
     "Sointu": ["Jessica"],
     "Torni": ["Daniel"],
     "Lähetti": ["Harry"],
@@ -157,7 +163,7 @@ VOICES = {
 # (Keep this short: a longer direction is sometimes read aloud. Listen for that in one-word lines.)
 CALM = "[calm] "
 MOODS = {"Kertoja": CALM, "Raketti": CALM,
-         "Naava": CALM, "Kirjastokissa": CALM, "Kuiske": CALM, "Huhu": CALM}  # (they tell stories, or whisper)
+         "Naava": CALM, "Hämy": CALM, "Kirjastokissa": CALM, "Kuiske": CALM, "Huhu": CALM}  # (they tell stories, or whisper)
 
 
 def stop(message):

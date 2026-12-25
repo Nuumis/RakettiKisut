@@ -13,6 +13,9 @@ extends Node3D
 ## snowballs. Some things need just those: their variable `needs` says
 ## "snow_cannon" (the hot machine on the ringed planet, race_quest.gd).
 ##
+## The star cannon (from Tuike on the lake planet, sky_quest.gd) shoots big golden stars: they fly faster and further, go
+## to what is only roughly ahead, and burst into sparks that reach wider.
+##
 ## space.gd makes this and sets `world` to itself, so it works on both planets.
 
 const Pal := preload("res://scripts/pal.gd")
@@ -38,6 +41,12 @@ const RANGE := 60.0
 const SEES := 70.0
 ## How near a dart must pass a target to count as a hit, in metres.
 const NEAR_ENOUGH := 1.2
+## The same for the star cannon, which can do more.
+const STAR_SPEED := 50.0
+const STAR_RELOAD := 0.45
+const STAR_HELP := deg_to_rad(30.0)
+const STAR_RANGE := 90.0
+const STAR_NEAR := 2.4
 
 ## Set by space.gd before this is added to it.
 var world
@@ -61,21 +70,28 @@ func clear() -> void:
 	_darts.clear()
 
 
+## Everything is moved by `by`: she has jumped over to the planet next door, and what she has shot flies on.
+func shift(by: Vector3) -> void:
+	for dart in _darts:
+		dart["node"].global_position += by
+
+
 func held() -> bool:
 	# In a boat she can shoot too, but not in the train, the swing, the sled or the rocket.
-	return Game.holding_tool() and Game.bar_selected() != "grapple" and not Game.ui_open and (not world.player.riding or world.player.boat != null)
+	return Game.holding_tool() and Game.bar_selected() != "grapple" and not Game.ui_open and not world.player.soar.on and (not world.player.riding or world.player.boat != null)
 
 
 ## Shoots one dart, if the blaster is in her hand and has had time to reload.
 func fire() -> void:
 	if not held() or _ready_in > 0.0:
 		return
-	_ready_in = RELOAD
-	var snowy := Game.bar_selected() == "snow_cannon"
+	var kind := Game.bar_selected()
+	var starry := kind == "star_cannon"
+	_ready_in = STAR_RELOAD if starry else RELOAD
 	var up: Vector3 = Planet.up(world.player.global_position)
 	var ahead: Vector3 = -world.rig.camera.global_basis.z
 	# Straight to what she points at: a target if there is one, or whatever the dot is on.
-	var chosen := _target_ahead(snowy)
+	var chosen := _target_ahead(kind)
 	var goal := chosen.global_position if chosen != null else pointed_at()
 	var mouth := _leaves_from(up)
 	var start := mouth
@@ -88,14 +104,17 @@ func fire() -> void:
 	if chosen == null and way.dot(ahead) < (0.05 if world.aiming.sure() else 1.0):
 		way = ahead * RANGE  # (it is right in front of her, or beside her)
 	# It falls a little on the way, so it sets out as much higher.
-	var flight := way.length() / SPEED
-	var velocity := way.normalized() * SPEED + up * 0.5 * FALL * minf(flight, 1.2)
-	world.aiming.kick(1.5 if snowy else 1.0)
-	_send_off(start, velocity, chosen, snowy, false)
+	var speed := STAR_SPEED if starry else SPEED
+	var flight := way.length() / speed
+	var velocity := way.normalized() * speed + up * 0.5 * FALL * minf(flight, 1.2)
+	world.aiming.kick({"snow_cannon": 1.5, "star_cannon": 1.8}.get(kind, 1.0))
+	_send_off(start, velocity, chosen, kind, false)
 	_darts[-1]["below"] = mouth - start
-	_muzzle_puff(mouth, way.normalized(), up, snowy)
-	Twin.tell("shot", [start, velocity, snowy])
-	if snowy:
+	_muzzle_puff(mouth, way.normalized(), up, kind)
+	Twin.tell("shot", [start, velocity, kind])
+	if starry:
+		Sfx.play("starshot", -6.0, randf_range(0.96, 1.05))
+	elif kind == "snow_cannon":
 		Sfx.play("foomp", -2.0, randf_range(0.94, 1.06))
 	else:
 		Sfx.play("thwip", -3.0, randf_range(0.95, 1.07))
@@ -118,22 +137,22 @@ func pointed_at() -> Vector3:
 
 ## The target she points at, or the one nearest to the dot: from the hip it is
 ## enough to point roughly at it.
-func _target_ahead(snowy: bool) -> Node3D:
+func _target_ahead(kind: String) -> Node3D:
 	var camera: Camera3D = world.rig.camera
 	var ahead := -camera.global_basis.z
 	var her: Vector3 = world.player.global_position + Planet.up(world.player.global_position) * 1.0
 	var sure: bool = world.aiming.sure()
 	var best: Node3D = null
 	var nearest := INF
-	for target in _targets(snowy):
+	for target in _targets(kind):
 		var to := target.global_position - her
 		# The player aims with the dot on the screen, so what she sees counts too:
 		# straight above, the two can be far apart.
 		var seen := target.global_position - camera.global_position
-		if to.length() > RANGE:
+		if to.length() > (STAR_RANGE if kind == "star_cannon" else RANGE):
 			continue
 		var off := ahead.angle_to(seen) if sure else minf(ahead.angle_to(to), ahead.angle_to(seen))
-		var help := AIM_HELP
+		var help := STAR_HELP if kind == "star_cannon" else AIM_HELP
 		if sure:
 			help = SIGHT_HELP + atan(float(target.get("radius") if "radius" in target else 0.5) / maxf(seen.length(), 1.0))
 		if off < help and off < nearest:
@@ -153,7 +172,8 @@ func _leaves_from(up: Vector3) -> Vector3:
 
 
 ## A puff of air and a few sparks, or a little cloud of snow, at the mouth of the gun.
-func _muzzle_puff(at: Vector3, way: Vector3, up: Vector3, snowy: bool) -> void:
+func _muzzle_puff(at: Vector3, way: Vector3, up: Vector3, kind: String) -> void:
+	var snowy := kind == "snow_cannon"
 	var small: float = 0.5 if world.aiming.sure() else 1.0  # (it is right in front of the camera)
 	var side := way.cross(up).normalized()
 	var over := side.cross(way)
@@ -175,18 +195,19 @@ func _bit(from: Vector3, to: Vector3, size: float, mat: Material, seconds: float
 	tween.tween_callback(bit.queue_free)
 
 
-func _send_off(start: Vector3, velocity: Vector3, chosen: Node3D, snowy: bool, theirs: bool) -> void:
-	var dart := _make_snowball() if snowy else _make_dart()
+func _send_off(start: Vector3, velocity: Vector3, chosen: Node3D, kind: String, theirs: bool) -> void:
+	var snowy := kind == "snow_cannon"
+	var dart := _make_star() if kind == "star_cannon" else _make_snowball() if snowy else _make_dart()
 	add_child(dart)
 	dart.global_position = start
-	_darts.append({"node": dart, "velocity": velocity, "age": 0.0, "stuck": -1.0, "target": chosen, "snowy": snowy, "theirs": theirs})
+	_darts.append({"node": dart, "velocity": velocity, "age": 0.0, "stuck": -1.0, "target": chosen, "kind": kind, "snowy": snowy, "starry": kind == "star_cannon", "theirs": theirs})
 
 
 ## The other player shot this in her copy of the game. Here it flies the same
 ## way, and does nothing to the things of this copy; but it can hit this girl.
-func their_shot(start: Vector3, velocity: Vector3, snowy: bool) -> void:
-	_send_off(start, velocity, null, snowy, true)
-	Sfx.play("foomp" if snowy else "thwip", -13.0)
+func their_shot(start: Vector3, velocity: Vector3, kind: String) -> void:
+	_send_off(start, velocity, null, kind, true)
+	Sfx.play({"snow_cannon": "foomp", "star_cannon": "starshot"}.get(kind, "thwip"), -15.0)
 
 
 ## True if a dart on its way from `from` to `to` reaches the girl it can hit:
@@ -209,7 +230,7 @@ func _hits_girl(from: Vector3, to: Vector3, theirs: bool) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_ready_in = maxf(0.0, _ready_in - delta)
-	var pointed := _target_ahead(Game.bar_selected() == "snow_cannon") if held() else null
+	var pointed := _target_ahead(Game.bar_selected()) if held() else null
 	world.aiming.on_target = pointed != null
 	world.rig.sticky = pointed != null and world.aiming.sure()
 	if held() and not Game.input_blocked() and Input.is_action_pressed("fire"):
@@ -238,7 +259,7 @@ func _physics_process(delta: float) -> void:
 		if chosen != null:
 			# A dart sent at a target always gets there: it follows the target,
 			# and lamps, branches and strings of lights do not stop it.
-			velocity = (chosen.global_position - node.global_position).normalized() * SPEED
+			velocity = (chosen.global_position - node.global_position).normalized() * (STAR_SPEED if d["starry"] else SPEED)
 		d["velocity"] = velocity
 		var from := node.global_position
 		var to := from + velocity * delta
@@ -248,13 +269,15 @@ func _physics_process(delta: float) -> void:
 			_puff(to)
 			_pop(i)
 			continue
-		var target := _target_near(from, to, d["snowy"]) if not d["theirs"] else null
+		var target := _target_near(from, to, d["kind"]) if not d["theirs"] else null
 		if target != null:
 			target.call("hit_by_dart", to)
 			world.aiming.tell_hit()
 			Sfx.play("hit", -2.0)
 			if d["snowy"]:
 				_puff(to)
+			elif d["starry"]:
+				_star_burst(to)
 			else:
 				Puffs.stars(world.player, to, Planet.up(to))
 			_pop(i)
@@ -263,6 +286,11 @@ func _physics_process(delta: float) -> void:
 		_ray.to = to
 		_ray.exclude = [world.player.get_rid()]
 		var hit := {} if chosen != null else space.intersect_ray(_ray)
+		if hit.is_empty() and _in_the_neighbour(to):
+			hit = {"position": to}  # (what is on the planet next door is not solid from here)
+			if not d["snowy"] and not d["starry"]:
+				_pop(i)
+				continue
 		if not hit.is_empty():
 			node.global_position = hit["position"]
 			if not d["theirs"]:
@@ -270,6 +298,11 @@ func _physics_process(delta: float) -> void:
 			if d["snowy"]:
 				# A snowball bursts; only a dart sticks.
 				_puff(hit["position"])
+				_pop(i)
+				continue
+			if d["starry"]:
+				_star_burst(hit["position"])
+				Sfx.play("sparkle", -16.0, 1.3)
 				_pop(i)
 				continue
 			d["stuck"] = 0.0
@@ -289,6 +322,13 @@ func _physics_process(delta: float) -> void:
 			if d["snow"] > 0.03:
 				d["snow"] = 0.0
 				_bit(to, to - velocity * 0.02 + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.16, 0.035, Mat.glow(Color("f4fbff")), 0.35)
+		elif d["starry"]:
+			node.rotate_object_local(Vector3.FORWARD, d["age"] * 8.0)
+			d["snow"] = float(d.get("snow", 0.0)) + delta
+			if d["snow"] > 0.025:
+				d["snow"] = 0.0
+				var aside := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5)
+				_bit(to, to - velocity * 0.012 + aside * 0.5, randf_range(0.03, 0.055), Mat.glow(Color("ffd86b") if randf() < 0.6 else Color("fff6cf")), 0.5)
 		else:
 			# The streak behind it grows out of the mouth of the gun.
 			(node.get_node(^"Streak") as Node3D).scale = Vector3(1.0, 1.0, clampf(d["age"] * 9.0, 0.05, 1.0))
@@ -308,11 +348,17 @@ static func _not_along(way: Vector3, up: Vector3) -> Vector3:
 	return up if absf(way.normalized().dot(up)) < 0.99 else up.cross(Vector3(0.31, 0.2, 0.93))
 
 
-## Everything that can be hit right now with a dart, or with a snowball if `snowy`.
-func _targets(snowy: bool) -> Array[Node3D]:
+## True inside the planet next door.
+func _in_the_neighbour(at: Vector3) -> bool:
+	var next: Node3D = world.here.neighbour
+	return next != null and next.planet != null and next.is_inside_tree() and at.distance_to(next.global_position) < next.planet.ground_radius
+
+
+## Everything that can be hit right now with what this one shoots.
+func _targets(kind: String) -> Array[Node3D]:
 	var found: Array[Node3D] = []
 	for target in get_tree().get_nodes_in_group("dart_target"):
-		if "needs" in target and target.needs == "snow_cannon" and not snowy:
+		if "needs" in target and target.needs != "" and target.needs != kind:
 			continue
 		if target.can_process() and target.can_be_hit():
 			found.append(target)
@@ -320,10 +366,10 @@ func _targets(snowy: bool) -> Array[Node3D]:
 
 
 ## Something in the group "dart_target" close to the dart's path this step.
-func _target_near(from: Vector3, to: Vector3, snowy: bool) -> Node3D:
-	for target in _targets(snowy):
+func _target_near(from: Vector3, to: Vector3, kind: String) -> Node3D:
+	for target in _targets(kind):
 		var spot: Vector3 = target.global_position
-		var reach: float = NEAR_ENOUGH + float(target.get("radius") if "radius" in target else 0.0)
+		var reach: float = (STAR_NEAR if kind == "star_cannon" else NEAR_ENOUGH) + float(target.get("radius") if "radius" in target else 0.0)
 		var closest := Geometry3D.get_closest_point_to_segment(spot, from, to)
 		if closest.distance_to(spot) < reach:
 			return target
@@ -359,6 +405,24 @@ func _make_snowball() -> Node3D:
 	Build.bake(ball)
 	Build.no_shadows(ball)
 	return ball
+
+
+## A plump golden star as big as her head.
+func _make_star() -> Node3D:
+	var star := Node3D.new()
+	var spin := Build.pivot(star)
+	Build.plate(spin, Build.star(5, 0.2, 0.11), 0.1, Mat.glow(Color("ffd45e")), Vector3.ZERO, Vector3.ZERO, 0.04)
+	Build.plate(spin, Build.star(5, 0.115, 0.063), 0.13, Mat.glow(Color("fff3bf")), Vector3.ZERO, Vector3.ZERO, 0.03)
+	Build.melt(star)
+	Build.no_shadows(star)
+	return star
+
+
+## A star from the star cannon bursts: small ones and sparks fly to all sides.
+func _star_burst(at: Vector3) -> void:
+	for k in 14:
+		var out := Vector3(randfn(0.0, 1.0), randfn(0.0, 1.0), randfn(0.0, 1.0)).normalized()
+		_bit(at + out * 0.15, at + out * randf_range(0.8, 1.7), randf_range(0.05, 0.1), Mat.glow([Color("ffd45e"), Color("fff3bf"), Color("ffb84d")][k % 3]), randf_range(0.4, 0.7))
 
 
 ## A burst of snow where a snowball hits.

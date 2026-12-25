@@ -336,6 +336,58 @@ def marsfish():
 
 
 @kind
+def lilyfish():
+    """Lummekala: green as a pond, with a leaf and a flower of a water lily on its back."""
+    f = Fish("lilyfish", paints(("8cc9a0", "5b9a7c"), ("5fa886", "417f69"), ("fdf3d2", "d9cba6"), ("f6b8cc", "d08aa6"), ("leaf", "6fb866", "4a8c50"), ("petal", "fff4f6", "e2c3d2"), ("heart", "ffd45e", "dba43c"), ("blush", *BLUSH), iris=("ffe08a", "d2a94c")), middle=.42)
+    f.body(top=[(0, .006), (.04, .060), (.10, .106), (.20, .146), (.34, .156), (.50, .130), (.64, .086), (.79, .048)],
+           low=[(0, -.036), (.05, -.084), (.13, -.126), (.26, -.154), (.40, -.150), (.54, -.114), (.67, -.070), (.79, -.044)],
+           wide=.68, stem=.79, blunt=.044, gill=(.225, .044, .007), tip=-.014)
+    f.dorsal("under", .530, .660, .100, back=.60, lean=.040, trail=.050, hollow=-.08, below=True, rays=5, dip=.30, thick=.012)
+    f.tail_fin(.170, fork=.12, blunt=.16, rays=6, dip=.26, thick=.012)
+    f.limb("arm", (.255, -.060), (.266, -.100), .130, 0, 56, side=.84, rays=5, dip=.26, flap=.07)
+    f.limb("hip", (.380, None), (.415, None), .100, 70, 22, side=.84, rays=5, dip=.26, flap=.04)
+    top = np.array([0, float(f.top(.400)) - .006, .400])
+    f.lathe(top, unit(np.array([0, 1, .06])), [(0, .020), (.012, .118), (.022, .122), (.028, .060), (.030, .004)], "leaf", sides=14, both=False)
+    for ring, many, out, high, size in ((0, 7, .056, .046, .030), (1, 5, .030, .072, .026)):
+        for k in range(many):
+            a = 2 * PI * (k + .5 * ring) / many
+            f.ball(tuple(top + np.array([np.sin(a) * out, high, np.cos(a) * out])), size, "petal", sides=8, rows=6)
+    f.ball(tuple(top + np.array([0, .088, 0])), .024, "heart", sides=8, rows=6)
+    f.eye(.112, .036, .052, ahead=.42, tile=40)
+    f.zones(back=[(0, .064), (.12, .086), (.35, .096), (.60, .058), (.79, .018)], belly=[(0, -.052), (.14, -.080), (.38, -.090), (.60, -.056), (.79, -.022)])
+    f.fins("under tail arm hip")
+    f.spots("back", 12, (.0070, .0115), lambda z, y: .24 < z < .76 and -.055 < y < .050, 11, apart=1.8, jitter=.4)
+    f.blush(.160, -.036, .032)
+    f.gloss([(.23, .110), (.33, .118), (.60, .078), (.70, .050)], .007)
+    f.face(mouth=[(-.01, -.032), (.022, -.042), (.044, -.041), (.062, -.022)], thick=.0042)
+    return f
+
+
+@kind
+def autumnfish():
+    """Ruskakala: yellow in front and red behind like a leaf in autumn, with the veins of a leaf."""
+    f = Fish("autumnfish", paints(("f3a53c", "c97a2c"), ("d8562f", "a83d28"), ("ffe09a", "dcb466"), ("e8702f", "b34f25"), ("vein", "fff0b8", "dfc07c"), ("blush", *BLUSH), iris=("ffe58a", "cfa040")), middle=.42)
+    f.body(top=[(0, .006), (.04, .066), (.10, .122), (.20, .182), (.34, .204), (.50, .166), (.64, .098), (.79, .044)],
+           low=[(0, -.036), (.05, -.090), (.13, -.144), (.26, -.186), (.40, -.182), (.54, -.134), (.67, -.078), (.79, -.040)],
+           wide=.46, stem=.79, blunt=.044, gill=(.225, .044, .007), tip=-.014)
+    f.back_fin("sail", .240, .640, [(.250, .270), (.320, .335), (.400, .290), (.470, .300), (.560, .215), (.680, .130)], rays=6, dip=.46, curl=(0, .02, -.02), thick=.012)
+    f.dorsal("under", .500, .660, .125, back=.55, lean=.040, trail=.060, hollow=-.08, below=True, rays=4, dip=.42, thick=.012)
+    f.tail_fin(.215, fork=-.10, blunt=.10, rays=5, dip=.50, thick=.012)
+    f.limb("arm", (.255, -.060), (.266, -.100), .130, 0, 56, side=.84, rays=3, dip=.42, flap=.07)
+    f.limb("hip", (.380, None), (.415, None), .100, 70, 22, side=.84, rays=3, dip=.42, flap=.04)
+    f.eye(.112, .040, .054, ahead=.42, tile=40)
+    f.zones(back=[(0, .070), (.12, .098), (.35, .086), (.60, .030), (.79, -.020)], belly=[(0, -.058), (.14, -.098), (.38, -.130), (.60, -.090), (.79, -.036)])
+    f.paint("vein", lambda s: (np.abs(s.y - .006) < .0065) & (s.z > .26))
+    for z in (.330, .430, .530, .630):
+        f.paint("vein", lambda s, z=z: (np.abs(s.z - z - .75 * np.abs(s.y - .006)) < .0070) & (np.abs(s.y - .006) < .105 - .10 * (s.z - .33)))
+    f.fins("sail under tail arm hip")
+    f.blush(.160, -.036, .032)
+    f.gloss([(.23, .136), (.36, .156), (.52, .118), (.70, .046)], .007)
+    f.face(mouth=[(-.01, -.032), (.022, -.042), (.044, -.041), (.062, -.022)], thick=.0042)
+    return f
+
+
+@kind
 def copperfish():
     """Kuparikala: plates and rivets, and a key in its side. It rings when one knocks."""
     f = Fish("copperfish", paints(("d98a52", "a45f36"), ("b56a3c", "834728"), ("f0b47c", "c08452"), ("c67844", "92532e"), ("green", "7cc4a8", "549a80"), ("brass", "f4cf6a", "c69c40"), iris=("bff0e0", "84bca8")), middle=.43, beat=(.012, .34, .11, 1.8))

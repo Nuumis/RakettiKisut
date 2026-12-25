@@ -27,6 +27,8 @@ const MazePlanet := preload("res://scripts/maze_planet.gd")
 const WinterPlanet := preload("res://scripts/winter_planet.gd")
 const CubePlanet := preload("res://scripts/cube_planet.gd")
 const ClimbPlanet := preload("res://scripts/climb_planet.gd")
+const PondPlanet := preload("res://scripts/pond_planet.gd")
+const ForestPlanet := preload("res://scripts/forest_planet.gd")
 const Home := preload("res://scripts/home.gd")
 const Planet := preload("res://scripts/planet.gd")
 const Player := preload("res://scripts/player.gd")
@@ -48,7 +50,9 @@ const FarShape := preload("res://scripts/far_shape.gd")
 ## Every planet: [its script, its name in the scene tree, which way it lies
 ## from home, how far away its middle is]. A saved game remembers the planet by
 ## its number (1 is the first), so add new ones at the end.
-## No two may be nearer to each other than about 340 metres.
+## No two may be nearer to each other than about 340 metres, except a pair of neighbours: the last two hang so close together
+## that she can jump from one to the other. The second of them has a fifth number, the planet it hangs beside, and lies that
+## way from it and that far (see world.gd, `neighbour`).
 const LANDS := [
 	[HomePlanet, "World", Vector3.ZERO, 0.0],
 	[MushroomPlanet, "MushroomPlanet", Vector3(-0.62, 0.55, -0.56), 360.0],
@@ -61,6 +65,8 @@ const LANDS := [
 	[WinterPlanet, "WinterPlanet", Vector3(-0.76, -0.52, 0.4), 400.0],
 	[CubePlanet, "CubePlanet", Vector3(-0.07, -1.0, -0.03), 420.0],
 	[ClimbPlanet, "ClimbPlanet", Vector3(-0.09, 0.99, 0.11), 420.0],
+	[PondPlanet, "PondPlanet", Vector3(51.0, -354.0, 365.0), 511.02],
+	[ForestPlanet, "ForestPlanet", World.ACROSS, World.APART, 12],
 ]
 ## Nothing on any planet is higher than this above the ground, in metres.
 const TALLEST := 14.0
@@ -131,6 +137,7 @@ var _sunward := Vector3.RIGHT
 var _dust: MultiMeshInstance3D
 var _dust_material: ShaderMaterial
 var _drift := Vector3.ZERO
+var _sky_up := Vector3.ZERO
 var _glitter: MultiMeshInstance3D
 var _glitter_material: ShaderMaterial
 var _glitter_drift := Vector3.ZERO
@@ -151,6 +158,11 @@ func _ready() -> void:
 		var land: World = entry[0].new()
 		land.name = entry[1]
 		land.position = (entry[2] as Vector3).normalized() * float(entry[3])
+		if entry.size() > 4:
+			var other := lands[int(entry[4]) - 1]
+			land.position += other.position
+			land.neighbour = other
+			other.neighbour = land
 		land.space = self
 		land.player = player
 		land.rig = rig
@@ -202,7 +214,14 @@ func _ready() -> void:
 	_dress_sky()
 
 	var number := clampi(int(Game.extra.get("planet", 1)), 1, lands.size())
-	if number > 1:
+	# Beside a planet that hangs close to another one the rocket may have been left on the other one.
+	var stands := clampi(int(Game.extra.get("rocket_planet", number)), 1, lands.size())
+	if stands != number and lands[number - 1].neighbour == lands[stands - 1]:
+		_change_planet(lands[stands - 1])
+		rocket.put_back()
+		_change_planet(lands[number - 1])
+		player.place(here.clearing(4.0), here.clearing())
+	elif number > 1:
 		_change_planet(lands[number - 1])
 		rocket.put_back()
 		# A little way off with the rocket at her side, so that the camera behind her has room.
@@ -251,7 +270,7 @@ func _build_the_rest() -> void:
 		if land.built:
 			_come_out(land)
 		# (Long pieces are further apart. When she is nearly there, there is no more time to lose.)
-		var hurry := land.position.distance_to(rig.camera.global_position) < FAR_BEYOND + 40.0
+		var hurry := land.position.distance_to(rig.camera.global_position) < FAR_BEYOND + 40.0 and (in_flight() or here.by_the_clearing(player.global_position))
 		for i in 1 if hurry else clampi(took / 8000, 2, 6):
 			await get_tree().process_frame
 
@@ -260,14 +279,18 @@ func _build_the_rest() -> void:
 func _next_to_build() -> World:
 	var best: World = null
 	var nearest := INF
-	var flying := rocket.in_flight()
+	var flying := in_flight()
+	var from := rocket.global_position if rocket.in_flight() else player.global_position
+	var nose: Vector3 = rocket.global_basis.y.normalized() if rocket.in_flight() else player.soar.heading()
 	for k in lands.size():
 		var land := lands[k]
+		if not land.built and land == here.neighbour:
+			return land  # it hangs right over her
 		if land.built or not (flying or fars[k] == null or all_soon):
 			continue
-		var away := land.position - rocket.global_position
-		var aim := 1.0 - rocket.global_basis.y.normalized().dot(away.normalized())
-		if rocket.mode == Rocket.Mode.FLYING and aim > 0.3 and away.length() > FAR_BEYOND + 40.0 and fars[k] != null and not all_soon:
+		var away := land.position - from
+		var aim := 1.0 - nose.dot(away.normalized())
+		if (rocket.mode == Rocket.Mode.FLYING or player.soar.on) and aim > 0.3 and away.length() > FAR_BEYOND + 40.0 and fars[k] != null and not all_soon:
 			continue  # she is not going there
 		var turn := away.length() * (0.3 + aim) if flying else float(k)
 		if land.is_inside_tree():
@@ -385,9 +408,29 @@ func planet_number() -> int:
 	return lands.find(here) + 1
 
 
+## Is she on her way through the air: in the rocket, or high up with the jetpack that never runs dry (soar.gd)?
+func in_flight() -> bool:
+	return rocket.in_flight() or player.soar.on
+
+
+## How fast that goes.
+func flight_speed() -> Vector3:
+	return rocket.velocity if rocket.in_flight() else player.velocity
+
+
+## The planet the rocket stands on (she may have jumped or flown to another one without it).
+func rocket_land() -> World:
+	var land := here
+	for other in lands:
+		if rocket.global_position.distance_squared_to(other.position) < rocket.global_position.distance_squared_to(land.position):
+			land = other
+	return land
+
+
 ## Moves everything so that `land` is the planet at (0, 0, 0), and wakes it up.
 ## The others stand still until she goes there.
-func _change_planet(land: World) -> void:
+## (`jumping`: she is on her way to the planet next door, and goes on with whatever she was doing.)
+func _change_planet(land: World, jumping := false) -> void:
 	if land == here:
 		return
 	finish(land)
@@ -402,7 +445,8 @@ func _change_planet(land: World) -> void:
 	player.global_position += shift
 	rocket.global_position += shift
 	rocket.dust.shift(shift)
-	rig.global_position += shift
+	rig.shift(shift)
+	player.soar.shift(shift)
 	here.process_mode = Node.PROCESS_MODE_DISABLED
 	land.process_mode = Node.PROCESS_MODE_INHERIT
 	here = land
@@ -414,14 +458,21 @@ func _change_planet(land: World) -> void:
 	for node in get_children():
 		if node.get_script() == Player.Clone:
 			node.queue_free()
-	blaster.clear()
+	if jumping:
+		blaster.shift(shift)
+	else:
+		blaster.clear()
+		aiming.clear()
+		_sky_up = Vector3.ZERO
 	hook.clear()
-	aiming.clear()
 	rover.put_away()
 	my_bike.put_away()
 	# Smoke hangs in the air where it was made, so it does not move with its planet.
 	for smoke in get_tree().get_nodes_in_group("loose_smoke"):
-		smoke.visible = here.is_ancestor_of(smoke)
+		if smoke.get_parent().get_parent() == get_node_or_null(^"SkyMeteors"):
+			smoke.restart()  # (these fly between two planets, and go on)
+		else:
+			smoke.visible = here.is_ancestor_of(smoke)
 	_dress_sky()
 	# The list in the corner shows what there is to do on this planet.
 	Game.changed.emit.call_deferred()
@@ -433,6 +484,62 @@ func check_planet() -> void:
 		if land != here and rocket.global_position.distance_to(land.position) + 4.0 < rocket.global_position.length():
 			_change_planet(land)
 			return
+
+
+## The same for the girl when she flies without the rocket.
+func check_flyer() -> void:
+	for land in lands:
+		if land != here and player.global_position.distance_to(land.position) + 4.0 < player.global_position.length():
+			_change_planet(land)
+			return
+
+
+## Two planets that hang close together: when she jumps so high that she is nearer to the other one, she falls that way.
+## (The half metre keeps it from going back and forth.)
+func check_jump() -> void:
+	var other: Node3D = here.neighbour
+	if other != null and player.global_position.distance_to(other.position) + 0.5 < player.global_position.length():
+		player.turn_over(other)
+
+
+## The rocket that comes after her lands at least so many metres from her.
+const ROCKET_AWAY := 4.0
+
+
+## She has come down somewhere: the game remembers which planet she is on. The rocket stays where it is if that is next
+## door, and otherwise it comes after her.
+func has_come_down() -> void:
+	var number := planet_number()
+	var stands := rocket_land()
+	if int(Game.extra.get("planet", 1)) == number and (stands == here or stands == here.neighbour):
+		return
+	var news: bool = not rocket.quests.visited().has(number) and number > 1
+	if stands != here and stands != here.neighbour:
+		var her := here.planet.beneath(player.global_position)
+		var ahead := rig.forward(Planet.up(player.global_position))
+		var spot := open_ground(here.nearest_land((her + ahead * 9.0 / here.planet.ground_radius).normalized()), Rocket.ROOM, 60.0)
+		if spot == Vector3.ZERO or here.planet.arc(spot, her) < ROCKET_AWAY:
+			spot = here.rocket_home()
+		# (Never on top of her: then somewhere round her.)
+		var aside := ahead
+		for k in 8:
+			if here.planet.arc(spot, her) >= ROCKET_AWAY:
+				break
+			aside = aside.rotated(her, TAU / 8.0)
+			var other := open_ground(here.nearest_land((her + aside * 6.0 / here.planet.ground_radius).normalized()), Rocket.ROOM, 4.0)
+			if other != Vector3.ZERO and here.planet.arc(other, her) >= ROCKET_AWAY:
+				spot = other
+		rocket.come_to(spot)
+		stands = here
+		Game.extra["rocket_at"] = [spot.x, spot.y, spot.z]
+	Game.extra["planet"] = number
+	if stands == here:
+		Game.extra.erase("rocket_planet")
+	else:
+		Game.extra["rocket_planet"] = lands.find(stands) + 1
+	Game.save_game()
+	if news:
+		rocket.quests.has_landed(number)
 
 
 ## What she called with a remote control and is riding now (the rover or her bike), or null.
@@ -493,15 +600,17 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"world_tint", tint)
 	player.daylight = day
 	player.dark = clampf(tint.x / ROOM_TINT.x, 0.06, 1.0)
-	if _greeted and not Game.ui_open and not player.riding and not player.indoors and not rocket.in_flight() and player.is_on_floor():
+	if _greeted and not Game.ui_open and not player.riding and not player.indoors and not in_flight() and player.is_on_floor():
 		give_bike()
-	_sky.set_shader_parameter("up_dir", up)
+	# (Between two planets that hang close together, "up" turns over all at once. The sky takes its time.)
+	_sky_up = up if _sky_up == Vector3.ZERO or _sky_up.angle_to(up) < 0.2 else _sky_up.slerp(up if _sky_up.dot(up) > -0.98 else rig.global_basis.x, minf(1.0, 3.0 * delta / _sky_up.angle_to(up))).normalized()
+	_sky.set_shader_parameter("up_dir", _sky_up)
 	_sky.set_shader_parameter("day", day)
 	_sky.set_shader_parameter("space", spaceness)
 	var eye := rig.camera.global_position
 	_sky_dome.global_position = eye
 	_motes.global_transform = Transform3D(rig.global_basis, at + up * 1.6)
-	_motes.emitting = not rocket.in_flight()
+	_motes.emitting = not in_flight()
 	_petals.emitting = here.petals and not player.indoors and spaceness < 0.5
 	_petals.visible = here.petals and not player.indoors
 	if _petals.visible:
@@ -510,20 +619,21 @@ func _process(delta: float) -> void:
 		_petals.global_transform = Transform3D(Basis.looking_at(wind, up), at + up * 3.0 - wind * 4.0)
 		_petals.gravity = up * -0.16
 
-	_dust.visible = spaceness > 0.02 and rocket.in_flight()
+	_dust.visible = spaceness > 0.02 and in_flight()
 	if _dust.visible:
 		_dust.global_position = eye
 		# How far she has come is added up from the speed, so the dust does not
 		# jump when everything is moved at the halfway point.
-		_drift += rocket.velocity * delta
+		var pace := flight_speed()
+		_drift += pace * delta
 		_drift = Vector3(fposmod(_drift.x, DUST_BOX), fposmod(_drift.y, DUST_BOX), fposmod(_drift.z, DUST_BOX))
 		_dust_material.set_shader_parameter("drift", _drift)
-		_dust_material.set_shader_parameter("streak", rocket.velocity * 0.02)
+		_dust_material.set_shader_parameter("streak", pace * 0.02)
 		_dust_material.set_shader_parameter("amount", spaceness)
 	_glitter.visible = _dust.visible
 	if _glitter.visible:
 		_glitter.global_position = eye
-		_glitter_drift += rocket.velocity * delta
+		_glitter_drift += flight_speed() * delta
 		_glitter_drift = Vector3(fposmod(_glitter_drift.x, GLITTER_BOX), fposmod(_glitter_drift.y, GLITTER_BOX), fposmod(_glitter_drift.z, GLITTER_BOX))
 		_glitter_material.set_shader_parameter("drift", _glitter_drift)
 		_glitter_material.set_shader_parameter("amount", smoothstep(0.3, 1.0, spaceness))

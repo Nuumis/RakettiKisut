@@ -8,6 +8,9 @@ extends Node3D
 ## With it chosen in the action bar, △ calls it: it comes flying and lands on
 ## her back, wherever she is. △ again sends it away.
 ##
+## With the sky stone from the meteor in its frame (sky_quest.gd) the tanks never run dry and nothing holds her down:
+## then she can fly off this planet, and to every other one (soar.gd).
+##
 ## player.gd makes this and asks lift() for her speed up or down on every step.
 
 const Pal := preload("res://scripts/pal.gd")
@@ -25,6 +28,7 @@ const BIG_FUEL := 7.0
 ## How high above the ground it can lift her, in metres.
 const LIMIT := 13.0
 const CLIMB := 5.2
+const ENDLESS_CLIMB := 9.0
 const PUSH := 34.0
 const SOFT_FALL := 5.5
 ## How long it takes to fly to her, or away, in seconds.
@@ -49,6 +53,7 @@ var _gauge: Gauge
 var _time := 0.0
 var _hiss := 0.0
 var _was_worn := false
+var _stone: Node3D
 ## The jetpack on its way to her (+) or from her (-), and how far it has come (0 to 1).
 var _flying: Node3D
 var _way := 0.0
@@ -64,6 +69,31 @@ func _ready() -> void:
 	add_child(screen)
 	_gauge = Gauge.new()
 	screen.add_child(_gauge)
+	if item == "jetpack":
+		Game.changed.connect(_look_for_stone)
+
+
+## She carries the sky stone (step CARRY of sky_quest.gd) and has a jetpack now: in it goes.
+func _look_for_stone() -> void:
+	if int(Game.extra.get("sky", 0)) == 5 and Game.has(item) and not Game.extra.get("sky_stone", false):
+		take_stone.call_deferred()
+
+
+## The stone jumps into the frame of the jetpack. (She puts it on, so that she sees it happen.)
+func take_stone() -> void:
+	if Game.extra.get("sky_stone", false) or not Game.has(item):
+		return
+	Game.extra["sky_stone"] = true
+	Game.extra["sky"] = 6
+	if not player.indoors and works_here():
+		Game.wear(item)
+	Game.save_game()
+	Game.changed.emit()
+	Sfx.play("chime")
+	Game.toast.emit("Lentokivi kiinnittyi rakettireppuun. Nyt voit lentää avaruuteen!")
+	var up := Planet.up(player.global_position)
+	preload("res://scripts/puffs.gd").stars(player, player.global_position + up * 0.7, up)
+	player.girl.celebrate()
 
 
 ## △ with the jetpack chosen: onto her back, or off it again.
@@ -77,6 +107,8 @@ func call_here() -> void:
 	if not works_here() and not Game.is_wearing(item):
 		Sfx.play("nope")
 		return
+	if player.soar.on:
+		return  # not up here
 	if player.riding:
 		Sfx.play("nope")
 		Game.toast.emit("Nouse ensin pois kyydistä!")
@@ -120,6 +152,11 @@ func works_here() -> bool:
 	return world == null or world.jetpack_works
 
 
+## Never empty, and as high as she likes.
+func endless() -> bool:
+	return item == "jetpack" and Game.extra.get("sky_stone", false)
+
+
 func tank() -> float:
 	return BIG_FUEL if Game.extra.get("big_tank", false) else FUEL
 
@@ -138,7 +175,11 @@ func lift(delta: float, rising: float, airborne: bool, held: bool) -> float:
 	if airborne and held and world != null and not world.may_fly():
 		_grumble(world.why_no_flying())
 		return maxf(rising, -SOFT_FALL)
-	if airborne and held and fuel > 0.0 and rising < CLIMB:
+	if airborne and held and endless():
+		burning = true
+		fuel = tank()
+		rising = maxf(rising, move_toward(rising, ENDLESS_CLIMB, PUSH * delta))
+	elif airborne and held and fuel > 0.0 and rising < CLIMB:
 		burning = true
 		fuel = maxf(0.0, fuel - delta)
 		# Near the top it only keeps her where she is.
@@ -174,9 +215,13 @@ func _process(delta: float) -> void:
 		fuel = tank()
 	_was_worn = on
 	_gauge.part = fuel / tank()
-	_gauge.visible = on and not player.riding and not Game.ui_open and (burning or fuel < tank() - 0.02)
+	_gauge.visible = on and not endless() and not player.riding and not Game.ui_open and (burning or fuel < tank() - 0.02)
 	if on and _flames.is_empty():
 		_flames = flames(player.girl)
+	if on and _stone == null and item == "jetpack":
+		_stone = stone(player.girl)
+	if _stone != null:
+		_stone.visible = Game.is_wearing(item) and endless()
 	for i in _flames.size():
 		var flame := _flames[i]
 		flame.visible = burning
@@ -188,6 +233,22 @@ func _process(delta: float) -> void:
 			Sfx.play("whoosh", -15.0, randf_range(1.1, 1.3))
 	else:
 		_hiss = 0.0
+
+
+## The sky stone, in a ring between the tops of the tanks.
+static func stone(girl: Node3D) -> Node3D:
+	var it := Build.pivot(girl.parts["body"], Vector3(0.0, 0.595, 0.225))
+	Build.torus(it, 0.052, 0.07, Mat.pair(Pal.YELLOW), Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	gem(it, 0.052)
+	Build.no_shadows(it)
+	return it
+
+
+## The stone itself: a drop of evening sky, pointed at both ends, with a light heart.
+static func gem(to: Node3D, size: float) -> void:
+	Build.lathe(to, [Vector3(0.0, 1.35, 0.0) * size, Vector3(0.62, 0.62, 0.0) * size, Vector3(0.95, 0.0, 0.0) * size, Vector3(0.62, -0.62, 0.0) * size, Vector3(0.0, -1.35, 0.0) * size], Mat.glow(Color("b58cff")), Vector3.ZERO, Vector3.ZERO, 6)
+	Build.sphere(to, size * 0.42, Mat.glow(Color("fff2ff")), Vector3(0.0, size * 0.35, size * 0.72), Vector3(1.0, 1.0, 0.5), 8)
+	Build.sphere(to, size * 0.2, Mat.glow(Color("8ff0ff")), Vector3(-size * 0.3, -size * 0.3, size * 0.72), Vector3.ONE, 6)
 
 
 ## A flame under each tank, in the same place as the tanks in outfit.gd.

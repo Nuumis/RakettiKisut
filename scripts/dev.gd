@@ -28,7 +28,7 @@ extends Node
 ##   --style=NAME    draw in this look (LOOKS in looks.gd); --pixels=big, middle, small or none
 ##   --clean         hide the texts and menus
 ##   --planet=N      start on the mushroom (2), ringed (3), water (4) or sakura planet (5),
-##                   on Mars (6), on the jungle (7), maze (8), winter (9), cube (10) or climbing planet (11)
+##                   on Mars (6), on the jungle (7), maze (8), winter (9), cube (10), climbing (11), lake (12) or forest planet (13)
 ##                   (--at=x,y then means its metres; --at=r:x,y on the last one: along its path)
 ##   --height=M      start flying the rocket, this high above --at (or above its
 ##                   parking place); --aim=N looks at that planet, --aim=far at
@@ -2049,6 +2049,22 @@ func _ride_down(space: Node, seconds: float) -> Dictionary:
 	return seen
 
 
+## True when no part of the gun is seen in the middle of its ring, from as far behind it as her eye is.
+func _sight_is_open(gun: Node3D) -> bool:
+	var sight: Vector3 = (gun.get_node(^"Sight") as Node3D).position
+	for piece: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		var place := piece.transform
+		var above := piece.get_parent()
+		while above != gun:
+			place = (above as Node3D).transform * place
+			above = above.get_parent()
+		for corner in piece.mesh.get_faces():
+			var at := place * corner - sight
+			if at.z < -0.03 and Vector2(at.x, at.y).length() / (0.3 - at.z) < 0.012 / 0.3:
+				return false
+	return true
+
+
 ## Landing from all over one planet, at every angle and speed.
 func _land_everywhere(space: Node, land: Node) -> void:
 	var rocket: Node3D = space.rocket
@@ -2071,7 +2087,10 @@ func _land_everywhere(space: Node, land: Node) -> void:
 		rocket.stand_at(dir)
 		rocket.climb_in(player)
 		rocket.mode = rocket.Mode.FLYING
-		rocket.global_position = dir * (maxf(land.planet.ground_radius, 40.0) + rng.randf_range(18.0, 56.0))
+		var from := dir * (maxf(land.planet.ground_radius, 40.0) + rng.randf_range(18.0, 56.0))
+		if land.neighbour != null and from.distance_to(land.neighbour.position) < from.length() + 1.0:
+			from = dir * (land.planet.ground_radius + 3.0)  # (there the other planet is; in between is where one can be)
+		rocket.global_position = from
 		rocket.global_basis = Basis(Quaternion(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf() * PI))
 		rocket.velocity = Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 18.0
 		await _ticks(3)
@@ -2085,7 +2104,8 @@ func _land_everywhere(space: Node, land: Node) -> void:
 		if ride["touch_speed"] > 2.5 or ride["upright"] < 0.99:
 			rough += 1
 		var here: Vector3 = rocket.global_position.normalized()
-		if land.planet.bank_distance(here) < 1.0 or land.planet.track_distance(here) < 4.0:
+		if space.here != land or land.planet.bank_distance(here) < 1.0 or land.planet.track_distance(here) < 4.0:
+			print("      bad place: %s, on %s, %.1f m from the water" % [here, space.here.title, land.planet.bank_distance(here)])
 			bad_place += 1
 		await _ticks(40)
 		var start: Vector3 = player.global_position
@@ -2200,7 +2220,7 @@ func _selftest_flight(world: Node) -> void:
 	# Life on the mushroom planet: bouncy caps, and fishing in its ponds.
 	var cap: Node3D = null
 	for node in get_tree().get_nodes_in_group("trampoline"):
-		if far.is_ancestor_of(node):
+		if far.is_ancestor_of(node) and node.name != "SolidTent":  # (one can bounce on the tent, too)
 			cap = node
 			break
 	_check(cap != null, "there are bouncy mushrooms")
@@ -2703,9 +2723,10 @@ func _quest_aiming(space: Node) -> void:
 	var rig: Node3D = space.rig
 	var blaster: Node = space.blaster
 	var aiming: Node = space.aiming
-	for id in ["blaster", "snow_cannon", "grapple"]:
+	for id in ["blaster", "snow_cannon", "star_cannon", "grapple"]:
 		var gun: Node3D = load("res://scripts/guns.gd").model(id)
 		_check(["Muzzle", "Sight", "Fore", "Drum", "Slide"].all(func(part: String) -> bool: return gun.has_node(part)), "the %s has all its parts" % id)
+		_check(_sight_is_open(gun), "nothing on the %s stands in front of the ring she looks through" % id)
 		gun.free()
 	# Without a gun L2 does nothing.
 	Game.bar_index = 0
@@ -3750,8 +3771,8 @@ func _twin_first(space: Node) -> void:
 	await _ticks(70)
 	var start := player.global_position + up * 0.9
 	var aim: Vector3 = (friend._girl.global_position + up * 0.7 - start).normalized()
-	space.blaster._send_off(start, aim * 20.0, null, true, false)
-	Twin.tell("shot", [start, aim * 20.0, true])
+	space.blaster._send_off(start, aim * 20.0, null, "snow_cannon", false)
+	Twin.tell("shot", [start, aim * 20.0, "snow_cannon"])
 	_twin_heard = ""
 	Twin.told.connect(func(what: String, data: Variant) -> void:
 		if what == "test":

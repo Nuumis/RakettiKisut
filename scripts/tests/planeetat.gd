@@ -1,5 +1,5 @@
 extends RefCounted
-## Tests of what there is to do on the ten other planets (scripts/far/): digging, and the small places.
+## Tests of what there is to do on the other planets (scripts/far/): digging, and the small places.
 ## --test=planeetat; with --only-planets=6,7 only those, with --only-places not the digging.
 ##
 ## For pictures: stage=planeetat:dig,6 begins to dig up a place on Mars, stage=planeetat:place,6,1 stands before the
@@ -10,7 +10,7 @@ const Seat := preload("res://scripts/props/rest.gd")
 
 
 func run(dev: Node, space: Node) -> void:
-	var list := range(2, 12)
+	var list := range(2, 14)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only-planets="):
 			list = Array(arg.trim_prefix("--only-planets=").split(",")).map(func(one: String) -> int: return int(one))
@@ -334,6 +334,38 @@ func _play_11(dev: Node, space: Node, land: Node3D, places: Node3D) -> void:
 		await dev._ticks(1)
 		rises = maxf(rises, space.player.velocity.dot(land.planet.up_at(space.player.global_position)))
 	dev._check(rises > 3.0, "planet 11: the yarn throws her up (%.1f m/s)" % rises)
+
+
+## The lake planet: out on the jetty of the big lake, where one can fish.
+func _play_12(dev: Node, space: Node, land: Node3D, places: Node3D) -> void:
+	await _on_the_jetty(dev, space, land, places.all[1], land.BIG_LAKE, 7.2, "planet 12: ")
+
+
+## The forest planet: the same on the forest lake.
+func _play_13(dev: Node, space: Node, land: Node3D, places: Node3D) -> void:
+	await _on_the_jetty(dev, space, land, places.all[1], land.LAKE, 5.8, "planet 13: ")
+
+
+func _on_the_jetty(dev: Node, space: Node, land: Node3D, here: Node3D, lake: Vector2, far: float, it: String) -> void:
+	var player: Node3D = space.player
+	var from: Vector2 = metres(land, here.middle)
+	var goal: Vector3 = land.village(lake + (from - lake).normalized() * far)
+	player.place(here.at(Vector2(0.0, 0.8)), goal)
+	await dev._ticks(20)
+	await _walk(space, land, goal, 240, 2.4)
+	var left: float = land.planet.arc(player.global_position.normalized(), goal)
+	dev._check(left < 1.8 and not player.swimming and player.is_on_floor(), it + "she walks out on the jetty (%.1f m left)" % left)
+	player.rig.look_toward(land.global_position + land.planet.ground_point(land.village(lake)))
+	player.facing = player.rig.forward(player.global_position.normalized())
+	Game.add("rod")
+	Game.bar_index = Game.bar_items().find("rod")
+	Game.changed.emit()
+	await dev._ticks(10)
+	player.fishing.start()
+	await dev._ticks(60)
+	dev._check(player.fishing.is_active(), it + "and casts her line there")
+	player.fishing.stop()
+	await dev._ticks(20)
 
 
 static func get_tree_of(dev: Node) -> SceneTree:

@@ -48,7 +48,7 @@ const FarFinds := preload("res://scripts/far/far_finds.gd")
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
 ## the chosen one, and the number keys use slot 1, 2, 3 ... straight away.
 ## (After these comes one more place for all the things in treats.gd: Game.treat_now().)
-const BAR := ["blaster", "snow_cannon", "grapple", "rover_remote", "bike_remote", "jetpack", "butterfly_wings", "builder_hammer", "magic_yarn", "spade", "map_case", "picnic_basket", "bouquet", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
+const BAR := ["blaster", "snow_cannon", "star_cannon", "grapple", "rover_remote", "bike_remote", "jetpack", "butterfly_wings", "builder_hammer", "magic_yarn", "spade", "map_case", "picnic_basket", "bouquet", "candy", "cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle",
 		"cooked_false_chanterelle", "magic_mushroom", "soda", "lollipop", "banana"]
 
 const WARDROBE := Clothes.WARDROBE
@@ -73,6 +73,14 @@ const THINGS := {
 		"desc": "Ampuu lumipalloja.",
 		"stack": false,
 		"tool": true,
+	},
+	# From Tuike on the lake planet (sky_quest.gd): shoots big stars, further and wider than the others.
+	"star_cannon": {
+		"name": "Tähtitykki",
+		"desc": "Ampuu isoja tähtiä. Osuu kauas!",
+		"stack": false,
+		"tool": true,
+		"photo": [-90, -10],
 	},
 	# From Mestari Tassu on the climbing planet (climb_quest.gd): △ shoots it, and she flies after it (hook.gd).
 	"grapple": {

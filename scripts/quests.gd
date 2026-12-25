@@ -166,7 +166,7 @@ func _talk_mirri() -> void:
 func _news_of_planets() -> Array:
 	var news := []
 	var told := 0
-	for entry in [[[11], ["Kiipeilyplaneetalla asuu oikea kissaninja!"]], [[10], ["Kuutioplaneetalla saa rakentaa oman talon!"]],
+	for entry in [[[12, 13], ["Kaksi planeettaa on ihan vierekkäin.", "Toiselta voi hypätä toiselle!"]], [[11], ["Kiipeilyplaneetalla asuu oikea kissaninja!"]], [[10], ["Kuutioplaneetalla saa rakentaa oman talon!"]],
 			[[8], ["Sokkeloplaneetalla on jättimäinen pensassokkelo!"]], [[9], ["Talviplaneetalla on aivan pimeää. Kaikki jouluvalot ovat sammuneet!"]],
 			[[3, 4, 2], ["Rengasplaneetan renkaalla voi laskea mäkeä,", "Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!"]],
 			[[5, 6], ["Sakuraplaneetalla on kuulemma hohtavia peuroja,", "ja Marsissa asuu vihreitä kissoja!"]],

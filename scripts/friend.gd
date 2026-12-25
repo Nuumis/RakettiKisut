@@ -62,6 +62,8 @@ var _time := 0.0
 var _wear := {}
 var _planet := -1
 var _hug_rest := 0.0
+var _shift := Vector3.ZERO  # where the planet she is on is, if that is the one next door
+var _stone: Node3D
 var _rolled := 0.0
 var _tricks := 1000000  # how many tricks she had done when last seen
 
@@ -92,6 +94,8 @@ func _ready() -> void:
 	_light.visible = false
 	_girl.add_child(_light)
 	_flames = Jetpack.flames(_girl)
+	_stone = Jetpack.stone(_girl)
+	_stone.visible = false
 	Twin.told.connect(_on_told)
 
 
@@ -102,7 +106,14 @@ func _process(delta: float) -> void:
 	var planet := int(Twin.their.get("planet", 0)) if Twin.is_playing() else 0
 	if planet != _planet:
 		_moved(planet)
-	if planet != space.planet_number() or _seen.is_empty():
+	# (She can also be seen on the planet next door.)
+	var next: Node3D = space.here.neighbour
+	_shift = Vector3.ZERO
+	if next != null and next.built and planet == space.lands.find(next) + 1:
+		_shift = next.position
+	elif planet != space.planet_number():
+		_seen.clear()
+	if _seen.is_empty():
 		here = false
 		visible = false
 		return
@@ -140,6 +151,9 @@ func _moved(planet: int) -> void:
 	_planet = planet
 	if was < 0 or planet == 0:
 		return
+	var pair: bool = was > 0 and was <= space.lands.size() and space.lands[was - 1].neighbour != null and planet == space.lands.find(space.lands[was - 1].neighbour) + 1
+	if pair:
+		return  # she has only jumped over to the planet next door
 	if planet == space.planet_number():
 		Game.toast.emit("Kaverisi on täällä samalla planeetalla!")
 		Sfx.play("sparkle")
@@ -153,7 +167,7 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 	var to: Vector3 = b["at"]
 	if from.distance_to(to) > LEAP:
 		part = 1.0
-	_girl.global_transform = Transform3D(Basis((a["turn"] as Quaternion).slerp(b["turn"], part)), from.lerp(to, part))
+	_girl.global_transform = Transform3D(Basis((a["turn"] as Quaternion).slerp(b["turn"], part)), from.lerp(to, part) + _shift)
 	var kind: String = b["craft"]
 	here = b["shown"] and kind != "rocket"
 	_girl.visible = here
@@ -177,6 +191,8 @@ func _show(a: Dictionary, b: Dictionary, delta: float) -> void:
 	_dress(b)
 	_light.light_energy = LIGHT / space.player.dark
 	Wings.pose(_girl, 0.5 + 0.12 * sin(_time * 2.2) if b["floor"] else 0.4 + 0.35 * sin(_time * 7.0))
+	if _stone != null:
+		_stone.visible = b.get("stone", false) and b["wear"].values().has("jetpack")
 	for i in _flames.size():
 		_flames[i].visible = b["jet"]
 		_flames[i].scale = Vector3(1.0, 0.8 + 0.35 * absf(sin(_time * 31.0 + i * 1.7)), 1.0)
@@ -221,7 +237,7 @@ func _show_craft(kind: String, at: Transform3D, delta: float) -> void:
 			add_child(_craft)
 	if _craft == null:
 		return
-	_craft.global_transform = at
+	_craft.global_transform = at.translated(_shift)
 	if kind == "rover":
 		_rolled += _fast() * delta / Rover.WHEEL
 		for k in 4:
@@ -282,6 +298,7 @@ func _show_rocket(a: Dictionary, b: Dictionary, part: float, delta: float) -> vo
 	var to: Transform3D = b["rocket"]
 	var flies: bool = b["flies"]
 	var at := to if from.origin.distance_to(to.origin) > LEAP * 3.0 else from.interpolate_with(to, part)
+	at = at.translated(_shift)
 	var apart: bool = flies or space.rocket.in_flight() or at.origin.distance_to(space.rocket.global_position) > SAME_PLACE
 	if _rocket == null:
 		if not apart:
@@ -333,7 +350,11 @@ func _hug() -> void:
 
 ## Something the other player did: see tell() in twin.gd.
 func _on_told(what: String, data: Variant) -> void:
-	if not is_instance_valid(space) or _planet != space.planet_number():
+	if not is_instance_valid(space):
+		return
+	# (What she shoots is seen from the planet next door, too.)
+	var next_door: bool = space.here.neighbour != null and space.lands.find(space.here.neighbour) + 1 == _planet
+	if _planet != space.planet_number() and not (what == "shot" and next_door):
 		return
 	if what == "hug":
 		if space.player.riding or space.player.indoors:
@@ -341,7 +362,7 @@ func _on_told(what: String, data: Variant) -> void:
 		_hug()
 	elif what == "shot" and not get_tree().paused and typeof(data) == TYPE_ARRAY and data.size() == 3:
 		_girl.shoot()
-		space.blaster.their_shot(data[0], data[1], data[2])
+		space.blaster.their_shot(data[0] + _shift, data[1], str(data[2]))
 
 
 ## True if something flying from `from` to `to` hits her.

@@ -1,5 +1,5 @@
 extends Node3D
-## What the small places on the ten other planets have in common (NAME_places.gd in this folder, one file for each planet):
+## What the small places on the other planets have in common (NAME_places.gd in this folder, one file for each planet):
 ## a few corners with furniture, some cats that do something, and something for her to do.
 ##
 ##     await FarPlaces.build(self, preload("res://scripts/far/mars_places.gd").new())      near the end of a planet's _ready()

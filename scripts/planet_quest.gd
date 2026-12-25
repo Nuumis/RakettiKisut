@@ -127,7 +127,7 @@ func away(from: Vector3) -> float:
 
 ## True while she can walk about and talk: not in the rocket and not at home.
 func on_foot() -> bool:
-	return not world.space.rocket.in_flight() and not player().indoors
+	return not world.space.in_flight() and not player().indoors
 
 
 ## Someone to talk to, who looks like `model` (see animals.gd). It sits at `dir`,

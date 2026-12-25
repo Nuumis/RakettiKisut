@@ -385,7 +385,7 @@ func _my_state() -> Dictionary:
 		"speed": 0.0 if still else girl.speed, "floor": girl.on_floor, "swim": girl._swimming, "sit": girl._sitting or (girl._posture.is_valid() and float(girl._posture_now.get("up", 0.0)) < -0.15), "cheer": girl._cheer > 0.0,
 		"tricks": girl.tricks, "trick": girl.trick_name, "glide": girl.gliding, "rope": [girl.roped, girl.rope_slope],
 		"look": Look.pack(girl.look), "wear": wear, "held": girl._held_id, "aim": [girl.raised, girl.aim_pitch], "rod": girl._has_rod, "fish": girl._holding,
-		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still,
+		"glow": girl._glow, "tint": girl._glow_tint, "jet": player.jetpack.burning and not still, "stone": Game.extra.get("sky_stone", false),
 		"craft": craft[0], "craft_at": craft[1],
 		"flies": space.rocket.in_flight(), "rocket": space.rocket.global_transform, "power": space.rocket._power,
 	}, true)
@@ -512,7 +512,7 @@ func go_to_friend() -> void:
 	if player.indoors:
 		_cannot("Mene ensin ulos talosta!")
 		return
-	if player.riding or space.rocket.in_flight() or space.sled != null:
+	if player.riding or space.in_flight() or space.sled != null:
 		_cannot("Nouse ensin pois kyydistä!")
 		return
 	var number := int(their["planet"])
@@ -533,6 +533,7 @@ func go_to_friend() -> void:
 	space.rocket.stand_at(space.here.rocket_home())
 	Game.extra["planet"] = number
 	Game.extra.erase("rocket_at")
+	Game.extra.erase("rocket_planet")
 	_take_her_to(space.rocket.beside())
 	quests.has_landed(number)
 	# The houses and trees have just moved here with their planet, and can be
@@ -540,7 +541,7 @@ func go_to_friend() -> void:
 	for k in 3:
 		await get_tree().physics_frame
 	if not is_instance_valid(world) or world != space or not is_playing() or space.planet_number() != number \
-			or int(their["planet"]) != number or space.player.riding or space.player.indoors or space.rocket.in_flight():
+			or int(their["planet"]) != number or space.player.riding or space.player.indoors or space.in_flight():
 		return
 	var beside := _beside_friend()
 	if beside != Vector3.ZERO:

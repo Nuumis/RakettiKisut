@@ -95,7 +95,7 @@ func _ready() -> void:
 ## It is in her hand, and she can use it here.
 func held() -> bool:
 	return Game.bar_selected() == ITEM and not Game.ui_open and not Game.building and not world.player.riding and not world.player.indoors \
-			and not world.player.fishing.is_active()
+			and not world.player.fishing.is_active() and not world.player.soar.on
 
 
 ## Everything stops: she has gone to another planet, or into something.

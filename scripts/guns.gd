@@ -1,6 +1,6 @@
 extends RefCounted
-## The models of her three toys that shoot: the toy blaster (lelupyssy), the
-## snow cannon (lumitykki) and the ninja's grappling hook (tarttumakoukku).
+## The models of her toys that shoot: the toy blaster (lelupyssy), the snow cannon (lumitykki),
+## the ninja's grappling hook (tarttumakoukku) and the star cannon (tähtitykki).
 ## The same model is in her hand, in the other player's hand, and right in front
 ## of the camera when she takes aim (aiming.gd).
 ##
@@ -17,7 +17,7 @@ const Pal := preload("res://scripts/pal.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 
-const ALL := ["blaster", "snow_cannon", "grapple"]
+const ALL := ["blaster", "snow_cannon", "grapple", "star_cannon"]
 
 const GOLD := [Color("f2c94c"), Color("c9902e")]
 const ICE := [Color("9edcf0"), Color("66a9cb")]
@@ -30,7 +30,7 @@ const STEP := TAU / 6.0
 
 
 ## How far the Slide jumps, and how long it takes to come back, in seconds.
-const JUMP := {"blaster": 0.04, "snow_cannon": 0.03, "grapple": -0.06}
+const JUMP := {"blaster": 0.04, "snow_cannon": 0.03, "grapple": -0.06, "star_cannon": 0.07}
 const BACK := 0.2
 
 
@@ -41,6 +41,8 @@ static func model(id: String) -> Node3D:
 			gun = _snow_cannon()
 		"grapple":
 			gun = _grapple()
+		"star_cannon":
+			gun = _star_cannon()
 		_:
 			gun = _blaster()
 	Build.bake(gun)
@@ -67,6 +69,9 @@ static func pose(gun: Node3D, shots: int, since: float, away := false, reel := 0
 		"snow_cannon":
 			drum.rotation.y = (shots - 1.0 + smoothstep(0.04, 0.26, since)) * STEP
 			load.scale = Vector3.ONE * maxf(0.01, smoothstep(0.1, 0.26, since))
+		"star_cannon":
+			drum.rotation.y = (shots - 1.0 + smoothstep(0.04, 0.36, since)) * TAU / 5.0
+			load.scale = Vector3.ONE * maxf(0.01, smoothstep(0.16, 0.4, since))
 		"grapple":
 			drum.rotation.x = reel
 			load.visible = not away
@@ -210,6 +215,67 @@ static func _snow_cannon() -> Node3D:
 	Build.sphere(pin, 0.02, red, Vector3(0.0, 0.0, 0.026), Vector3.ONE, 11)
 	_mark(g, "Muzzle", Vector3(0.0, 0.096, -0.33))
 	_mark(g, "Fore", Vector3(0.0, -0.06, -0.135))
+	return g
+
+
+# ------------------------------------------------------------ the star cannon
+
+## Short, round and wide, of midnight blue enamel and gold, like a piece of a telescope: a mouth like an open flower with a
+## star in it, a glass ball full of little stars on its back that turns, and a handle in front for her other hand. It is
+## twice as thick as the others.
+static func _star_cannon() -> Node3D:
+	var g := Node3D.new()
+	var night := Mat.pair([Color("4a5aa8"), Color("323a78")])
+	var deep := Mat.pair([Color("363f82"), Color("262a5c")])
+	var gold := Mat.pair(GOLD)
+	var cream := Mat.pair(Pal.CREAM)
+	var shine := Mat.glow(Color("ffe07a"))
+	_grip(g, deep, gold)
+	_trigger(g, gold, cream)
+	# The body: a fat barrel, wider toward its mouth.
+	_along(g, [Vector3(0.062, 0.22, 0.0), Vector3(0.076, 0.17, 0.0), Vector3(0.084, 0.1, 0.0), Vector3(0.086, 0.02, 0.0), Vector3(0.078, -0.06, 0.0), Vector3(0.056, -0.112, 0.0),
+			Vector3(0.026, -0.134, 0.0), Vector3(0.0, -0.138, 0.0)], night, 0.112, 26)
+	for band: Array in [[0.196, 0.074], [0.02, 0.092], [-0.066, 0.082]]:
+		_along(g, [Vector3(band[1] - 0.008, band[0] + 0.013, 0.0), Vector3(band[1], band[0] + 0.009, 0.0), Vector3(band[1] + 0.002, band[0], 0.0), Vector3(band[1], band[0] - 0.009, 0.0),
+				Vector3(band[1] - 0.008, band[0] - 0.013, 0.0)], gold, 0.112, 26)
+	_side(g, [Vector2(-0.07, 0.066), Vector2(0.07, 0.066), Vector2(0.05, 0.016), Vector2(-0.05, 0.02)], 0.058, deep, 0.0, 0.01)
+	# Stars on its sides, as on a map of the sky, with thin lines between them.
+	for side: float in [-1.0, 1.0]:
+		for one: Array in [[0.128, 0.05, 0.023], [0.092, -0.02, 0.016], [0.138, -0.052, 0.018], [0.1, 0.104, 0.015]]:
+			Build.plate(g, Build.star(5, one[2], one[2] * 0.48), 0.01, gold, Vector3(0.083 * side, one[0], -one[1]), Vector3(0.0, 90.0, 0.0), 0.003)
+	# The mouth opens like a flower with five petals.
+	_along(g, [Vector3(0.0, 0.25, 0.0), Vector3(0.05, 0.25, 0.0), Vector3(0.076, 0.3, 0.0), Vector3(0.09, 0.3, 0.0), Vector3(0.092, 0.288, 0.0), Vector3(0.074, 0.24, 0.0), Vector3(0.06, 0.2, 0.0)], gold, 0.112, 26)
+	Build.cylinder(g, 0.05, 0.05, 0.004, Mat.pair(HOLE), Vector3(0.0, 0.112, -0.252), Vector3(90.0, 0.0, 0.0), 18)
+	for k in 5:
+		var a := k * TAU / 5.0
+		Build.sphere(g, 0.034, night if k % 2 == 0 else cream, Vector3(sin(a) * 0.09, 0.112 + cos(a) * 0.09, -0.29), Vector3(1.0, 1.0, 0.55), 12)
+	# The star that is next.
+	var load := Build.pivot(g, Vector3(0.0, 0.112, -0.292))
+	load.name = "Load"
+	Build.plate(load, Build.star(5, 0.05, 0.026), 0.03, shine, Vector3.ZERO, Vector3.ZERO, 0.01)
+	# The glass ball half sunk into its back, full of stars, on a golden collar: low enough to see over.
+	Build.cylinder(g, 0.05, 0.058, 0.02, gold, Vector3(0.0, 0.198, -0.1), Vector3.ZERO, 18)
+	var drum := Build.pivot(g, Vector3(0.0, 0.207, -0.1))
+	drum.name = "Drum"
+	Build.sphere(drum, 0.05, Mat.pair([Color("8f9fe0"), Color("6672b8")]), Vector3.ZERO, Vector3.ONE, 18)
+	for k in 9:
+		var y := 1.0 - (k + 0.5) * 2.0 / 9.0
+		var out := Vector3(cos(k * 2.39996) * sqrt(1.0 - y * y), y, sin(k * 2.39996) * sqrt(1.0 - y * y))
+		var turned := Basis.looking_at(out, Vector3.UP if absf(out.y) < 0.95 else Vector3.RIGHT)
+		Build.plate(drum, Build.star(5, 0.019, 0.009), 0.007, shine, out * 0.05, turned.get_euler() * 180.0 / PI, 0.002)
+	# A handle under its front end, like on a big torch.
+	Build.rope(g, [Vector3(0.0, 0.036, -0.108), Vector3(0.0, -0.03, -0.116), Vector3(0.0, -0.05, -0.15), Vector3(0.0, -0.03, -0.184), Vector3(0.0, 0.044, -0.19)], [0.015, 0.016, 0.017, 0.016, 0.015], gold, 10, 4)
+	# The ring she looks through stands behind the glass ball, high enough to see over it.
+	var at := Vector3(0.0, 0.312, 0.048)
+	Build.box(g, Vector3(0.014, 0.05, 0.022), gold, Vector3(0.0, 0.208, at.z))
+	_cat_sight(g, at.y, at.z, 0.19, gold, cream)
+	# The knob at the back jumps far when it shoots.
+	var pin := Build.pivot(g, Vector3(0.0, 0.112, 0.142))
+	pin.name = "Slide"
+	Build.cylinder(pin, 0.012, 0.012, 0.05, gold, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), 10)
+	Build.plate(pin, Build.star(5, 0.034, 0.017), 0.016, shine, Vector3(0.0, 0.0, 0.034), Vector3.ZERO, 0.005)
+	_mark(g, "Muzzle", Vector3(0.0, 0.112, -0.33))
+	_mark(g, "Fore", Vector3(0.0, -0.046, -0.15))
 	return g
 
 

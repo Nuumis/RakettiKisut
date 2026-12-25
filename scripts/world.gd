@@ -106,6 +106,23 @@ var side_quest: Node3D
 var wildlife: Node3D
 var secrets: Node3D
 
+# ---- Two planets that hang so close together that she can jump from one to the other. ----
+
+## Which way the second one lies from the first, and how far apart their middles are. The way is at right angles to the
+## sunlight, so where they face each other it is evening on both, and neither takes the sun from the other.
+const ACROSS := Vector3(-0.364448, 0.740319, -0.564894)
+const GAP := 8.5
+const APART := Planet.RADIUS * 2.0 + GAP
+## The open place under the other planet, from its middle to its edge, in metres. Above it things weigh less and less, so
+## that an ordinary jump takes her over: from FLOATS metres up nearly nothing pulls at her.
+const CLEARING := 9.0
+const FLOATS := 2.4
+## The rocket does not land nearer to the middle of it than this: the other planet would be in its way.
+const NO_ROCKET := 18.5
+
+## The planet next door, or null (space.gd sets it).
+var neighbour
+
 var _trees: Array[Vector3] = []
 ## Trunks a squirrel can run up, each [dir, the foot, the way it stands, how thick, how high] (planting.gd, wildlife.gd).
 var trunks: Array = []
@@ -152,6 +169,43 @@ func hello() -> String:
 ## True until she has looked at the old rocket for the first time.
 func is_new_game() -> bool:
 	return int(Game.extra.get("story", 0)) == 0 and Game.best_rod() == "" and not Game.extra.get("rocket_fixed", false)
+
+
+## The middle of the clearing under the planet next door, or a place this many metres from it (toward the plaza).
+func clearing(aside := 0.0) -> Vector3:
+	var middle := ACROSS.normalized() * (1.0 if neighbour_is_ahead() else -1.0)
+	if aside == 0.0:
+		return middle
+	var way := (planet.plaza_dir - middle * planet.plaza_dir.dot(middle)).normalized()
+	return (middle + way * tan(aside / planet.ground_radius)).normalized()
+
+
+## True on the first planet of the pair.
+func neighbour_is_ahead() -> bool:
+	return neighbour == null or (neighbour.position - position).dot(ACROSS) > 0.0
+
+
+## True when she is at the clearing, or nearly.
+func by_the_clearing(at: Vector3) -> bool:
+	return neighbour != null and planet.arc(at.normalized(), clearing()) < 20.0
+
+
+## How much things weigh at `at`: 1 everywhere but over the clearing.
+func lightness(at: Vector3) -> float:
+	if neighbour == null:
+		return 1.0
+	var dir := at.normalized()
+	var near := 1.0 - smoothstep(CLEARING - 1.0, CLEARING + 5.0, planet.arc(dir, clearing()))
+	if near <= 0.0:
+		return 1.0
+	var light := clampf(1.0 - (at.length() - planet.ground_radius) / FLOATS, 0.0, 1.0)
+	return lerpf(1.0, maxf(light * light, 0.04), near)
+
+
+## True where somebody who flies by jetpack is taken down to an open place: where the jetpack does nothing, or may not
+## be used yet.
+func takes_her_down() -> bool:
+	return not jetpack_works or not may_fly()
 
 
 # ------------------------------------------------------------ for parts to use

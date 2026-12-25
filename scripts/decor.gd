@@ -240,7 +240,7 @@ static func held(id: String) -> Node3D:
 		"soda":
 			Build.cylinder(h, 0.03, 0.035, 0.11, Mat.pair(Pal.RED), Vector3(0.0, -0.06, 0.0), Vector3.ZERO, 8)
 			Build.cylinder(h, 0.014, 0.025, 0.05, Mat.pair(Pal.RED), Vector3(0.0, 0.015, 0.0), Vector3.ZERO, 8)
-		"blaster", "snow_cannon", "grapple":
+		"blaster", "snow_cannon", "grapple", "star_cannon":
 			# (The middle of the grip is in the middle of her hand.)
 			var gun := Guns.model(id)
 			gun.position = Vector3(0.0, 0.022, -0.016)

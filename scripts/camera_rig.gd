@@ -54,6 +54,14 @@ var _aside := Vector2.ZERO
 var by_water := false
 ## How fast what she drives goes: 1 is as fast as it can (rover.gd, my_bike.gd).
 var rush := 0.0
+## She has just jumped over to the planet next door, where down is up: what is left of turning over with her (1 to 0).
+var _turning := 0.0
+const TURN_TIME := 1.05
+var _leap := [Vector3.BACK, 0.0]  # the way back to how the picture was when it began: round this axis, so far
+var _picture := Transform3D.IDENTITY  # how it was: the way the camera looked, and the place it looked at
+var _fresh := false
+## How far behind her the camera is while she flies through space without the rocket, or 0 (soar.gd).
+var near_flight := 0.0
 ## Where the camera looks while she walks and jumps: it follows her softly.
 var _eye_on := Vector3.ZERO
 ## How long since she last turned the view herself, in seconds, on the ground.
@@ -169,13 +177,48 @@ func snap_to(node: Node3D) -> void:
 		_arm.add_excluded_object(node.get_rid())
 	var up := Planet.up(node.global_position)
 	global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position + up * 0.95)
-	_tilt.rotation.x = pitch
+	_tilt.rotation = Vector3(pitch, 0.0, 0.0)
+	_turning = 0.0
 	_glide = Vector3.ZERO
 	_turn = Vector2.ZERO
 	_arm.spring_length = distance
 	_shot = Callable()
 	_shot_part = 0.0
 	camera.transform = Transform3D.IDENTITY
+
+
+## Everything is moved by `by` (space.gd): so is what is being looked at.
+func shift(by: Vector3) -> void:
+	global_position += by
+	_eye_on += by
+
+
+## Up is down from now on (she has jumped over to the planet next door). The picture stays as it is and turns round
+## slowly, about the way the camera looks, so that what is ahead of her stays ahead of her.
+func turn_over() -> void:
+	_picture = Transform3D(_tilt.global_basis.orthonormalized(), global_position)
+	_fresh = true
+	global_basis = global_basis.rotated(global_basis.z.normalized(), PI).orthonormalized()
+	_turning = 1.0
+	_eye_on = target.global_position
+	_glide = Vector3.ZERO
+
+
+## The other planet next door is solid for the camera too: how long its arm may be at most.
+func _room_behind(length: float) -> float:
+	var next: Node3D = target.get_parent().get("here").neighbour if target != null and target.get_parent() != null and target.get_parent().get("here") != null else null
+	if next == null or next.planet == null or not next.is_inside_tree() or target.get("indoors"):
+		return length
+	var from := global_position - next.global_position
+	var ball: float = next.planet.ground_radius + 0.8
+	if from.length() > ball + length:
+		return length
+	var way := (_tilt.global_basis.z).normalized()
+	var toward := from.dot(way)
+	var inside := toward * toward - from.length_squared() + ball * ball
+	if toward >= 0.0 or inside <= 0.0:
+		return length
+	return clampf(-toward - sqrt(inside), 0.5, length)
 
 
 ## She is about to be put somewhere else, close by: glide over instead of
@@ -225,14 +268,29 @@ func follow(delta: float) -> void:
 		_ghost = RID()
 	_beside = _beside.lerp(beside, 1.0 - exp(-3.2 * delta))
 	var at := _softly(delta, up).lerp(target.global_position, aim * 0.8) + _beside * (1.0 - aim)
-	global_transform = Transform3D(frame, at + up * lerpf(0.95, EYE, aim) + _glide * (1.0 - aim))
+	global_transform = Transform3D(frame, at + up * lerpf(0.95, EYE, aim) + _glide * (1.0 if _turning > 0.0 else 1.0 - aim))
 	_recoil(delta)
-	_tilt.rotation.x = pitch + _shake
+	_tilt.rotation = Vector3(pitch + _shake, 0.0, 0.0)
+	var over := 0.0
+	if _turning > 0.0:
+		if _fresh:
+			_fresh = false
+			_glide = _picture.origin - global_position
+			global_position += _glide
+			var back := Quaternion((_tilt.global_basis.orthonormalized().inverse() * _picture.basis).orthonormalized())
+			var angle := back.get_angle()
+			_leap = [back.get_axis().normalized() if angle > 0.01 else Vector3.BACK, angle if angle > 0.01 else 0.0]
+			if _leap[0].z > 0.0 and _leap[1] > 2.0:
+				_leap = [-_leap[0], TAU - _leap[1]]  # (the same way round as she turns, see player.gd)
+		over = smoothstep(0.0, 1.0, _turning)
+		_tilt.basis = _tilt.basis * Basis(_leap[0], _leap[1] * over)
+		_turning = maxf(0.0, _turning - delta / TURN_TIME)
 	# With the blaster in her hand the camera looks over her right shoulder, so
 	# she is not in the way of the aiming dot.
 	# Not at home: the walls there are too near.
 	_over = move_toward(_over, SHOULDER if Game.holding_tool() and not target.get("indoors") else 0.0, delta * 2.5)
-	_tilt.position.x = _over * (1.0 - aim)
+	_tilt.position.x = _over * (1.0 - aim) * cos(PI * over)
+	_arm.spring_length = _room_behind(_arm.spring_length)
 
 
 # ------------------------------------------------------------ taking aim
@@ -326,7 +384,8 @@ func take_off(body: RID, centre: Vector3) -> void:
 	_glide = global_position - centre
 	# The tilt becomes part of the whole turn, which can now go every way.
 	global_basis = global_basis.rotated(global_basis.x.normalized(), pitch).orthonormalized()
-	_tilt.rotation.x = 0.0
+	_tilt.rotation = Vector3.ZERO
+	_turning = 0.0
 	_tilt.position.x = 0.0
 	_over = 0.0
 	_was_up = Planet.up(centre)
@@ -344,8 +403,16 @@ func fly(delta: float, centre: Vector3, up: Vector3, level: float, slope: float,
 	var frame := global_basis.orthonormalized()
 	if level > 0.0:
 		# Low down the view follows the curve of the planet, as it does on foot.
-		frame = Basis(Quaternion.IDENTITY.slerp(Quaternion(_was_up, up), level)) * frame
-	_was_up = up
+		# (Not all at once where another planet begins to pull.)
+		var turn := _was_up.angle_to(up)
+		if turn > 0.0001:
+			var axis := _was_up.cross(up)
+			axis = axis.normalized() if axis.length() > 0.01 else frame.z
+			frame = Basis(axis, minf(turn, 1.9 * delta) * level) * frame
+			_was_up = _was_up.rotated(axis, minf(turn, 1.9 * delta)).normalized()
+		up = _was_up
+	else:
+		_was_up = up
 	if not Game.input_blocked():
 		frame = frame.rotated(up if level > 0.5 else frame.y, -look.x)
 		frame = _tip(frame, up, -look.y, level)
@@ -364,8 +431,9 @@ func fly(delta: float, centre: Vector3, up: Vector3, level: float, slope: float,
 		if right.length() > 0.12:
 			var roll := frame.x.signed_angle_to(right.normalized(), ahead)
 			frame = frame.rotated(ahead, roll * minf(1.0, level * 3.5 * delta))
-	_settle(delta, rocket_distance, FOV + 9.0 * clampf(rush - 0.4, 0.0, 1.0))
+	_settle(delta, near_flight if near_flight > 0.0 else rocket_distance, FOV + 9.0 * clampf(rush - 0.4, 0.0, 1.0))
 	global_transform = Transform3D(frame.orthonormalized(), centre + _glide)
+	_arm.spring_length = _room_behind(_arm.spring_length)
 
 
 ## One step of looking at something that rushes along (the sled), from behind.
@@ -408,14 +476,21 @@ func lean_look(angle: float) -> void:
 
 ## The ride is over and she stands at `up` on the ground: back to walking about.
 ## `body` is the solid shape of what she has climbed out of, if it has one.
-func touch_down(up: Vector3, body: RID) -> void:
+## With `softly` nothing in the picture jumps: it turns to where it should be in a second.
+func touch_down(up: Vector3, body: RID, softly := false) -> void:
+	_picture = Transform3D(global_basis.orthonormalized(), global_position)
 	_ghost = body
 	var ahead := -global_basis.z
 	pitch = clampf(asin(clampf(ahead.dot(up), -1.0, 1.0)), MIN_PITCH, MAX_PITCH)
 	var flat := forward(up)
 	global_basis = Basis.looking_at(flat, up)
-	_tilt.rotation.x = pitch
+	_tilt.rotation = Vector3(pitch, 0.0, 0.0)
+	_turning = 1.0 if softly else 0.0
+	_fresh = softly
 	_glide = global_position - (target.global_position + up * 0.95)
+	if softly:
+		_eye_on = target.global_position
+		_glide = Vector3.ZERO
 
 
 ## Lets the camera pass through the solid shape `body`, or no more. (She is

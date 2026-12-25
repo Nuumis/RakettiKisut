@@ -36,6 +36,8 @@ Miau! Olet käynyt jokaisella planeetalla!
 Olet oikea avaruuden tutkija!
 Miau! Sinä lensit raketilla!
 Rengasplaneetan renkaalla voi laskea mäkeä,
+Kaksi planeettaa on ihan vierekkäin.
+Toiselta voi hypätä toiselle!
 Vesiplaneetalla pääsee merelle, ja Sieniplaneetalla on valtavia sieniä!
 Sakuraplaneetalla on kuulemma hohtavia peuroja,
 ja Marsissa asuu vihreitä kissoja!
@@ -769,6 +771,14 @@ Perillä! Löysit Kuutioplaneetan!
 Perillä! Löysit Kiipeilyplaneetan!
 Kaverisi on nyt toisella planeetalla: Kuutioplaneetta
 Kaverisi on nyt toisella planeetalla: Kiipeilyplaneetta
+Tervetuloa takaisin lampien luo!
+Tervetuloa takaisin metsään!
+Perillä! Löysit Lampiplaneetan!
+Perillä! Löysit Metsäplaneetan!
+Kaverisi on nyt toisella planeetalla: Lampiplaneetta
+Kaverisi on nyt toisella planeetalla: Metsäplaneetta
+Lentokivi! Se kuuluu rakettireppuun.
+Lentokivi kiinnittyi rakettireppuun. Nyt voit lentää avaruuteen!
 Sait taikavasaran! Paina △, niin rakennetaan. => Sait taikavasaran! Paina kolmiota, niin rakennetaan.
 Valitse pala, katso minne se menee, ja paina □! => Valitse pala, katso minne se menee, ja paina neliötä!
 Taikavasara toimii vain Kuutioplaneetalla!
@@ -1415,3 +1425,44 @@ Makkara putosi taas. No, nam.
 [Tuikku]
 Rakensin lumilyhtyjä. Sytytätkö ne?
 Nyt pimeä ei tunnu yhtään pimeältä.
+
+# The lake planet and the forest planet.
+
+[Tuike]
+Miau! Minä olen Tuike. Katselen tähtiä.
+Kuusi pientä meteoria on eksynyt tänne.
+Ota tähtitykki! Sen tähdet lentävät kauas.
+Kolme meteoria kiertää täällä ja kolme naapurissa.
+Hyppää aukiolla ylös, niin pääset naapuriin!
+Kaikki kuusi! Kiitos!
+Hetkinen, kaukoputkessa näkyy vielä yksi.
+Se on iso ja nopea! Se lentää planeettojen välissä.
+Osu siihen kolme kertaa.
+Iso meteori lentää planeettojen välissä.
+Osuit! Se putosi aukiolle.
+Siellä hohtaa jotain. Käy katsomassa!
+Löysit lentokiven! Se kuuluu rakettireppuun.
+Sellaisen saa Sieniplaneetan kaupasta.
+Lentokivi on repussasi. Nyt voit lentää niin kauas kuin haluat!
+Kokeile! Mene kauas aukiolta, hyppää ja pidä hyppynappi pohjassa.
+Taivas on taas rauhallinen.
+
+[Koho]
+Täällä on kalaa joka lammessa!
+Näitkö lummekalan? Sen selässä kasvaa kukka.
+
+[Airo]
+Yöllä kalat kuiskivat.
+Istu tulen ääreen. Täällä on lämmintä.
+
+[Kanerva]
+Täällä on aina syksy. Lehdet rapisevat!
+Kuusen alla kasvaa sieniä. Katso, miten keltaisia!
+
+[Kelo]
+Tässä järvessä ui ruskakala. Se on kuin lehti!
+Naapurissa on kukkia, ja täällä on ruska. Kiva hyppiä edestakaisin!
+
+[Hämy]
+Karhu kuorsaa. Kuuletko?
+Olipa kerran kaksi planeettaa, jotka pitivät toisiaan kädestä.

@@ -93,6 +93,8 @@ func _ready() -> void:
 	# that sticks, a hit, the drum that turns, and the gun coming up to her eye.
 	_sounds["thwip"] = _shot(0.16, 1500.0, 300.0, 0.34, 0.5, 0.6)
 	_sounds["foomp"] = _shot(0.3, 300.0, 62.0, 0.75, 0.42, 0.22)
+	# (The star cannon: a round, soft "pyow" with a little bell in it.)
+	_sounds["starshot"] = _tones([[300.0, 520.0, 0.0, 0.16, 0.34], [784.0, 1047.0, 0.04, 0.2, 0.16], [1568.0, 2093.0, 0.1, 0.3, 0.08]])
 	_sounds["twang"] = _tones([[190.0, 180.0, 0.0, 0.3, 0.34], [382.0, 360.0, 0.0, 0.2, 0.2], [1500.0, 700.0, 0.0, 0.05, 0.16]])
 	_sounds["stick"] = _tones([[880.0, 250.0, 0.0, 0.05, 0.45], [300.0, 420.0, 0.05, 0.09, 0.2]])
 	_sounds["hit"] = _tones([[660.0, 1320.0, 0.0, 0.07, 0.35], [1568.0, 1568.0, 0.06, 0.1, 0.28], [2093.0, 2093.0, 0.12, 0.22, 0.24]])

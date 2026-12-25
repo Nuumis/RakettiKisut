@@ -11,6 +11,7 @@ const Items := preload("res://scripts/items.gd")
 const Clone := preload("res://scripts/clone.gd")
 const Jetpack := preload("res://scripts/jetpack.gd")
 const Wings := preload("res://scripts/wings.gd")
+const Soar := preload("res://scripts/soar.gd")
 const Puffs := preload("res://scripts/puffs.gd")
 const Moves := preload("res://scripts/moves.gd")
 const Eating := preload("res://scripts/eating.gd")
@@ -96,6 +97,8 @@ var fishing: Fishing
 var girl: Girl
 var jetpack: Jetpack
 var wings: Wings
+## Flying off into space with the jetpack, and down on another planet (soar.gd).
+var soar: Soar
 ## The grappling hook, which may pull her (hook.gd). Set by space.gd.
 var hook: Node3D
 ## Taking aim (aiming.gd). Set by space.gd.
@@ -158,6 +161,11 @@ var _lift := 2.5            # how high above the ground she is put then
 var _costume := "-"          # (area vaatteet) which costume is on, "-" before anybody has looked
 var _costume_news := false   # and whether it has only just been put on
 var _may_walk_off := false
+## She has just jumped over to the planet next door: what is left of turning feet down (1 to 0), and how long it takes.
+var _rolling := 0.0
+const ROLL_TIME := 0.75
+var _crossed := false  # until she stands on it
+var _held_over := false  # until she lets go of ✕
 
 
 func _ready() -> void:
@@ -199,6 +207,10 @@ func _ready() -> void:
 	wings.name = "Wings"
 	wings.player = self
 	add_child(wings)
+	soar = Soar.new()
+	soar.name = "Soar"
+	soar.player = self
+	add_child(soar)
 
 	Game.changed.connect(_refresh_outfit)
 	Game.effects_changed.connect(_refresh_effects)
@@ -209,6 +221,9 @@ func _ready() -> void:
 ## Stands her on the ground at `dir`, looking toward the place `toward`. The spot is
 ## remembered, so she can be brought back if she ever falls out of the world.
 func place(dir: Vector3, toward: Vector3) -> void:
+	soar.stop()
+	_rolling = 0.0
+	girl.position = Vector3.ZERO
 	_stand_at(dir, toward)
 	_home = global_transform
 	facing = -global_basis.z
@@ -276,6 +291,47 @@ func launch(speed: Vector3) -> void:
 	var ahead := speed - up * speed.dot(up)
 	if ahead.length() > 0.1:
 		facing = ahead.normalized()
+
+
+## She has jumped so far toward the planet next door that she falls that way now (space.gd, check_jump()): up is down. She
+## goes on just as fast, still facing the way she faced, and turns over on her way until her feet are below her.
+func turn_over(land: Node3D) -> void:
+	var was := Planet.up(global_position)
+	if hook != null and hook.pulling:
+		end_pull(velocity)
+	get_parent()._change_planet(land, true)
+	# Her feet are now where her head was; her middle stays where it is.
+	global_position += was
+	var up := Planet.up(global_position)
+	facing = (facing - up * facing.dot(up)).normalized()
+	_dash_way = (_dash_way - up * _dash_way.dot(up)).normalized()
+	_wall_time = 0.0
+	_climb = 0.0
+	_rising_jump = false
+	_carrier = null
+	global_basis = Basis.looking_at(facing, up)
+	up_direction = up
+	_rolling = 1.0
+	_crossed = true
+	_held_over = true
+	_fall_speed = 0.0
+	rig.turn_over()
+	# If she ever has to be brought back, then to this side.
+	var here: Node3D = land
+	_home = Transform3D(planet.upright_basis(here.clearing(), planet.plaza_dir), planet.ground_point(here.clearing()) + here.clearing() * 0.05)
+	Sfx.play("flip", -9.0, 0.7)
+
+
+## Her body, a part of the way round from head down to feet down.
+func _roll_over(delta: float, up: Vector3) -> void:
+	if _rolling <= 0.0:
+		return
+	_rolling = 0.0 if is_on_floor() and _rolling < 0.5 else maxf(0.0, _rolling - delta / ROLL_TIME)
+	var turn := PI * smoothstep(0.0, 1.0, _rolling)
+	# (The same way round as the camera, whichever way she faces.)
+	var axis := facing if facing.dot(-rig.global_basis.z) > -0.1 else -facing
+	girl.global_basis = girl.global_basis.rotated(axis, turn)
+	girl.global_position = global_position + up * 0.5 - up.rotated(axis, turn) * 0.5
 
 
 ## Gives her a shove with this speed (metres per second) on her next step.
@@ -433,7 +489,12 @@ func _physics_process(delta: float) -> void:
 
 	# "Up" is straight away from the planet. Stand the body upright for wherever
 	# she is now, and keep her facing along the ground.
+	if soar.on:
+		soar.fly(delta)
+		return
 	_carry()
+	if not indoors:
+		get_parent().check_jump()
 	var up := Planet.up(global_position)
 	var place := planet.beneath(global_position)
 	up_direction = up
@@ -522,7 +583,7 @@ func _physics_process(delta: float) -> void:
 		top_speed *= 1.25
 		push = ICE_ACCEL
 	along = along.move_toward(wish * top_speed, push * delta)
-	var weight := GRAVITY * (1.0 if indoors else planet.pull)
+	var weight: float = GRAVITY * (1.0 if indoors else planet.pull * get_parent().here.lightness(global_position))
 	if swimming:
 		# Floating: drift gently up or down to the floating height instead of falling.
 		if not was_swimming and rising < -2.0:
@@ -653,8 +714,9 @@ func _physics_process(delta: float) -> void:
 		elif not held_jump:
 			_rising_jump = false
 			rising *= SHORT_HOP
+	_held_over = _held_over and held_jump
 	var before := rising
-	rising = jetpack.lift(delta, rising, not grounded or swimming, held_jump)
+	rising = jetpack.lift(delta, rising, not grounded or swimming, held_jump and not _held_over)  # (or she would turn over again and again between the two planets)
 	rising = wings.lift(delta, rising, airborne, held_jump)
 
 	# Against a wall: she slides down it slowly, or pulls herself up onto its edge.
@@ -709,6 +771,10 @@ func _physics_process(delta: float) -> void:
 		_kicks = KICKS
 		_rest_in_air()
 		_find_carrier()
+		if (_crossed or soar.landing) and not indoors:
+			_crossed = false
+			soar.landing = false
+			get_parent().has_come_down()
 	else:
 		_air_time += delta
 		_feel_wall(up)
@@ -724,6 +790,7 @@ func _physics_process(delta: float) -> void:
 		turned = turn * minf(1.0, TURN_SPEED * delta)
 		facing = facing.rotated(up, turned)
 	girl.global_basis = Basis.looking_at(facing, up)
+	_roll_over(delta, up)
 
 	var ground_speed := (velocity - up * velocity.dot(up)).length()
 	girl.speed = ground_speed
@@ -772,6 +839,8 @@ func _physics_process(delta: float) -> void:
 				velocity = Vector3.ZERO
 				rig.snap_to(self)
 
+	if not indoors and soar.begins():
+		return
 	rig.follow(delta)
 	# When a wall pushes the camera right up to her, hide her so the view is not full of hair.
 	girl.visible = rig.reach() > 0.8
@@ -785,6 +854,8 @@ func _takes_aim() -> bool:
 
 ## The hook has taken hold, and she flies after it.
 func begin_pull() -> void:
+	_rolling = 0.0
+	girl.position = Vector3.ZERO
 	if fishing.is_active():
 		fishing.stop()
 	swimming = false

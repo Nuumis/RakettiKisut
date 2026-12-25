@@ -21,10 +21,12 @@ const ITEMS := {
 	"ice_crystal": {"name": "Jääkristalli", "desc": "Se ei sula edes taskussa.", "sell": 8, "stack": true, "photo": [20, -10, "res://scripts/far/far_finds.gd:ice_crystal"]},
 	"gold_cube": {"name": "Kultakuutio", "desc": "Kaikki sivut ovat yhtä hienoja.", "sell": 8, "stack": true, "photo": [32, -24, "res://scripts/far/far_finds.gd:gold_cube"]},
 	"wool_mouse": {"name": "Villahiiri", "desc": "Joku kissa on etsinyt tätä kauan.", "sell": 6, "stack": true, "photo": [60, -14, "res://scripts/far/far_finds.gd:wool_mouse"]},
+	"frog_stone": {"name": "Sammakkokivi", "desc": "Istuu taskussa ihan hiljaa.", "sell": 7, "stack": true, "photo": [20, -12, "res://scripts/far/far_finds.gd:frog_stone"]},
+	"amber": {"name": "Meripihka", "desc": "Sen sisällä nukkuu pieni lehti.", "sell": 8, "stack": true, "photo": [18, -10, "res://scripts/far/far_finds.gd:amber"]},
 }
 
-## The number of the planet (2: the mushroom planet ... 11: the climbing planet): its find.
-const PLANETS := {2: "glow_shroom", 3: "ring_stone", 4: "pearl", 5: "flower_stone", 6: "mars_rock", 7: "monkey_idol", 8: "old_key", 9: "ice_crystal", 10: "gold_cube", 11: "wool_mouse"}
+## The number of the planet (2: the mushroom planet ... 13: the forest planet): its find.
+const PLANETS := {2: "glow_shroom", 3: "ring_stone", 4: "pearl", 5: "flower_stone", 6: "mars_rock", 7: "monkey_idol", 8: "old_key", 9: "ice_crystal", 10: "gold_cube", 11: "wool_mouse", 12: "frog_stone", 13: "amber"}
 
 ## The wood and the metal of the little chest on each planet (the paints of treasure/tools.gd, chest()).
 const CHESTS := {
@@ -38,6 +40,8 @@ const CHESTS := {
 	9: {"wood": [Color("7fa9cf"), Color("4f749f")], "wood2": [Color("7199bf"), Color("466990")], "iron": [Color("f7fbff"), Color("bccfe2")]},
 	10: {"wood": [Color("f2c94c"), Color("c99a2e")], "wood2": [Color("e3b83c"), Color("b58926")], "iron": [Color("da2c38"), Color("a31f33")]},
 	11: {"wood": [Color("a98bd0"), Color("7559a0")], "wood2": [Color("9a7cc2"), Color("694e92")], "iron": [Color("f4f0bb"), Color("d9c88f")]},
+	12: {"wood": [Color("6fb7b0"), Color("468887")], "wood2": [Color("63a7a1"), Color("3d7a7a")], "iron": [Color("fff3c4"), Color("d9c48a")]},
+	13: {"wood": [Color("c9733c"), Color("935029")], "wood2": [Color("b96735"), Color("834624")], "iron": [Color("f2c94c"), Color("c99a2e")]},
 }
 
 
@@ -61,6 +65,8 @@ static func model(id: String) -> Node3D:
 		"old_key": return old_key()
 		"ice_crystal": return ice_crystal()
 		"gold_cube": return gold_cube()
+		"frog_stone": return frog_stone()
+		"amber": return amber()
 	return wool_mouse()
 
 
@@ -170,6 +176,28 @@ static func wool_mouse() -> Node3D:
 		Build.sphere(node, 0.030, Mat.pair(Pal.PINK), Vector3(0.036 * side, 0.108, -0.045), Vector3(1.0, 1.0, 0.35), 10)
 		Build.sphere(node, 0.008, Mat.pair(Pal.DARK), Vector3(0.020 * side, 0.072, -0.104), Vector3.ONE, 6)
 	Build.rope(node, [Vector3(0.0, 0.05, 0.09), Vector3(0.03, 0.035, 0.14), Vector3(-0.02, 0.045, 0.18), Vector3(0.02, 0.08, 0.21)], [0.010, 0.009, 0.008, 0.005], Mat.pair(Pal.ROSE), 6, 4)
+	return node
+
+
+## A smooth stone that looks like a frog.
+static func frog_stone() -> Node3D:
+	var node := Node3D.new()
+	var green := Mat.pair([Color("86c08a"), Color("568a66")])
+	Build.sphere(node, 0.085, green, Vector3(0.0, 0.060, 0.0), Vector3(1.1, 0.72, 1.0), 14)
+	Build.rope(node, [Vector3(-0.042, 0.062, -0.076), Vector3(0.0, 0.050, -0.088), Vector3(0.042, 0.062, -0.076)], [0.004, 0.005, 0.004], Mat.pair(Pal.DARK), 6, 4)
+	for side: float in [-1.0, 1.0]:
+		Build.sphere(node, 0.028, green, Vector3(0.042 * side, 0.118, -0.034), Vector3.ONE, 10)
+		Build.sphere(node, 0.014, Mat.pair(Pal.DARK), Vector3(0.044 * side, 0.122, -0.054), Vector3(1.0, 1.0, 0.7), 8)
+		Build.sphere(node, 0.026, green, Vector3(0.074 * side, 0.020, -0.040), Vector3(1.1, 0.6, 1.3), 8)
+	return node
+
+
+## A drop of amber with a little leaf in it.
+static func amber() -> Node3D:
+	var node := Node3D.new()
+	Build.lathe(node, [Vector3(0.0, 0.190, 0.0), Vector3(0.030, 0.165, 0.0), Vector3(0.062, 0.115, 0.0), Vector3(0.074, 0.070, 0.0), Vector3(0.060, 0.025, 0.0), Vector3(0.030, 0.004, 0.0), Vector3(0.0, 0.0, 0.0)], Mat.pair([Color("ffb63f"), Color("d07c24")]))
+	Build.sphere(node, 0.030, Mat.glow(Color("a85a1f")), Vector3(0.004, 0.078, -0.062), Vector3(0.62, 1.2, 0.35), 8)
+	Build.sphere(node, 0.012, Mat.glow(Color("fff1b8")), Vector3(-0.030, 0.118, -0.050), Vector3(0.7, 1.8, 0.6), 6)
 	return node
 
 

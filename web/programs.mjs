@@ -35,7 +35,9 @@ const PLACES = [
   ['--at=-45,-2.2 --look=-52,-4', 5], // (the captain's ship)
   ['--at=nighttown', 6],
   ['--at=nightstation', 5],
-  ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [`--planet=${n}`, 5]),
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(n => [`--planet=${n}`, 5]),
+  ['--planet=12 --stage=naapurit:meteors', 6],
+  ['--planet=12 --stage=naapurit:fly,4', 6], // (in space with the jetpack)
   ['--planet=2 --near --stage=piilo:s2.1/3.3,0.4,-1.9/-3,0,1', 6], // (the shop Piilo, a garment in her hand)
 ]
 

@@ -54,7 +54,7 @@ class Signs extends Control:
 	func _process(delta: float) -> void:
 		_time += delta
 		_shown.clear()
-		if not Game.ui_open and not space.rocket.in_flight():
+		if not Game.ui_open and not space.in_flight():
 			_gather()
 		size = get_tree().root.get_visible_rect().size
 		queue_redraw()
