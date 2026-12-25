@@ -10,6 +10,8 @@ extends Node3D
 ##     hunt.dig()                         she digs where she stands (△ with the spade)
 ##
 ## Anybody may ask from anywhere, on any planet: get_tree().call_group("treasure_hunt", "give_map").
+##
+## On the other planets there are no maps, but she digs there too: far/far_digs.gd is this same script with other places.
 
 const Places := preload("res://scripts/treasure/places.gd")
 const Maps := preload("res://scripts/treasure/maps.gd")
@@ -296,6 +298,11 @@ func _twitch(girl: Node3D) -> void:
 
 # ------------------------------------------------------------ digging
 
+## Does the captain's flag need a lantern there?
+func is_dark(dir: Vector3) -> bool:
+	return places.is_night(dir)
+
+
 ## Is it ground one can dig in, open and soft?
 func soft_ground(dir: Vector3) -> bool:
 	var planet: Node3D = world.planet
@@ -308,9 +315,7 @@ func dig() -> void:
 	if digging != null or player == null or player.riding or player.swimming or player.indoors or not player.girl.on_floor:
 		return
 	if world.space.here != world:
-		# On the other planets the ground is too hard for a spade of tin.
-		Sfx.play("nope", -10.0)
-		return
+		return  # (there she digs with far/far_digs.gd)
 	var is_near := nearest()
 	if is_near[0] is Scrap and is_near[1] < DIGS:
 		is_near[0].interact(player)
@@ -324,16 +329,21 @@ func dig() -> void:
 	if not soft_ground(spot):
 		Noises.play("tok", -9.0, 1.7)
 		return
-	var chances := PackedFloat32Array()
-	for what: String in WRONG:
-		chances.append(0.0 if what == _last_wrong else float(WRONG[what]))
-	_last_wrong = WRONG.keys()[rng.rand_weighted(chances)]
-	_dig_there(spot, _last_wrong)
+	_dig_there(spot, _something_funny())
 	if _last_wrong == "mole" and is_near[0] != null:
 		digging.point_at = is_near[0].dir
 	elif _last_wrong == "mole" and digs() > 0 and Maps.all().is_empty():
 		_one_more()  # (it has found one down there and has no use for it)
 	add_child(digging)
+
+
+## What lies where there is no treasure: never the same twice in a row.
+func _something_funny() -> String:
+	var chances := PackedFloat32Array()
+	for what: String in WRONG:
+		chances.append(0.0 if what == _last_wrong else float(WRONG[what]))
+	_last_wrong = WRONG.keys()[rng.rand_weighted(chances)]
+	return _last_wrong
 
 
 func _dig_there(spot: Vector3, find: String) -> void:
@@ -443,10 +453,11 @@ class Spot extends Node3D:
 		sign_model.global_transform = Transform3D(Basis(east, beside, south).orthonormalized(), world.global_position + planet.ground_point(beside))
 		# The captain's flag behind it.
 		var behind: Vector3 = planet.offset_dir(dir, east, south, Vector2(float(hunt.BESIDE) + 0.42, -0.30))
-		_pole = Tools.pole(hunt.places.is_night(dir))
+		_pole = Tools.pole(hunt.is_dark(dir))
 		add_child(_pole)
 		_pole.global_transform = Transform3D(Basis(east, behind, south).orthonormalized().rotated(behind, 0.35), world.global_position + planet.ground_point(behind))
-		world.horizon.watch(self, dir, 1.0, 1.8)
+		if world.get("horizon") != null:
+			world.horizon.watch(self, dir, 1.0, 1.8)
 
 	## The wind turns the flag so that she sees it from its broad side.
 	func _process(delta: float) -> void:
@@ -454,7 +465,7 @@ class Spot extends Node3D:
 			# Whoever hid it trod the grass down round the sign, so that she sees it between tall flowers too.
 			_trodden = true
 			var sign_at: Vector3 = get_child(0).global_position - hunt.world.global_position
-			Dig.Garden.of(hunt.world).mow(sign_at, 0.7)
+			Dig.Garden.mow_on(hunt.world, sign_at, 0.7)
 		var camera := get_viewport().get_camera_3d()
 		if _pole == null or camera == null or not is_visible_in_tree():
 			return

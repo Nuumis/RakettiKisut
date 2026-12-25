@@ -36,6 +36,7 @@ const PLACES = [
   ['--at=nighttown', 6],
   ['--at=nightstation', 5],
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [`--planet=${n}`, 5]),
+  ['--planet=2 --near --stage=piilo:s2.1/3.3,0.4,-1.9/-3,0,1', 6], // (the shop Piilo, a garment in her hand)
 ]
 
 const folder = path.resolve(process.argv[2] || 'build/web')

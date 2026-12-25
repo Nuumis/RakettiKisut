@@ -403,12 +403,13 @@ func _refresh() -> void:
 	if hud == null:
 		return
 	var here = world.space.here
-	if here != world:
-		# On another planet: what there is to do there.
-		var tasks: Array = here.quest.tasks() if here.quest != null else []
-		if not tasks.is_empty():
-			hud.set_tasks(tasks[0], tasks[1])
-			return
+	# On another planet: what there is to do there. (Here too, while she brings somebody a box.)
+	var tasks: Array = here.side_quest.tasks() if here.side_quest != null else []
+	if here != world and tasks.is_empty() and here.quest != null:
+		tasks = here.quest.tasks()
+	if not tasks.is_empty():
+		hud.set_tasks(tasks[0], tasks[1])
+		return
 	match s:
 		STEP.START:
 			hud.set_tasks("Tehtävä", [["Katso vanhaa rakettia", false]])

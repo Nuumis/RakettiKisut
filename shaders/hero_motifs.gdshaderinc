@@ -184,6 +184,12 @@ vec2 draw_motif(int which, vec2 p) {
 		float top = max(0.62 - q.x * 1.9, max(0.40 - abs(q.x - 0.80) * 1.7, -0.14)) - p.y;
 		d = min(d, top * 0.55);
 		return vec2(max(d, max(0.13 - length(p - vec2(0.0, 0.70)), 0.12 - length(q - vec2(0.80, 0.48)))), max(m_ball(p, vec2(0.0, -0.22), vec2(0.13, 0.15)), m_ball(q, vec2(0.42, -0.24), vec2(0.09, 0.11))));
+	} else if (which == 29) { // the mouse of Piilo: round ears, rosy cheeks, its eyes and nose are the cloth
+		vec2 q = vec2(abs(p.x), p.y);
+		float d = max(m_ball(p, vec2(0.0, -0.22), vec2(0.70, 0.58)), 0.38 - length(q - vec2(0.56, 0.44)));
+		float holes = max(max(0.085 - length(q - vec2(0.24, -0.10)), m_ball(p, vec2(0.0, -0.24), vec2(0.10, 0.07))), m_ball(p, vec2(0.0, -0.40), vec2(0.13, 0.035)));
+		d = min(d, -holes);
+		return vec2(d, max(0.21 - length(q - vec2(0.58, 0.47)), m_ball(q, vec2(0.45, -0.32), vec2(0.15, 0.11))));
 	}
 	return vec2(-1.0);
 }

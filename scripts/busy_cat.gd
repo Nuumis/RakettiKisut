@@ -227,7 +227,7 @@ static func place(where, dir: Vector3, toward: Vector3, how := {}) -> Node3D:
 	elif how.get("parent") != null:
 		var parent: Node3D = how["parent"]
 		parent.add_child(one)
-		one.global_transform = Transform3D(where.planet.upright_basis(dir, toward), where.planet.ground_point(dir))
+		one.global_transform = where.global_transform * Transform3D(where.planet.upright_basis(dir, toward), where.planet.ground_point(dir))
 	else:
 		where.stand(one, dir, toward)
 	return one
@@ -283,7 +283,8 @@ func _ready() -> void:
 			add_to_group("keep_clear")
 			set_meta("radius", 1.0)
 			world.note_thing(dir, float(ROOM.get(Works.ALSO.get(first, first), 0.5)))
-		world.horizon.watch(self, dir, 0.6, 1.5, true)
+		if world.get("horizon") != null:  # (on the other planets the place that made it lets it rest: far/far_places.gd)
+			world.horizon.watch(self, dir, 0.6, 1.5, true)
 
 
 ## True if it can do that where it is: nobody sweeps on a bench.

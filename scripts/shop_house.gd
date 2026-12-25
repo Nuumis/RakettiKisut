@@ -25,6 +25,7 @@ const HOUSES := {
 	"clothes": "res://scripts/shop_clothes.gd",
 	"fishing": "res://scripts/shop_fishing.gd",
 	"furniture": "res://scripts/shop_furniture.gd",
+	"piilo": "res://scripts/shop_piilo.gd",
 }
 
 var kind := "goods"

@@ -19,6 +19,7 @@ const Block := preload("res://scripts/ui_button.gd")
 const Portrait := preload("res://scripts/portrait.gd")
 const Sets := preload("res://scripts/clothes_sets.gd")  # (area vaatteet)
 const Fisher := preload("res://scripts/fisher.gd")
+const SecondHand := preload("res://scripts/second_hand.gd")
 
 const WIDE := 1040.0
 const HIGH := 606.0
@@ -262,6 +263,8 @@ func refill(index: int) -> void:
 		_purse_box.position = Vector2(_frame.size.x - _purse_box.size.x - 4.0, 12.0)
 	if shop.get("clothes", false):
 		_fill_racks(shop.get("owned_only", false))
+	elif shop.get("second_hand", false):
+		_fill_second_hand()
 	else:
 		_fill_boards(shop)
 	_choose(index)
@@ -370,6 +373,55 @@ func _fill_boards(shop: Dictionary) -> void:
 		tiles.append(tile)
 	_shelves[1].fill(basket)
 	_empty.text = "Sinulla ei ole nyt myytävää. Kalat ja sienet kelpaavat!" if basket.is_empty() else ""
+
+
+## (Piilo) Above what others have grown out of, and first of all what she has sold herself; below her own clothes, which she
+## may sell. What she buys or sells leaves its place empty for as long as the window is open.
+func _fill_second_hand() -> void:
+	tiles.clear()
+	var kind: String = Game.look()["kind"]
+	var book := SecondHand.book(Game.extra, Time.get_date_string_from_system(), kind, Game.has)
+	if hud._rack.is_empty():
+		hud._rack = (book["hers"] + book["racks"]).filter(func(id: String) -> bool: return not Game.has(id) and Items.ITEMS[id].get("for", kind) == kind)
+	for id: String in book["hers"]:
+		if not id in hud._rack:
+			hud._rack.append(id)
+	var above: Array[Tile] = []
+	for id: String in hud._rack:
+		var tile := Tile.new(id, _shelves[0].cell)
+		if Game.has(id):
+			tile.gone = true
+		else:
+			_name_it(tile, id)
+			tile.about = "Punalappu: puoleen hintaan!" if id == book["red"] and not id in book["hers"] else tile.about
+			tile.hung = "hanger" if Items.ITEMS[id]["wear"] in ["jacket", "dress", "shirt"] else "hook"
+			tile.price = SecondHand.cost(id, book)
+			tile.dear = tile.price > Game.coins
+			tile.does = "Osta"
+			tile.pressed.connect(hud._buy_used.bind(id, tiles.size()))
+		above.append(tile)
+		tiles.append(tile)
+	_shelves[0].fill(above)
+	for id: String in SecondHand.to_sell(kind, Game.has):
+		if not id in hud._basket:
+			hud._basket.append(id)
+	var below: Array[Tile] = []
+	for id: String in hud._basket:
+		var tile := Tile.new(id, _shelves[1].cell)
+		tile.picture = 92.0
+		if Game.has(id):
+			_name_it(tile, id)
+			tile.mark = "on" if Game.is_wearing(id) else ""
+			tile.price = SecondHand.price(id)
+			tile.paid = true
+			tile.does = "Myy"
+			tile.pressed.connect(hud._sell_used.bind(id, tiles.size()))
+		else:
+			tile.gone = true
+		below.append(tile)
+		tiles.append(tile)
+	_shelves[1].fill(below)
+	_empty.text = "Sinulla ei ole nyt vaatteita myytäväksi." if below.is_empty() else ""
 
 
 func _fill_racks(owned_only: bool) -> void:

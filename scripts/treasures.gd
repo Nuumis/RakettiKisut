@@ -15,6 +15,7 @@ const Clay := preload("res://scripts/clay.gd")
 const Mat := preload("res://scripts/mat.gd")
 const Build := preload("res://scripts/build.gd")
 const GLASS := preload("res://shaders/treasure_glass.gdshader")
+const FarFinds := preload("res://scripts/far/far_finds.gd")
 
 const FAMILIES := {
 	"king": {"name": "Kissakuninkaan aarteet", "colors": [Color("da2c38"), Color("a31f33")]},
@@ -138,6 +139,8 @@ static func next(rng: RandomNumberGenerator) -> String:
 
 ## One of them to look at: it stands on y = 0 and faces -Z.
 static func model(id: String) -> Node3D:
+	if FarFinds.has(id):  # (what the other planets have in the ground)
+		return FarFinds.model(id)
 	var node := Node3D.new()
 	if id == "great":
 		Clay.still(node, "find_crown", {}, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 1.5)

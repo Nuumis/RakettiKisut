@@ -101,6 +101,8 @@ var shops := {}
 ## The story of this planet (planet_quest.gd), its wild animals and its hidden
 ## things, if it has them.
 var quest: Node3D
+## A smaller job somewhere on the planet, beside its story (Piilo on the mushroom planet).
+var side_quest: Node3D
 var wildlife: Node3D
 var secrets: Node3D
 
@@ -213,6 +215,8 @@ func add_cat(cat_name: String, dir: Vector3, coat: Dictionary, lines: Array) -> 
 func left() -> void:
 	if quest != null and quest.has_method("left"):
 		quest.left()
+	if side_quest != null and side_quest.has_method("left"):
+		side_quest.left()
 
 
 func add_part(part: Node3D, part_name: String) -> Node3D:

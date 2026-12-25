@@ -123,7 +123,7 @@ func _ready() -> void:
 	var planet: Node3D = world.planet
 	var toward: Vector3 = player.global_position - world.global_position
 	var basis_there: Basis = planet.upright_basis(up, toward)  # (its -Z is toward her)
-	global_transform = Transform3D(basis_there.rotated(up, PI), world.global_position + planet.ground_point(up))
+	global_transform = Transform3D(basis_there.rotated(basis_there.y.normalized(), PI), world.global_position + planet.ground_point(up))  # (up is not away from the middle on the cube)
 	_heap_at = _on_ground(Vector3(-0.60, 0.0, -0.24))
 	_seat = Node3D.new()
 	add_child(_seat)
@@ -135,8 +135,8 @@ func _ready() -> void:
 	_pose_mine = _pose
 	girl.pose_as(_pose_mine, 0.18)
 
-	Garden.of(world).mow(planet.ground_point(up), 0.75)
-	Garden.of(world).mow(planet.ground_point((global_transform * Vector3(-0.60, 0.0, -0.24) - world.global_position).normalized()), 0.35)
+	Garden.mow_on(world, planet.ground_point(up), 0.75)
+	Garden.mow_on(world, planet.ground_point((global_transform * Vector3(-0.60, 0.0, -0.24) - world.global_position).normalized()), 0.35)
 	_spade = Tools.spade()
 	add_child(_spade)
 	var leaf := PlaneMesh.new()

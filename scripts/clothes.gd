@@ -111,6 +111,17 @@ const CLOTHES := {
 		"stack": false, "wear": "head", "style": "antlers", "color": "PINK", "trim": "CREAM", "gift": true,
 	},
 
+	# From Santtu and Jenni, for hanging the clothes of Piilo (piilo_quest.gd).
+	"hat_piilo": {
+		"name": "Piilon korvat", "desc": "Lahja Santtulta ja Jenniltä.",
+		"stack": false, "wear": "head", "style": "mouse_ears", "color": "NAVY", "trim": "ROSE", "gift": true, "photo": [20, -8],
+	},
+	# ... and for all the boxes she has packed and carried for them.
+	"sweater_piilo": {
+		"name": "Piilon paita", "desc": "Lahja Santtulta ja Jenniltä.",
+		"stack": false, "wear": "shirt", "style": "sweater", "color": "NAVY", "trim": "ROSE", "pattern": "picture", "motif": "mouse", "print": "WHITE", "print2": "ROSE", "size": 0.115, "gift": true, "photo": [22, -12],
+	},
+
 	# From the kiosk on Mars.
 	"feelers": {
 		"name": "Marsin tuntosarvet", "desc": "Näytät ihan Marsin kissalta!", "bought": "Ostit tuntosarvet! Miau-piip!", "price": 12,

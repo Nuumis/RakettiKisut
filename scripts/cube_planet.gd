@@ -96,6 +96,9 @@ func _ready() -> void:
 	build_mode = BuildMode.new()
 	build_mode.quest = quest
 	add_part(build_mode, "BuildMode")
+	await preload("res://scripts/far/far_places.gd").build(self, preload("res://scripts/far/cube_places.gd").new())
+	add_part(preload("res://scripts/far/far_digs.gd").new(), "Digs")  # (there are things in the ground here too)
+	await rest()
 	built = true
 
 

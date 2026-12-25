@@ -1885,7 +1885,7 @@ func _selftest_meteor(world: Node, meteor: Node) -> void:
 	Input.action_release("move_forward")
 	await _ticks(10)
 	_check(meteor.reach_distance(player.global_position) < player.REACH, "she can walk up to the stone where it fell")
-	_check(Game._prompt == "[E]  Poimi taikakivi", "and is offered to pick it up")
+	_check(Game._prompt == "[E]  Poimi taikakivi", "and is offered to pick it up (%s)" % Game._prompt)
 	# The crater survives saving and loading.
 	var lay: Vector3 = meteor._lies_at
 	meteor.restore_crater()

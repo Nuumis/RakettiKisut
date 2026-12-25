@@ -121,7 +121,10 @@ and helping them gives her something new:
 
 - **Sieniplaneetta**, the mushroom planet: an everlasting sunset on one side and deep blue night
   on the other, huge glowing mushrooms, low ones to bounce on, and its own ponds. Helmi the snail
-  needs the berries that grow on top of the hugest mushrooms, so she buys a **jetpack**.
+  needs the berries that grow on top of the hugest mushrooms, so she buys a **jetpack**. Here is also **Piilo**, a
+  second-hand shop for children's clothes, made after a real one: she sells what she no longer wears and buys what others
+  have worn. Santtu and Jenni, who keep it, need a helper: bags and boxes arrive, every garment has its place by size and by
+  colour, and orders are packed in a box and taken to those who wait for them, the last one all the way to the home planet.
 - **Rengasplaneetta**, the red planet: its ring is a sledding hill that never ends, with stars to
   collect, snow cats to crash into, and ramps that throw her through shining hoops. Winning Lumi's
   timed race gives a **snow cannon**, and with it she cools the overheated machine of the penguins'
@@ -164,7 +167,9 @@ and helping them gives her something new:
   have a bell to ring, each with a different way up, and the tallest tree needs the hook. At the top she gets the
   **clothes of a ninja**, and after that the bells can be rung against the clock. The jetpack does not work here.
 
-On every planet there are wild animals to pet and five small hidden things to find.
+On every planet there are wild animals to pet and five small hidden things to find. On all of them one can dig: four
+places a day have something in the ground, and each planet has a find of its own. And there are small places to stop at:
+singing mushrooms, snowmen to build, a shell to listen to, lanterns to send into the sky, a toy rocket to launch.
 
 Her house stands on every planet, and it is the same home behind every door.
 
@@ -203,7 +208,8 @@ moved so that the next one is. `scripts/world.gd` is what all planets share, `sc
 home planet with its parts in folders of their own (`village/`, `park/`, `lake/`, `farm/`, `woods/`, `night/`, `home/`, `games/`,
 `treasure/`, `picnic/`), and `mushroom_planet.gd`, `ring_planet.gd`, `water_planet.gd`, `sakura_planet.gd`, `mars_planet.gd`, `maze_planet.gd`, `winter_planet.gd` and
 `jungle_planet.gd` the others. The stories of those planets are `mushroom_quest.gd`, `race_quest.gd`, `bubble_quest.gd`,
-`fawn_quest.gd`, `mars_quest.gd`, `jungle_quest.gd`, `maze_quest.gd` and `winter_quest.gd`. The plan of the maze is `maze.gd` and its hedges `hedges.gd`; the strings of lights are `fairy_lights.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
+`fawn_quest.gd`, `mars_quest.gd`, `jungle_quest.gd`, `maze_quest.gd` and `winter_quest.gd`; what they have besides is in `far/`. The shop Piilo is
+`shop_piilo.gd`, and the work there `piilo_job.gd` with `piilo_quest.gd` and `piilo_post.gd`. The plan of the maze is `maze.gd` and its hedges `hedges.gd`; the strings of lights are `fairy_lights.gd`. The dirt bike track is `bike_track.gd` (its shape and what is on it),
 `dirt_bike.gd` (her bike) and `monkey_riders.gd` (the monkeys and the race); animals are in `wildlife.gd` and hidden things in `secrets.gd`. `scripts/items.gd` lists
 everything that can be bought, eaten and worn. The rocket is
 `rocket_model.gd`, with its trail of stars in `magic_dust.gd`; the models of the guns are `guns.gd`, taking aim is `aiming.gd`, and

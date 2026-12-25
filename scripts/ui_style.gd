@@ -62,6 +62,13 @@ static func font_names() -> Font:
 	return NAME
 
 
+## How big the whole screen is, in the units everything on it is drawn in. Things of the world live
+## under the 3D picture, which has a size of its own: what they put on the screen must ask here and
+## never get_viewport_rect(), which would tell the size of that picture.
+static func screen(node: Node) -> Vector2:
+	return node.get_tree().root.get_visible_rect().size
+
+
 ## A label with the right letters: one of the sizes above, and `heading` for a name.
 static func words(text: String, big := BODY, heading := false) -> Label:
 	var label := Label.new()

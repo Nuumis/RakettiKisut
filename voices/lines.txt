@@ -56,6 +56,9 @@ Unikki asuu yökylässä.
 Mene junalla planeetan toiselle puolelle!
 Mrrau! Kivaa päivää!
 Metsissä kasvaa kantarelleja. Nam!
+Mrrau! Paketti Piilosta! Kiitos!
+Nämä vaatteet ovat pennuille liian pieniä.
+Veisitkö ne Piiloon?
 
 [Unikki]
 Haukotus... En saa nukuttua. => Haaaah... En saa nukuttua.
@@ -224,6 +227,8 @@ Sinulla on 5 hohtomarjaa. Tarvitsen 6. => Sinulla on viisi hohtomarjaa. Tarvitse
 Hyppää ja pidä hyppynappi pohjassa, niin lennät!
 Mmm, piirakka tuoksuu hyvältä!
 Kiitos, että autoit minua!
+Paketti Piilosta! Kiitos!
+Nyt nukkeni ei palele.
 
 [Lumi]
 Miau! Tämä on loputon kelkkamäki!
@@ -580,6 +585,7 @@ Mene ensin ulos talosta!
 Peli tallennettu!
 Kolikot eivät riitä. Myy kaloja kioskille!
 Kolikot eivät riitä. Mene ensin kalaan!
+Kolikot eivät riitä. Myy vaikka vanhoja vaatteita!
 Sait yhden kolikon!
 Osuma! Kaverisi osui sinuun.
 Kaverisi on täällä samalla planeetalla!
@@ -1277,3 +1283,135 @@ Terve, kalakaveri! Mitä vapaan laitetaan?
 [Villa]
 Tästä tulee pitkä huivi.
 Yksi silmukka ja toinen silmukka.
+
+[Santtu]
+Tervetuloa Piiloon! Minä olen Santtu, ja tuolla on Jenni.
+Kaksi isoa kassia vaatteita jäi matkalle.
+Toisitko ne tänne?
+Kiitos! Nyt ripustetaan vaatteet.
+Katso lapusta, onko se hiiri, pupu vai karhu.
+Ripusta se samanväristen vaatteiden viereen.
+Kassit ovat laskeutumispaikan lähellä.
+Kiitos avusta!
+Tuli uusi kassi vaatteita! Autatko ripustamaan?
+Kiva kun kävit!
+Joskus lempipaita löytyy ihan piilosta.
+Kolme laatikkoa tuli raketilla!
+Ne ovat laskeutumispaikalla. Haetko ne tänne?
+Laatikot ovat laskeutumispaikalla.
+Hienoa! Katsotaan, mitä laatikoissa on.
+Nöpön kassi! Kiitos!
+Ripustetaan nämäkin.
+Kaikki on paikoillaan! Olet Piilon paras apulainen.
+Saat Piilon oman paidan.
+
+[Jenni]
+Voi miten hienosti ripustit!
+Saat Piilon korvat. Nyt olet meidän porukkaa!
+Helmi tilasi vaatteita nukelleen.
+Do-Re-Mi tilasi tanssivaatteita. => Doremi tilasi tanssivaatteita.
+Nöpö tilasi vaatteita pennuille.
+Hae vaatteet tangoilta ja laita ne laatikkoon.
+Vie laatikko Helmille.
+Vie laatikko Do-Re-Mille laulavien sienten luo. => Vie laatikko Doremille laulavien sienten luo.
+Lennä kotiplaneetalle ja vie laatikko Nöpölle.
+
+[Piilo]
+Tervetuloa Piiloon! Täällä vaatteet löytävät uuden kodin.
+
+[Pahvi]
+Laatikko on juuri sopiva. En vain mahdu siihen.
+Tämä on minun laatikkoni. Tuokin on minun.
+
+[Osoitin]
+Punaista pistettä ei saa kiinni. Tai ehkä sinä saat.
+Minä vain katson. Olen jo aikuinen.
+
+[Sointu]
+Hypi laatikolta toiselle, niin syntyy laulu!
+Punainen on matala, pinkki on korkea.
+
+[Torni]
+Hiljaa... mietin.
+Hevonen liikkuu näin. Tai näin. Hmm.
+
+[Lähetti]
+Olen melkein voittanut. Eilisestä asti.
+Shakki on kuin nukkumista, mutta istuen.
+
+[Pompula]
+Soita sinä, minä tanssin!
+Iso rumpu tuntuu masussa.
+
+[Mango]
+Banaanit ovat tänään erityisen keltaisia.
+Apinat syövät puolet. Minä syön toisen puolen.
+
+[Komeetta]
+Näin juuri sinun kotisi! Siellä oli ikkuna auki.
+Laskin tähdet. Niitä on monta.
+
+[Vipu]
+Se lentää kuuhun asti! Melkein.
+Laukaise uudestaan! Laukaise uudestaan!
+
+[Piirakka]
+Istu alas! Kakkua on vielä.
+Eksyin eilen sokkeloon. Löysin sieltä keinun.
+
+[Kirjanen]
+Täällä on ihanan hiljaista. Kukaan ei löydä minua. Paitsi sinä!
+Tämä kirja kertoo ulospääsystä. En ole vielä lukenut loppua.
+
+[Liitu]
+Piirsin auringon, jotta täällä on lämmin.
+Tuo on raketti. Se on sinun!
+
+[Do-Re-Mi]
+Astu lakin päälle. Se laulaa!
+Hypi, niin minä tanssin!
+Tanssivaatteet! Kiitos!
+
+[Pensseli]
+Maalaan järveä. Se ei pysy paikallaan.
+Sinusta tulisi hieno taulu.
+
+[Satu]
+Olipa kerran sieni, joka osasi lentää...
+Istu tukille, niin luen lisää.
+
+[Pallero]
+Tehdään lumiukko! Pyöritä sinä.
+Lumiukot tykkäävät hatuista.
+
+[Makkonen]
+Makkara on valmis, kun se on musta. Vai oliko se ruskea?
+Tule lämmittelemään!
+
+[Kirsi]
+Tee maistuu keväältä.
+Istu tyynylle. Tuuli soittaa meille.
+
+[Lyyti]
+Päästä lyhty lentoon ja toivo jotakin.
+Ne lentävät tähtien luo.
+
+[Löhö]
+Olen lomalla. Olen aina lomalla.
+Aurinko on paras silittäjä.
+
+[Merri]
+Tämä laulu kertoo merestä. Ja kalasta.
+Saa tanssia!
+
+[Glögi]
+Kaakaota vai kaakaota? Suosittelen kaakaota.
+Lämmitä tassujasi nuotiolla.
+
+[Pakkanen]
+Lumi narskuu niin mukavasti.
+Makkara putosi taas. No, nam.
+
+[Tuikku]
+Rakensin lumilyhtyjä. Sytytätkö ne?
+Nyt pimeä ei tunnu yhtään pimeältä.

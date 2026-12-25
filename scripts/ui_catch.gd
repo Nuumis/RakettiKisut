@@ -341,7 +341,7 @@ class Card extends Control:
 
 	## It swings in from the right, goes a little too far and settles.
 	func _place() -> void:
-		var screen := get_viewport_rect().size
+		var screen := Style.screen(self)
 		var t := clampf(time / 0.46, 0.0, 1.0)
 		var in_ := 1.0 - pow(2.0, -9.0 * t) * cos(t * 7.5) if t < 1.0 else 1.0
 		var out := _gone * _gone if leaving else 0.0
@@ -566,7 +566,7 @@ class Short extends Control:
 		_place()
 
 	func _place() -> void:
-		var screen := get_viewport_rect().size
+		var screen := Style.screen(self)
 		var t := clampf(time / 0.3, 0.0, 1.0)
 		var in_ := 1.0 - pow(2.0, -8.0 * t) * cos(t * 7.5) if t < 1.0 else 1.0
 		if gone < 0.0:
@@ -697,7 +697,7 @@ class Word extends Control:
 		text = what
 		_time = 0.0
 		_wide = Style.font_names().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
-		var screen := get_viewport_rect().size
+		var screen := Style.screen(self)
 		_at = Vector2(clampf(at.x, _wide * 0.5 + 70.0, screen.x - _wide * 0.5 - 60.0), clampf(at.y, 90.0, screen.y - 220.0))
 		visible = true
 		queue_redraw()

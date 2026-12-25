@@ -18,6 +18,7 @@ const PITCH := {
 	"Palikka": 1.2, "Mestari Tassu": 0.97, "Kipa": 1.1, "Raapa": 1.05,
 	"Kissa": 1.16, "Marskissa": 1.26, "Pikku-Piip": 1.4, "Pikku-Uu": 1.4, "Apina": 1.2,
 	"Kapteeni Kajuutta": 0.95, "Majakka": 0.95, "Naava": 0.96, "Kattila": 1.05, "Tuomari Tassula": 1.05, "Humppa": 1.05, "Sivellin": 1.1, "Luuta": 1.08, "Pitsi": 1.05, "Kumu": 0.97, "Shakki": 1.08, "Matti": 1.1, "Vanttu": 1.06, "Pisara": 1.1, "Kuppi": 1.06, "Taimi": 1.06, "Vaahto": 1.06, "Surina": 1.06, "Omppu": 1.08, "Ruusunen": 1.04, "Tähti": 1.05, "Kampela": 0.95, "Villa-mummi": 0.94, "Hilla": 0.95, "Kaura": 0.93, "Jauho": 1.04, "Kuiske": 1.1, "Kirjastokissa": 0.95, "Huhu": 0.92, "Keila": 0.95, "Harppu": 1.05, "Vekkuli": 1.35, "Hippu": 1.35, "Mummo Ruusu": 0.98, "Pauke": 0.98, "Töttö": 1.12, "Kilinä": 1.1, "Nuppu": 1.15, "Vaapukka": 1.1, "Leija": 1.04, "Huonekalukauppa": 1.04,
+	"Santtu": 1.04, "Jenni": 1.04, "Piilo": 1.04, "Do-Re-Mi": 1.12, "Pensseli": 1.06, "Satu": 1.0, "Pallero": 1.16, "Makkonen": 0.98, "Löhö": 1.0, "Merri": 0.98, "Kirsi": 1.06, "Lyyti": 1.08, "Komeetta": 1.1, "Vipu": 1.18, "Pompula": 1.12, "Mango": 1.08, "Piirakka": 1.08, "Kirjanen": 1.04, "Liitu": 1.18, "Glögi": 1.02, "Pakkanen": 0.95, "Tuikku": 1.14, "Sointu": 1.1, "Torni": 0.97, "Lähetti": 1.03, "Pahvi": 1.06, "Osoitin": 0.98,
 }
 
 ## Messages that are shown without reading them aloud: some come too often to be

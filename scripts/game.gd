@@ -358,6 +358,18 @@ func set_look(to: Dictionary) -> void:
 	_touch()
 
 
+## A garment of hers goes to somebody else, for `paid` coins (Piilo: second_hand.gd). It comes off first.
+func part_with(id: String, paid := 0) -> void:
+	if not has(id):
+		return
+	for part in wearing.keys():
+		if wearing[part] == id:
+			wearing.erase(part)
+	owned.erase(id)
+	coins += paid
+	_touch()
+
+
 ## Takes `id` off if she is wearing it.
 func take_off(id: String) -> void:
 	for part in wearing.keys():

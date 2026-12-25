@@ -23,16 +23,26 @@ func run(the_dev: Node, the_space: Node) -> void:
 	fishing = space.fishing
 	player = space.player
 	seed(3)
-	_rules()
-	_fights()
-	await _story_fish()
-	await _all_ways()
-	await _interrupted()
-	await _luck_and_legend()
-	await _finds()
-	_orders()
-	await _contest()
-	_old_saves()
+	# (--part=1 to --part=4 run a part of it, all four at the same time if one likes.)
+	var part := 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = int(arg.get_slice("=", 1))
+	if part in [0, 1]:
+		_rules()
+		_fights()
+		await _on_every_screen()
+		await _story_fish()
+	if part in [0, 2]:
+		await _all_ways()
+		await _interrupted()
+	if part in [0, 3]:
+		await _luck_and_legend()
+		await _finds()
+	if part in [0, 4]:
+		_orders()
+		await _contest()
+		_old_saves()
 	_afresh()
 
 
@@ -140,6 +150,41 @@ func _fights() -> void:
 				if sum / 12.0 > (most if int(it["rare"]) < 3 else most * 2.2):
 					slow.append("%s %s %s %.0f s" % [how, id, rod, sum / 12.0])
 	_check(slow.is_empty(), "no fish takes long to reel in, whoever plays %s" % str(slow))
+
+
+## What she sees of her catch is whole and in the middle, whatever the 3D picture behind it measures (it has as many
+## pixels as the window, but the screen is drawn in units of its own).
+func _on_every_screen() -> void:
+	_afresh()
+	var view := space.get_viewport() as SubViewport
+	var was := view.size
+	var screen := Rect2(Vector2.ZERO, tree.root.get_visible_rect().size)
+	var strip: Node = space.find_child("FishingContest", true, false).strip
+	var digging: CanvasLayer = load("res://scripts/treasure/card.gd").new()
+	digging.custom_viewport = tree.root
+	digging.treasure = "great"
+	space.add_child(digging)
+	for picture: Vector2i in [Vector2i(640, 360), Vector2i(1920, 1080), Vector2i(2580, 1080)]:
+		view.size = picture
+		var rank := {"got": 5, "before": 60, "now": 65, "from": 0.2, "to": 0.32, "rank_up": true, "rank": 3, "name": "Suomukaveri", "gifts": []}
+		var fish := {"id": "bream", "name": "Lahna", "cm": 51.0, "rare": 1, "golden": false, "first": true, "record": true, "before": 38.0, "most": 70.0, "gifts": ["lure_spoon", "rod_good"], "ordered": -1, "earned": rank}
+		fishing.card.show_catch(fish)
+		await _frames(200)
+		var card: Rect2 = fishing.card._card.get_global_rect()
+		_check(screen.encloses(card) and card.position.x > screen.size.x * 0.5, "the card of a fish is whole on the screen when the picture is %s (%s in %s)" % [picture, card, screen.size])
+		fishing.card.hide_all()
+		fishing.card.show_catch(fish.merged({"short": true}, true))
+		fishing.card.word("Täydellinen!", screen.size)
+		strip._result.begin({"place": 1, "rows": [{"who": 0, "cm": 142}], "coins": 25, "item": "cup_fishing", "best": true}, [{"name": "Sinä"}])
+		await _frames(40)
+		var all := true
+		for one: Control in [fishing.card._short, strip._result, digging._paper]:
+			all = all and one.is_visible_in_tree() and screen.encloses(one.get_global_rect())
+		_check(all and screen.has_point(fishing.card._word.position), "and so are the small card, the word, the card of the contest and the one of a treasure")
+		fishing.card.hide_all()
+		strip._result.visible = false
+	digging.free()
+	view.size = was
 
 
 # ------------------------------------------------------------ the two fish for Mirri

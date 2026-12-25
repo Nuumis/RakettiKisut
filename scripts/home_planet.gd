@@ -51,6 +51,7 @@ const PARTS := [
 	"res://scripts/order_board.gd",      # (kalastus) what the cats would like to eat
 	"res://scripts/fishing_contest.gd",  # (kalastus) at the lake
 	"res://scripts/quests.gd",
+	"res://scripts/piilo_post.gd",       # Nöpö waits for a box from Piilo (after quests.gd, whose Nöpö it is)
 ]
 
 ## How far this ground is from the planet's middle.

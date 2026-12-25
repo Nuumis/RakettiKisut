@@ -233,35 +233,41 @@ func is_good(dir: Vector3, edge := 1.9) -> bool:
 
 ## True if nothing that one can bump into stands there or hangs over it.
 func is_clear(dir: Vector3) -> bool:
-	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	return is_clear_on(world, dir)
+
+
+## The same on any planet (far/far_digs.gd).
+static func is_clear_on(on_world: Node3D, dir: Vector3) -> bool:
+	var space: PhysicsDirectSpaceState3D = on_world.get_world_3d().direct_space_state
 	if space == null:
 		return true
-	var foot: Vector3 = world.global_position + world.planet.ground_point(dir)
+	var foot: Vector3 = on_world.global_position + on_world.planet.ground_point(dir)
+	var up: Vector3 = on_world.planet.up_at(foot - on_world.global_position)
 	var out: Array[RID] = []
 	var look := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = 0.95
 	look.shape = ball
-	look.transform = Transform3D(Basis.IDENTITY, foot + dir * 1.2)
+	look.transform = Transform3D(Basis.IDENTITY, foot + up * 1.2)
 	look.collide_with_areas = false
 	for hit: Dictionary in space.intersect_shape(look, 8):
-		if _in_the_way(hit["collider"]):
+		if _in_the_way(on_world, hit["collider"]):
 			return false
 	# From the sky: a roof is in the way, the leaves of a tree are not.
-	var ray := PhysicsRayQueryParameters3D.create(foot + dir * 11.0, foot + dir * 0.4)
+	var ray := PhysicsRayQueryParameters3D.create(foot + up * 11.0, foot + up * 0.4)
 	for turn in 4:
 		ray.exclude = out
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
 			return true
-		if _in_the_way(hit["collider"]):
+		if _in_the_way(on_world, hit["collider"]):
 			return false
 		out.append(hit["rid"])
 	return true
 
 
-func _in_the_way(thing: Object) -> bool:
-	return not (thing is CharacterBody3D or thing is Area3D) and not world.planet.is_ancestor_of(thing) and thing != world.planet
+static func _in_the_way(on_world: Node3D, thing: Object) -> bool:
+	return not (thing is CharacterBody3D or thing is Area3D) and not on_world.planet.is_ancestor_of(thing) and thing != on_world.planet
 
 
 ## A good place. `how` may have: "near" and "from", "to" (metres from that place), "but" (landmarks it

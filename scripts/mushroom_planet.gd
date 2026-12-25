@@ -12,6 +12,8 @@ extends "res://scripts/world.gd"
 const SHROOM_SHADER := preload("res://shaders/shroom.gdshader")
 const HALO_SHADER := preload("res://shaders/halo.gdshader")
 const MushroomQuest := preload("res://scripts/mushroom_quest.gd")
+const ShopHouse := preload("res://scripts/shop_house.gd")
+const PiiloQuest := preload("res://scripts/piilo_quest.gd")
 
 ## This planet's five colours, from the designer.
 const PINK := Color("ef476f")   # Bubblegum Pink
@@ -33,6 +35,9 @@ const TUFTS := 2600
 const LANDING_AT := Vector2(0.0, 0.0)
 ## The stall that sells the jetpack.
 const STALL_AT := Vector2(8.5, -7.5)
+## Piilo, the second-hand shop: across from the landing place, where no big mushroom ever grew.
+const PIILO_AT := Vector2(-1.0, -17.0)
+const PIILO_ROOM := 9.2
 
 ## Where the top of each huge mushroom is, from the middle of the planet.
 var tops: Array[Vector3] = []
@@ -70,6 +75,11 @@ func _ready() -> void:
 	await rest()
 	stall.keeper.look_target = player
 	shops["shroom"] = stall
+	var piilo := ShopHouse.make("piilo")
+	piilo.settle(self, village(PIILO_AT), planet.plaza_dir)
+	shops["piilo"] = piilo
+	while not piilo.done:
+		await rest()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
 	await _build_mushrooms(rng)
@@ -82,6 +92,13 @@ func _ready() -> void:
 	await _add_life()
 	await rest()
 	quest = add_part(MushroomQuest.new(), "MushroomQuest")
+	await rest()
+	var job := PiiloQuest.new()
+	job.shop = piilo
+	side_quest = add_part(job, "PiiloQuest")
+	await rest()
+	await preload("res://scripts/far/far_places.gd").build(self, preload("res://scripts/far/mushroom_places.gd").new())
+	add_part(preload("res://scripts/far/far_digs.gd").new(), "Digs")  # (there are things in the ground here too)
 	await rest()
 	built = true
 
@@ -132,7 +149,7 @@ func _build_mushroom_planet() -> void:
 	planet.name = "Planet"
 	planet.hill_seed = 42
 	planet.hill_height = 3.4
-	planet.flat_spots = [[planet.plaza_dir, 8.0], [village(house_at), House.SIZE + 1.0], [village(STALL_AT), 4.0]]
+	planet.flat_spots = [[planet.plaza_dir, 8.0], [village(house_at), House.SIZE + 1.0], [village(STALL_AT), 4.0], [village(PIILO_AT), PIILO_ROOM]]
 	planet.pond_dir = village(Vector2(13.0, 9.0))
 	planet.pond_radius = 5.0
 	planet.extra_pools = [
@@ -187,7 +204,7 @@ func _build_mushrooms(rng: RandomNumberGenerator) -> void:
 	cap.radial_segments = 8
 	cap.rings = 4
 	for which in ["pink", "gold", "blue"]:
-		var spots := _spots(SMALL, rng, 0.0, 0.0)
+		var spots := _off_the_floor(_spots(SMALL, rng, 0.0, 0.0))
 		_carpet(stem, Mat.cel(Color("fff0cc"), Color("d9c9a0")), spots, 0.1)
 		await rest()
 		_carpet(cap, _cap_material(which), spots, 0.22)
@@ -310,7 +327,7 @@ func _build_plants(rng: RandomNumberGenerator) -> void:
 	await rest()
 	await _sprinkle(STONES, rng, func() -> Node3D: return _stone(rng), 5.0, 2.5, false)
 	await rest()
-	var tuft_spots := _spots(TUFTS, rng, 0.0, 0.0)
+	var tuft_spots := _off_the_floor(_spots(TUFTS, rng, 0.0, 0.0))
 	await rest()
 	_tufts_in(tuft_spots, Mat.cel(EMERALD.lerp(GOLD, 0.45), EMERALD.lerp(OCEAN, 0.55)))
 	await rest()
@@ -337,6 +354,28 @@ func _stone(rng: RandomNumberGenerator) -> Node3D:
 	Build.sphere(k, r, Mat.cel(TEAL.lerp(OCEAN, 0.35), TEAL), Vector3(0.0, r * 0.3, 0.0),
 			Vector3(rng.randf_range(1.0, 1.4), rng.randf_range(0.6, 0.9), 1.0), 7)
 	return k
+
+
+## Without those that would grow through the floor of Piilo. (They are taken away afterwards: everything else stays where it
+## has always been, because the same numbers are drawn.)
+func _off_the_floor(spots: Array) -> Array:
+	return spots.filter(func(spot: Array) -> bool: return not _in_piilo(spot[0], -0.2))
+
+
+## True if this place is where Piilo stands, or so many metres from it.
+func _in_piilo(dir: Vector3, more: float) -> bool:
+	var shop: Node3D = shops["piilo"]
+	var at := shop.transform.affine_inverse() * planet.ground_point(dir)
+	return shop.plot.grow(more).has_point(Vector2(at.x, at.z)) and at.y > -4.0
+
+
+## A bush or a big mushroom that would stand in the walls of Piilo, or on the way to its door, is not put there.
+func scatter(node: Node3D, dir: Vector3, turn: float, size := 1.0) -> void:
+	var at: Vector3 = shops["piilo"].transform.affine_inverse() * planet.ground_point(dir)
+	if _in_piilo(dir, 0.9) or absf(at.x) < 4.0 and at.z < 0.0 and at.z > -10.5 and at.y > -4.0:
+		node.free()
+	else:
+		super(node, dir, turn, size)
 
 
 ## True if a big thing may stand at `dir`: not where the rocket may stand, and not by the water.

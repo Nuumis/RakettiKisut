@@ -94,6 +94,9 @@ func _ready() -> void:
 	await rest()
 	await _add_life()
 	await rest()
+	await preload("res://scripts/far/far_places.gd").build(self, preload("res://scripts/far/ring_places.gd").new())
+	add_part(preload("res://scripts/far/far_digs.gd").new(), "Digs")  # (there are things in the ground here too)
+	await rest()
 	built = true
 
 

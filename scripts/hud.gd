@@ -8,6 +8,7 @@ extends CanvasLayer
 ## when there is something new on it, and the rows of buttons the first few times.
 
 const Items := preload("res://scripts/items.gd")
+const SecondHand := preload("res://scripts/second_hand.gd")
 const Icon := preload("res://scripts/icon.gd")
 const Voices := preload("res://scripts/voices.gd")
 const Style := preload("res://scripts/ui_style.gd")
@@ -74,6 +75,7 @@ var _tab := 0
 ## The left stick is pushed to the side, and has to come back before it counts again.
 var _tilted := false
 var _basket: Array = []  # what she has had to sell while this shop has been open
+var _rack: Array = []  # (Piilo) and what has hung on the racks there
 var _list: VBoxContainer
 var _buttons: Array[Button] = []
 ## The dialogue box: who is talking, the lines still to come, and what to do after.
@@ -476,6 +478,7 @@ func open_shop(kind: String) -> void:
 	_shop_kind = kind
 	_tab = 0
 	_basket.clear()
+	_rack = []
 	_open_window("shop")
 	_shelves.open_shop(kind)
 	_fill_shop(-1)
@@ -789,6 +792,38 @@ func _sell(id: String, amount: int, index: int) -> void:
 	if gain > 0:
 		Sfx.play("coin")
 		show_toast("Sait yhden kolikon!" if gain == 1 else "Sait %d kolikkoa!" % gain)
+	_fill_shop(index)
+
+
+## (Piilo) Second-hand clothes: she buys one from the rack, or sells one of her own. What she sells hangs there from then on.
+func _buy_used(id: String, index: int) -> void:
+	if _window == null or Game.has(id):
+		return
+	var book := SecondHand.book(Game.extra, Time.get_date_string_from_system(), Game.look()["kind"], Game.has)
+	var cost := SecondHand.cost(id, book)
+	if Game.coins < cost:
+		Sfx.play("nope")
+		_shelves.shake_purse()
+		show_toast("Kolikot eivät riitä. Myy vaikka vanhoja vaatteita!")
+	else:
+		Game.coins -= cost
+		book["hers"].erase(id)
+		Game.add(id)
+		Sfx.play("buy")
+		show_toast(Items.ITEMS[id]["bought"])
+	_fill_shop(index)
+
+
+func _sell_used(id: String, index: int) -> void:
+	if _window == null or not Game.has(id):
+		return
+	var book := SecondHand.book(Game.extra, Time.get_date_string_from_system(), Game.look()["kind"], Game.has)
+	var paid := SecondHand.price(id)
+	book["racks"].erase(id)
+	book["hers"].push_front(id)
+	Game.part_with(id, paid)
+	Sfx.play("coin")
+	show_toast("Sait yhden kolikon!" if paid == 1 else "Sait %d kolikkoa!" % paid)
 	_fill_shop(index)
 
 

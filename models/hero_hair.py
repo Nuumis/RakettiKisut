@@ -621,6 +621,24 @@ def buns():
     return m
 
 
+def high_buns():
+    """Two big round buns high on the head, outside the ears, and an even fringe: Santtu of Piilo (shop_piilo.gd)."""
+    m = Hair("hair_high_buns", tris=3900)
+    m.cap(.200)
+    for s in (-1, 1):
+        base = (114, 30)
+        for start, bend, thick in (((178, -42), -4, .050), ((177, -16), -2, .054), ((176, 12), 0, .056), ((176, 42), 2, .056), ((165, 70), 4, .054), ((40, 78), 4, .050), ((66, 50), 2, .046), ((100, -30), 0, .046), ((134, -40), 0, .050)):
+            m.comb((start[0] * s, start[1]), (base[0] * s, base[1]), thick, bend * -s, tip=.030, root=.9, flat=.42)
+        out = np.array((.84 * s, .46, .28), F)
+        out /= np.linalg.norm(out)
+        q = at(base[0] * s, base[1], .000)
+        m.ring(q + out * .004, .050, .0140, "tied", None, .003, _to(out))
+        _bun(m, q + out * .040, out, .092, .0270, 2.2 if s > 0 else .9, s, .78, 2.6, 5)
+        m.lock([at(62 * s, 30), at(70 * s, 4, .003), np.array((.192 * s, -.090, -.084)), np.array((.172 * s, -.172, -.094))], (.024, .023, .019, .002), .66)
+    _straight_fringe(m, uneven=(0, 4, 2, 2, 4, 0))
+    return m
+
+
 def _to(out):
     """A turn whose y axis points along `out`."""
     y = np.asarray(out, F) / np.linalg.norm(out)
@@ -770,6 +788,7 @@ MODELS = {
     "hair_side_cap": side_cap,
     "hair_side_pony": side_pony,
     "hair_buns": buns,
+    "hair_high_buns": high_buns,
     "hair_puffs_cap": puffs_cap,
     "hair_puff": puff,
     "hair_pixie": pixie,

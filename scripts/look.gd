@@ -25,7 +25,7 @@ const KINDS := {
 ## swing: [model, where it hangs from the middle of the head, which side (-1, 1: the model is made for her
 ## right side and mirrored; 0: in the middle), how loosely, how long it is, where it hangs under a hat
 ## (null: the hat hides it)]. `wide`: how much wider than plain hair (metres) it is where a headband or a
-## wreath sits. `ears`: how much further out and up the cat's ears stand on it. `tied`: the colour of the
+## wreath sits. `hidden`: not among what the hero can choose. `ears`: how much further out and up the cat's ears stand on it. `tied`: the colour of the
 ## bobbles or the band, by its name in pal.gd.
 const HAIR := {
 	"bunches": {"name": "Saparot", "for": "girl", "cap": "hair_bunches", "tied": "RED",
@@ -39,6 +39,7 @@ const HAIR := {
 		"loose": [["hair_thick_braid", Vector3(0.0, -0.075, 0.225), 0, 0.55, 0.38, Vector3(0.0, -0.075, 0.225)]]},
 	"bob": {"name": "Polkkatukka", "for": "girl", "cap": "hair_bob", "wide": 0.012, "ears": Vector2(0.004, 0.004)},
 	"buns": {"name": "Nutturat", "for": "girl", "cap": "hair_buns", "tied": "ROSE"},
+	"high_buns": {"name": "Korkeat nutturat", "for": "girl", "cap": "hair_high_buns", "tied": "ROSE", "hidden": true},  # Santtu's (shop_piilo.gd)
 	"ponytail": {"name": "Poninhäntä", "for": "girl", "cap": "hair_pony_cap", "tied": "WATER",
 		"loose": [["hair_pony", Vector3(0.0, 0.200, 0.170), 0, 0.7, 0.32, Vector3(0.0, -0.050, 0.220)]]},
 	"side_tail": {"name": "Sivuponnari", "for": "girl", "cap": "hair_side_cap", "tied": "PLUM",
@@ -189,7 +190,7 @@ const OWN := {
 			"feet": {"style": "boots", "color": "WOOD", "trim": "WOOD", "third": "DARK"}}},
 }
 
-## The one who was there before anybody could choose: the daughter's own character.
+## The one who was there before anybody could choose: the designer's own character.
 const TODAY := {
 	"kind": "girl", "hair": "bunches", "hair_color": "chestnut", "skin": "sunray", "eyes": "hazel",
 	"brows": "soft", "ears": "cat", "tail": "none", "extra": "none", "own": "red_dress",
@@ -246,7 +247,7 @@ static func fits(part: String, id: String, kind: String) -> bool:
 static func choices(part: String, kind: String) -> Array[String]:
 	var list: Array[String] = []
 	for id: String in TABLES[part]:
-		if fits(part, id, kind):
+		if fits(part, id, kind) and not TABLES[part][id].get("hidden", false):
 			list.append(id)
 	return list
 

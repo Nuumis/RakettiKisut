@@ -9,7 +9,7 @@ const Ink := preload("res://scripts/ui_ink.gd")
 ## The awning of each shop is the one it has out in the world (shop.gd).
 const AWNINGS := {
 	"kiosk": Color("da2c38"), "goods": Color("3d8b68"), "clothes": Color("ee8a8a"), "fishing": Color("6f93b0"), "furniture": Color("8f5f7e"), "night": Color("8f5f7e"),
-	"shroom": Color("ef476f"), "mars": Color("8fdcb4"), "jungle": Color("f2d24c"),
+	"shroom": Color("ef476f"), "mars": Color("8fdcb4"), "jungle": Color("f2d24c"), "piilo": Color("f1b9c0"),
 }
 const AWNING := 74.0
 const WAVE := 24.0

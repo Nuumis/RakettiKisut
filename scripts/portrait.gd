@@ -30,7 +30,7 @@ const ROOM := Vector2(0.84, 1.42)
 ## With antlers she needs more.
 const ANTLERS := 1.68
 ## (area vaatteet) And with these: the highest of what is on decides.
-const TALL := {"antlers": ANTLERS, "wizard": 1.80, "cone": 1.78, "chef": 1.56, "pirate": 1.52, "cowboy": 1.50, "unicorn": 1.62, "boppers": 1.66, "star_boppers": 1.68, "party": 1.64, "knight": 1.60, "space": 1.62,
+const TALL := {"antlers": ANTLERS, "wizard": 1.80, "cone": 1.78, "chef": 1.56, "pirate": 1.52, "cowboy": 1.50, "unicorn": 1.62, "mouse_ears": 1.56, "boppers": 1.66, "star_boppers": 1.68, "party": 1.64, "knight": 1.60, "space": 1.62,
 	"hood_rabbit": 1.74, "rabbit": 1.74, "balloon": 1.84, "star_balloon": 1.84}
 
 var girl: Girl

@@ -106,13 +106,13 @@ func solid_post(frame: Transform3D, radius: float, high: float, what := "") -> v
 
 ## A flat mound with sloping sides that one walks up to from everywhere: `high` metres, as wide as `low` (radius) on the
 ## ground and `top` above. A step of more than 8 cm stops her, so this goes round a doorstep.
-func solid_mound(frame: Transform3D, low: float, top: float, high: float, what := "floor") -> void:
+func solid_mound(frame: Transform3D, low: float, top: float, high: float, what := "floor", planet_radius := 60.0) -> void:
 	var points := PackedVector3Array()
 	for i in 14:
 		var way := Vector3(sin(i * TAU / 14.0), 0.0, cos(i * TAU / 14.0))
 		# Its foot goes into the ground, which falls away from the middle of the house: an edge would stop her.
 		var foot := frame.origin + way * low
-		points.append(way * low + Vector3(0.0, minf(0.0, ground(foot.x, foot.z) - 0.04 - foot.y), 0.0))
+		points.append(way * low + Vector3(0.0, minf(0.0, ground(foot.x, foot.z, planet_radius) - 0.04 - foot.y), 0.0))
 		points.append(way * top + Vector3(0.0, high, 0.0))
 	solids.append([points, Transform3D(frame.basis.orthonormalized(), frame.origin), what])
 

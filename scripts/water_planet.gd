@@ -89,6 +89,9 @@ func _ready() -> void:
 	await rest()
 	quest = add_part(BubbleQuest.new(), "BubbleQuest")
 	await rest()
+	await preload("res://scripts/far/far_places.gd").build(self, preload("res://scripts/far/water_places.gd").new())
+	add_part(preload("res://scripts/far/far_digs.gd").new(), "Digs")  # (there are things in the ground here too)
+	await rest()
 	built = true
 
 

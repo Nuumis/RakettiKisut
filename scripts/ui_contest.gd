@@ -182,7 +182,7 @@ class Strip extends Control:
 				owner_.tell("lead")
 
 	func place_of(who: int) -> Vector2:
-		var screen := get_viewport_rect().size
+		var screen := Style.screen(self)
 		return Vector2(screen.x * 0.5 + _x_of(int(_tags[who]["place"])) + 34.0, TOP + 34.0) if who < _tags.size() else screen * 0.5
 
 	## Where the left edge of the tag in this place is, from the middle of the screen.
@@ -194,7 +194,7 @@ class Strip extends Control:
 		if not visible:
 			return
 		_now += delta
-		var middle := get_viewport_rect().size.x * 0.5
+		var middle := Style.screen(self).x * 0.5
 		var t := clampf(_now / 0.5, 0.0, 1.0)
 		var high := -120.0 * pow(2.0, -8.0 * t) * cos(t * 7.0) if t < 1.0 else 0.0
 		if _gone >= 0.0:
@@ -327,7 +327,7 @@ class Word extends Control:
 		var t := clampf(_time / 0.3, 0.0, 1.0)
 		scale = Vector2.ONE * ((1.0 - pow(2.0, -9.0 * t) * cos(t * 9.0)) if t < 1.0 else 1.0)
 		modulate.a = 1.0 - smoothstep(STAYS - 0.18, STAYS, _time)
-		position = get_viewport_rect().size * Vector2(0.5, 0.4)
+		position = Style.screen(self) * Vector2(0.5, 0.4)
 		rotation = deg_to_rad(-3.0)
 
 	func _draw() -> void:
@@ -426,7 +426,7 @@ class Result extends Control:
 			if _gone >= 1.0:
 				visible = false
 				return
-		var screen := get_viewport_rect().size
+		var screen := Style.screen(self)
 		var t := clampf(time / 0.46, 0.0, 1.0)
 		var in_ := 1.0 - pow(2.0, -9.0 * t) * cos(t * 7.5) if t < 1.0 else 1.0
 		var out := maxf(_gone, 0.0) * maxf(_gone, 0.0)

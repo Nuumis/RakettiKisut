@@ -229,6 +229,12 @@ func add(model: String, colors: Dictionary, place: Transform3D, tint := Vector2.
 	_new = true
 
 
+## The same on any planet, also on one that has no garden.
+static func mow_on(on_world: Node3D, point: Vector3, metres: float) -> void:
+	if on_world.has_meta(&"garden"):  # (some of the other planets have none)
+		of(on_world).mow(point, metres)
+
+
 ## (area aarteet) Takes away the grass, flowers and low bushes within `metres` of `point`, where a hole is dug.
 func mow(point: Vector3, metres: float) -> void:
 	var pieces := {}

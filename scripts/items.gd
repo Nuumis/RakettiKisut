@@ -34,6 +34,7 @@ extends RefCounted
 ##   treats.gd     good things to eat, and what they are made of
 ##   furniture.gd  things for her home
 ##   gear.gd       lures, floats and what a fisher wins (kalastus)
+##   far/far_finds.gd  what she digs up on the other planets
 
 const Clothes := preload("res://scripts/clothes.gd")
 const Fishes := preload("res://scripts/fishes.gd")
@@ -41,6 +42,7 @@ const Foods := preload("res://scripts/foods.gd")
 const Furniture := preload("res://scripts/furniture.gd")
 const Treats := preload("res://scripts/treats.gd")
 const Gear := preload("res://scripts/gear.gd")
+const FarFinds := preload("res://scripts/far/far_finds.gd")
 
 ## Everything that can go in the action bar, in order. The bar shows the ones
 ## she is carrying; L1 and R1 (or Q and R) move along it, triangle (or F) uses
@@ -221,7 +223,7 @@ const THINGS := {
 
 ## What the kiosks buy besides fish: what she has cooked and picked.
 const FOUND := ["cooked_fish", "chanterelle", "cooked_chanterelle", "false_chanterelle", "cooked_false_chanterelle", "magic_mushroom"]
-## In a shop's "buys": every fish there is, and FOUND.
+## In a shop's "buys": every fish there is, FOUND, and what she has dug up on the other planets.
 const CATCH := ["catch"]
 
 ## The shops. `title` is on the sign, `greeting` is what the keeper says, `sells`
@@ -284,6 +286,14 @@ const SHOPS := {
 		"sells": ["banana", "lure_banana", "soda", "lollipop", "candy"],
 		"buys": CATCH,
 	},
+	# (Piilo) Second-hand clothes on the mushroom planet: what is there and what it buys is in second_hand.gd.
+	"piilo": {
+		"title": "Piilo",
+		"greeting": "Tervetuloa Piiloon! Täällä vaatteet löytävät uuden kodin.",
+		"sells": [],
+		"buys": ["clothes"],
+		"second_hand": true,
+	},
 	# The clothes shop and the coat rack list every item that has "wear",
 	# sorted onto the racks in WARDROBE. The rack shows only what she owns.
 	"clothes": {
@@ -302,7 +312,7 @@ const SHOPS := {
 
 static func _everything() -> Dictionary:
 	var all := {}
-	for list: Dictionary in [Foods.FOODS, Treats.TREATS, THINGS, Furniture.FURNITURE, Fishes.FISHES, Fishes.KEEPSAKES, Clothes.all(), Gear.all()]:
+	for list: Dictionary in [Foods.FOODS, Treats.TREATS, THINGS, Furniture.FURNITURE, Fishes.FISHES, Fishes.KEEPSAKES, Clothes.all(), Gear.all(), FarFinds.ITEMS]:
 		all.merge(list)
 	return all
 
@@ -311,7 +321,7 @@ static func _everything() -> Dictionary:
 static func shop(kind: String) -> Dictionary:
 	var it: Dictionary = SHOPS[kind].duplicate()
 	if it.get("buys", []) == CATCH:
-		it["buys"] = FISH.keys() + FOUND
+		it["buys"] = FISH.keys() + FOUND + FarFinds.ITEMS.keys()
 	return it
 
 

@@ -116,7 +116,7 @@ func _cover() -> void:
 	add_child(layer)
 	var sheet := ColorRect.new()
 	sheet.color = Color("f8f1cb", 0.0)
-	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sheet.size = Vector2(4000.0, 3000.0)  # (a full rectangle would be as big as the 3D picture, not as the screen)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(sheet)
 	var tween := create_tween()

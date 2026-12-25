@@ -126,6 +126,9 @@ func _ready() -> void:
 	await rest()
 	quest = add_part(JungleQuest.new(), "JungleQuest")
 	await rest()
+	await preload("res://scripts/far/far_places.gd").build(self, preload("res://scripts/far/jungle_places.gd").new())
+	add_part(preload("res://scripts/far/far_digs.gd").new(), "Digs")  # (there are things in the ground here too)
+	await rest()
 	built = true
 
 

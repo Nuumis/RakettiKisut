@@ -6,12 +6,15 @@ extends CanvasLayer
 ##     card.treasure = "king_cup"; card.coins = 12
 ##     card.gift = "pirate_hat"        any time later
 ##     card.close()
+##
+## What she digs up on the other planets (far/far_finds.gd) is no part of a family: its card has only a name and a line.
 
 const Style := preload("res://scripts/ui_style.gd")
 const Ink := preload("res://scripts/ui_ink.gd")
 const Icon := preload("res://scripts/icon.gd")
 const Items := preload("res://scripts/items.gd")
 const Treasures := preload("res://scripts/treasures.gd")
+const FarFinds := preload("res://scripts/far/far_finds.gd")
 
 const SIZE := Vector2(700.0, 150.0)
 
@@ -43,7 +46,7 @@ func _process(delta: float) -> void:
 	age += delta
 	if gift != "":
 		_gift_time += delta
-	var screen := _paper.get_viewport_rect().size
+	var screen := Style.screen(self)
 	var k := clampf(age / 0.34, 0.0, 1.0)
 	var come := 1.0 - pow(1.0 - k, 3.0) * cos(k * 6.0)
 	_paper.position = Vector2((screen.x - SIZE.x) * 0.5, screen.y - SIZE.y - 26.0 + (1.0 - come) * 160.0)
@@ -65,10 +68,13 @@ class Paper extends Control:
 		var item := get_canvas_item()
 		var great: bool = card.treasure == "great"
 		var row: Array = Treasures.GREAT if great else Treasures.LIST.get(card.treasure, [])
+		var alone := FarFinds.has(card.treasure)
+		if alone:
+			row = ["", FarFinds.ITEMS[card.treasure]["name"], FarFinds.ITEMS[card.treasure]["desc"]]
 		if row.is_empty():
 			return
-		var family: Dictionary = Treasures.FAMILIES[row[0]]
-		var paint: Array = family["colors"]
+		var family: Dictionary = Treasures.FAMILIES.get(row[0], {})
+		var paint: Array = family.get("colors", [])
 		var edge := Ink.outline(size, 14.0, 23, 2.0)
 		Ink.shadow(item, edge, Vector2(4.0, 7.0))
 		Ink.cut_out(item, edge, Vector2.ZERO, Style.PAPER, Style.PAPER_DEEP, 16.0)
@@ -80,7 +86,7 @@ class Paper extends Control:
 		# The eight of the family: those she has are painted, the new one jumps in.
 		var ids := Treasures.ids(row[0])
 		var x := 44.0
-		for id: String in ([] if great else ids):
+		for id: String in ([] if great or alone else ids):
 			var at := Vector2(x, 119.0)
 			var grown := 1.0
 			if id == card.treasure:
@@ -93,7 +99,7 @@ class Paper extends Control:
 				draw_circle(at + Vector2(-3.4, -4.0) * grown, 2.2 * grown, Color(1.0, 1.0, 1.0, 0.7), true, -1.0, true)
 			Ink.ink(item, Ink.egg(at, Vector2(11.0, 11.0), 16), Vector2.ZERO, 1.9)
 			x += 27.0
-		if not great:
+		if not great and not alone:
 			draw_string(read, Vector2(x + 2.0, 126.0), family["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, Style.SMALL, Style.INK_SOFT)
 		if card.coins > 0:
 			Icon.paint(self, "coin", Rect2(size.x - 108.0, 18.0, 36.0, 36.0))

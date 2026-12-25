@@ -97,7 +97,7 @@ const PATTERNS := {"stripes": 1, "pinstripes": 2, "motifs": 3, "checks": 4, "pic
 	"norse": 10, "scales": 11, "spots": 12, "diamonds": 13}  # (area vaatteet: from 10 on)
 const MOTIFS := {"dot": 1, "heart": 2, "star": 3, "flower": 4, "paw": 5, "fish": 6, "moon": 7, "cat": 8, "rocket": 9, "strawberry": 10,
 	"cloud": 11, "leaf": 12, "bolt": 13, "snow": 14, "mushroom": 15, "sun": 16, "carrot": 17, "ball": 18,
-	"cherry": 19, "anchor": 20, "bee": 21, "dino": 22, "butterfly": 23, "planet": 24, "pirate": 25, "seven": 26, "seed": 27, "crown": 28}  # (area vaatteet)
+	"cherry": 19, "anchor": 20, "bee": 21, "dino": 22, "butterfly": 23, "planet": 24, "pirate": 25, "seven": 26, "seed": 27, "crown": 28, "mouse": 29}  # (area vaatteet)
 ## How big each pattern is if the garment does not say.
 const PATTERN_SIZE := {"stripes": 0.040, "pinstripes": 0.030, "motifs": 0.052, "checks": 0.040, "picture": 0.095, "band": 0.040, "zigzag": 0.050, "knit": 0.013, "straw": 0.015, "norse": 0.0095, "scales": 0.030, "spots": 0.075, "diamonds": 0.075}
 
@@ -636,6 +636,14 @@ static func _headwear(girl: Node3D, style: String, main: Material, trim: Materia
 			var horns := Build.pivot(hat, Vector3(0.0, 0.16, 0.03))
 			Critter.antlers(horns, Mat.glow(Critter.ANTLER_LIGHT[0]), 0.42)
 			Critter.halo(horns, Critter.ANTLER_LIGHT[0], Vector3(0.0, 0.2, 0.0), 1.0)
+		"mouse_ears":
+			# The round ears of the mouse of Piilo on a band, in front of her own.
+			Build.torus(hat, 0.19, 0.212, main, Vector3(0.0, 0.1, 0.03), Vector3(-14.0, 0.0, 0.0))
+			for side: float in [-1.0, 1.0]:
+				var ear := Build.pivot(hat, Vector3(0.155 * side, 0.255, -0.01), Vector3(-10.0, 0.0, -30.0 * side))
+				Build.sphere(ear, 0.105, main, Vector3.ZERO, Vector3(1.0, 1.0, 0.32), 16)
+				Build.sphere(ear, 0.082, Mat.pair(Pal.WHITE), Vector3(0.0, 0.0, -0.016), Vector3(1.0, 1.0, 0.30), 14)
+				Build.sphere(ear, 0.046, trim, Vector3(0.0, -0.006, -0.036), Vector3(1.0, 1.0, 0.24), 12)
 		"feelers":
 			# A thin band with two feelers like those of a martian kitty.
 			Build.torus(hat, 0.19, 0.212, main, Vector3(0.0, 0.1, 0.03), Vector3(-14.0, 0.0, 0.0))
