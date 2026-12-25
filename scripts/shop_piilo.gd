@@ -102,6 +102,7 @@ var found := 0
 var mouse: Node3D
 var hide_at := 0
 
+var _wave: Node3D            # the screen and the till on the counter
 var _mouse_word: Touchable
 var _hop := -1.0
 var _hers: Node3D
@@ -177,6 +178,13 @@ static func _behind_the_turn(at: Vector3) -> float:
 ## True if the toilet stands between two places.
 static func _past_the_toilet(eye: Vector3, at: Vector3) -> bool:
 	return AABB(Vector3(WC.position.x, -9.0, WC.position.y), Vector3(WC.size.x, 18.0, WC.size.y)).grow(0.06).intersects_segment(eye, at) != null
+
+
+## What stands on the counter steps aside, as the walls do, when it is between the camera and her.
+func _see_in(delta: float, at: Vector3, eye: Vector3, through: bool) -> void:
+	super(delta, at, eye, through)
+	var screen := AABB(Vector3(COUNTER - 0.05, FLOOR_Y + 0.72, COUNTER_Z.x - 0.05), Vector3(0.75, 0.55, 1.20)).grow(0.0 if _wave.visible else 0.08)
+	_wave.visible = not (through and eye.x > COUNTER and (screen.intersects_segment(eye, at) or screen.intersects_segment(eye, at + Vector3(0.0, 0.4, 0.0))))
 
 
 ## The house is no simple box: so it says itself which of its walls are between the camera and her.
@@ -567,7 +575,10 @@ func _counter() -> void:
 	b.solid(Transform3D.IDENTITY, Vector3(0.62, 0.85, long + 0.08), Vector3(x + 0.27, FLOOR_Y + 0.38, (z0 + z1) * 0.5), "thing")
 	b.solid(Transform3D.IDENTITY, Vector3(X - x, 0.85, 0.6), Vector3((X + x) * 0.5, FLOOR_Y + 0.38, z1 - 0.25), "thing")
 	Things.name_sign(to, b.shift(front, -0.30, 0.29, 0.04, Vector3(0.0, 0.0, 9.0)), 0.33, GLOW)
-	# The wave: navy with a white edge and beans of aqua, and a mustard one round the corner.
+	# The wave: navy with a white edge and beans of aqua, and a mustard one round the corner. It and the till are a piece of
+	# their own: they are not there while the camera looks at her from behind the counter, right through them.
+	var on_top := Painted.new()
+	to = on_top
 	var y := top + 0.02
 	var wave := [Vector2(-0.52, 0.0), Vector2(-0.52, 0.16), Vector2(-0.42, 0.30), Vector2(-0.24, 0.29), Vector2(-0.08, 0.42), Vector2(0.14, 0.40), Vector2(0.28, 0.30), Vector2(0.44, 0.33), Vector2(0.53, 0.2), Vector2(0.53, 0.0)]
 	var screen := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x + 0.02, y, z0 + 0.52))
@@ -585,6 +596,10 @@ func _counter() -> void:
 	to.add(Painted.plate(scallops, 0.03, 0.006), Transform3D(Basis.IDENTITY, Vector3(x + 0.28, y, z0)), MUSTARD)
 	# What is on it.
 	Sweets.till(to, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x + 0.34, top + 0.03, z0 + 0.53)), 0.28, NAVY)
+	_wave = Node3D.new()
+	_wave.add_child(on_top.shown(true))
+	add_child(_wave)
+	to = b.fine
 	Wares.bell(to, Transform3D(Basis.IDENTITY, Vector3(x + 0.12, top + 0.025, -1.72)), 0.05)
 	Wares.plant(to, Transform3D(Basis.IDENTITY, Vector3(5.45, top + 0.025, z1 - 0.2)), 0.42, "leafy", MUSTARD, dice)
 	Wares.blankets(to, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x + 0.3, top + 0.025, -0.72)), 0.34, 3, dice, 1)
